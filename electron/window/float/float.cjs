@@ -92,28 +92,32 @@ let floatConfig = [];
 let collapseTimer = null;
 let dragPendingFrame = false;
 
-// ── 球体命中上报（替代主进程 250ms 光标轮询）──
+// ── 指针命中上报（替代主进程 250ms 光标轮询）──
 // 窗口 300×300、球体尺寸居中：渲染层只在命中状态变化时发一次 IPC，
 // 主进程据此决定窗口是否穿透（穿透态下 forward 仍会转发 mousemove，因此可行）。
+// 球体按几何常量判定；气泡交给 elementFromPoint —— 气泡只有带按钮时才有
+// pointer-events:auto（float-pet.css），因此纯台词气泡天然不会被判为命中。
 // 尺寸唯一来源：pet-catalog.cjs 的 geometry
 const PET_GEOMETRY = (window.PetCatalog && window.PetCatalog.geometry) || {};
 const BALL_HIT_WIDTH = PET_GEOMETRY.width || 42;
 const BALL_HIT_HEIGHT = PET_GEOMETRY.height || 57;
 const BALL_HIT_PADDING = PET_GEOMETRY.hitPadding || 4;
-let ballHover = false;
+let lastHit = { ball: false, bubble: false };
 
-function reportBallHover(active) {
-  if (active === ballHover) return;
-  ballHover = active;
-  if (window.electronAPI.setBallHover) window.electronAPI.setBallHover(active);
+function reportHit(ball, bubble) {
+  if (ball === lastHit.ball && bubble === lastHit.bubble) return;
+  lastHit = { ball, bubble };
+  if (window.electronAPI.setPointerHit) window.electronAPI.setPointerHit(lastHit);
 }
 
-function updateBallHover(clientX, clientY) {
+function updatePointerHit(clientX, clientY) {
   const dx = Math.abs(clientX - window.innerWidth / 2);
   const dy = Math.abs(clientY - window.innerHeight / 2);
-  reportBallHover(
-    dx <= BALL_HIT_WIDTH / 2 + BALL_HIT_PADDING && dy <= BALL_HIT_HEIGHT / 2 + BALL_HIT_PADDING
-  );
+  const ball = dx <= BALL_HIT_WIDTH / 2 + BALL_HIT_PADDING
+    && dy <= BALL_HIT_HEIGHT / 2 + BALL_HIT_PADDING;
+  const el = document.elementFromPoint(clientX, clientY);
+  const bubble = !!(el && el.closest && el.closest('.pet-bubble'));
+  reportHit(ball, bubble);
 }
 
 function getTooltipContainer() {
@@ -455,7 +459,7 @@ function scheduleDragMove() {
 
 function handleDocumentMouseMove(e) {
   // 命中判定必须先于拖拽早退：球外/球内的穿透切换与是否拖拽无关
-  updateBallHover(e.clientX, e.clientY);
+  updatePointerHit(e.clientX, e.clientY);
   if (!isDragging) return;
   // 快速甩动时 mouseup 可能落在窗口外丢失，按按键状态兜底结束拖拽
   if (e.buttons === 0) {
@@ -524,13 +528,13 @@ function initFloatBall() {
   // 光标移出窗口：不再收到 mousemove，必须主动上报离开，避免主进程一直保持可点击
   document.addEventListener('mouseleave', function () {
     hideItemTip();
-    reportBallHover(false);
+    reportHit(false, false);
   });
-  // 兜底：失焦时 mouseup 可能收不到，防止一直卡在拖拽态；同时复位球体命中态
+  // 兜底：失焦时 mouseup 可能收不到，防止一直卡在拖拽态；同时复位命中态
   window.addEventListener('blur', function () {
     stopDrag();
     hideItemTip();
-    reportBallHover(false);
+    reportHit(false, false);
   });
 
   if (window.electronAPI.getGesturesEnabled) {

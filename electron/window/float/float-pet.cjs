@@ -113,10 +113,6 @@
     bubbleActions.innerHTML = '';
     bubbleActions.hidden = true;
     bubble.classList.remove('has-actions');
-    // 无按钮时通知主进程可以恢复穿透（气泡本身可能还在显示，但按钮已清除）
-    if (api && api.setInteractiveCard) {
-      api.setInteractiveCard(false);
-    }
   }
 
   // 气泡定位：按窗口可视区域翻转/夹取，箭头跟随球心；宿主未就绪时保持原样式
@@ -180,10 +176,6 @@
       });
       bubbleActions.hidden = false;
       bubble.classList.add('has-actions');
-    }
-    // 告诉主进程当前气泡是否有可点按钮 — 主进程据此保持窗口不穿透
-    if (api && api.setInteractiveCard) {
-      api.setInteractiveCard(hasActions);
     }
     // 按钮渲染完成后重新测量高度，再定位显示
     positionBubble();

@@ -12,7 +12,7 @@ let hoverWatchdogTimer = null;
 let isExpanded = false;
 let isDragging = false;
 let isDragOver = false;
-let hasInteractiveCard = false;
+let pointerOnBubble = false;
 
 // 悬浮球窗口尺寸：多屏位置计算与球心换算共用
 const WINDOW_SIZE = 300;
@@ -67,10 +67,10 @@ const isCursorInBall = () => {
   return dx <= PET_SIZE.width / 2 + PET_HIT_PADDING && dy <= PET_SIZE.height / 2 + PET_HIT_PADDING;
 };
 
-// 鼠标穿透的唯一出口：球内 / 文件拖入 / 菜单展开 / 拖拽 / 可交互卡片 → 接收鼠标事件，否则穿透
+// 鼠标穿透的唯一出口：球内 / 可点气泡 / 文件拖入 / 菜单展开 / 拖拽 → 接收鼠标事件，否则穿透
 const applyMousePassthrough = () => {
   if (!floatWindow || floatWindow.isDestroyed()) return;
-  const keepInteractive = pointerInBall || isDragOver || isExpanded || isDragging || hasInteractiveCard;
+  const keepInteractive = pointerInBall || pointerOnBubble || isDragOver || isExpanded || isDragging;
   if (keepInteractive) {
     if (isIgnoringMouseEvents) {
       isIgnoringMouseEvents = false;
@@ -208,7 +208,7 @@ const createFloatWindow = () => {
     isDragging = false;
     isExpanded = false;
     isDragOver = false;
-    hasInteractiveCard = false;
+    pointerOnBubble = false;
     pointerInBall = false;
     isIgnoringMouseEvents = false;
     // 球都没了，面板也一并收起
@@ -361,10 +361,13 @@ const registerFloatIpcHandlers = () => {
   screen.on('display-added', pushFloatViewport);
   screen.on('display-removed', pushFloatViewport);
 
-  // 球体命中（渲染层 mousemove 命中检测后上报）：取代原 250ms 全量轮询
-  ipcMain.on('float:ball-hover', (_event, active) => {
-    pointerInBall = Boolean(active);
+  // 指针命中（渲染层 mousemove 命中检测后上报）：球体与可点气泡分两个标志，
+  // 任一命中窗口即接收鼠标事件，其余区域穿透（气泡只在带按钮时 pointer-events:auto）
+  ipcMain.on('float:pointer-hit', (_event, payload) => {
+    pointerInBall = Boolean(payload && payload.ball);
+    pointerOnBubble = Boolean(payload && payload.bubble);
     applyMousePassthrough();
+    // 看门狗语义不变：只在光标位于球体时用系统光标复核，覆盖 mousemove 丢事件
     if (pointerInBall) {
       startHoverWatchdog();
     } else {
@@ -375,12 +378,6 @@ const registerFloatIpcHandlers = () => {
   // P2-3：文件拖入悬停期间强制窗口接收鼠标事件，否则穿透判定会吞掉 drop
   ipcMain.on('float:drag-over', (_event, active) => {
     isDragOver = Boolean(active);
-    applyMousePassthrough();
-  });
-
-  // P2-5：气泡带按钮时 renderer 通知主进程 — 保持窗口可点击直到卡片过期
-  ipcMain.on('float:interactive-card', (_event, active) => {
-    hasInteractiveCard = Boolean(active);
     applyMousePassthrough();
   });
 

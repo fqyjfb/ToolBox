@@ -52,7 +52,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
   dragEnd: () => ipcRenderer.send('float-drag-end'),
   showContextMenu: () => ipcRenderer.send('float-show-context-menu'),
   floatAction: (action) => ipcRenderer.send('float-window-action', action),
-  setInteractiveCard: (active) => ipcRenderer.send('float:interactive-card', Boolean(active)),
   getFloatConfig: () => ipcRenderer.invoke('get-float-config'),
   getFloatConfigWithIcons: () => ipcRenderer.invoke('get-float-config-with-icons'),
   setExpanded: (expanded) => ipcRenderer.send('float-expanded', expanded),
@@ -84,7 +83,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
   shelfAdd: (paths) => ipcRenderer.invoke('float:shelf-add', paths),
   setDragOver: (active) => ipcRenderer.send('float:drag-over', Boolean(active)),
-  // 球体命中上报：替代主进程 250ms 光标轮询，决定窗口是否穿透
-  setBallHover: (active) => ipcRenderer.send('float:ball-hover', Boolean(active)),
+  // 指针命中上报：球体 / 可点气泡两个标志，决定窗口是否穿透
+  setPointerHit: (state) => ipcRenderer.send('float:pointer-hit', {
+    ball: Boolean(state && state.ball),
+    bubble: Boolean(state && state.bubble),
+  }),
   getGesturesEnabled: () => ipcRenderer.invoke('float:gestures-enabled'),
 });
