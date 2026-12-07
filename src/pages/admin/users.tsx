@@ -1,17 +1,29 @@
 import React, { useState } from 'react'
-import { Edit, Lock, ArrowUpDown, RefreshCw } from 'lucide-react'
+import { Edit, Lock, ArrowUpDown, RefreshCw, SlidersHorizontal } from 'lucide-react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { userService } from '../../services/UserService'
+import { memberPlanLimitService } from '../../services/MemberPlanLimitService'
 import { queryKeys } from '../../queries/keys'
 import LoadingSpinner from '../../components/ui/LoadingSpinner'
 import Pagination from '../../components/ui/Pagination'
 import { useToastStore } from '../../store/toastStore'
+import { useAuthStore } from '../../store/AuthStore'
 import ContextMenu from '../../components/ui/ContextMenu'
 import { useContextMenu } from '../../hooks/useContextMenu'
 import Modal from '../../components/ui/Modal'
 import Select from '../../components/ui/Select'
+import ToggleSwitch from '../../components/settings/ToggleSwitch'
 import CompactUnsupportedHint from '../../components/ui/CompactUnsupportedHint'
 import { useNavSearch } from '../../contexts/NavSearchContext'
+import {
+  MEMBER_PLAN_LEVELS,
+  type BooleanPlanLimitField,
+  type MemberPlanLevel,
+  type MemberPlanLimitPatch,
+  type MemberPlanLimitRecord,
+  type MemberPlanLimits,
+  type NumericPlanLimitField,
+} from '../../types/memberPlanLimits'
 
 interface UserItem {
   id: string
@@ -26,6 +38,37 @@ interface UserItem {
   address?: string
   birthday?: string
 }
+
+const NUMERIC_BENEFIT_FIELDS: { field: NumericPlanLimitField; label: string }[] = [
+  { field: 'keywordGenTimes', label: '每日关键词生成次数' },
+  { field: 'keywordGenCount', label: '单次关键词数量' },
+  { field: 'crawlResults', label: '每日采集/导入条数' },
+  { field: 'aiScoreItems', label: '每日 AI 打分条数' },
+  { field: 'waAccounts', label: 'WA 账号上限' },
+  { field: 'emailAccounts', label: '邮箱账号上限' },
+]
+
+const BOOLEAN_BENEFIT_FIELDS: { field: BooleanPlanLimitField; label: string }[] = [
+  { field: 'allowFullAuto', label: '全自动任务' },
+  { field: 'allowQuick', label: '快捷功能' },
+  { field: 'allowTemplateAi', label: '模板 AI 文案' },
+  { field: 'allowProfileAi', label: 'AI 生成画像' },
+  { field: 'allowWebsiteEnrich', label: '官网完善信息' },
+]
+
+const toBenefitPatch = (record: MemberPlanLimitRecord): MemberPlanLimitPatch => ({
+  keywordGenTimes: record.keywordGenTimes,
+  keywordGenCount: record.keywordGenCount,
+  crawlResults: record.crawlResults,
+  aiScoreItems: record.aiScoreItems,
+  waAccounts: record.waAccounts,
+  emailAccounts: record.emailAccounts,
+  allowFullAuto: record.allowFullAuto,
+  allowQuick: record.allowQuick,
+  allowTemplateAi: record.allowTemplateAi,
+  allowProfileAi: record.allowProfileAi,
+  allowWebsiteEnrich: record.allowWebsiteEnrich,
+})
 
 const UserListPage: React.FC = () => {
   const queryClient = useQueryClient()
@@ -51,7 +94,38 @@ const UserListPage: React.FC = () => {
     vipExpireAt: '',
     isBanned: false
   })
-  
+
+  const isAdmin = useAuthStore((s) => s.isAdmin)
+  const [isBenefitsModalOpen, setIsBenefitsModalOpen] = useState(false)
+  const [benefitLevel, setBenefitLevel] = useState<MemberPlanLevel>('VIP')
+  const [benefitDraft, setBenefitDraft] = useState<MemberPlanLimits | null>(null)
+
+  const {
+    data: planLimits,
+    isLoading: isPlanLimitsLoading,
+    isError: isPlanLimitsError,
+    error: planLimitsError,
+    refetch: refetchPlanLimits,
+  } = useQuery({
+    queryKey: queryKeys.admin.planLimits(),
+    queryFn: memberPlanLimitService.getAllPlanLimits,
+    enabled: isBenefitsModalOpen && isAdmin,
+  })
+
+  const updatePlanLimitMutation = useMutation({
+    mutationFn: ({ level, patch }: { level: MemberPlanLevel; patch: MemberPlanLimitPatch }) =>
+      memberPlanLimitService.updatePlanLimit(level, patch),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.admin.planLimits() })
+      addToast({ type: 'success', message: '权益配置已保存' })
+      setIsBenefitsModalOpen(false)
+      setBenefitDraft(null)
+    },
+    onError: (err) => {
+      addToast({ type: 'error', message: err instanceof Error ? err.message : '保存权益配置失败' })
+    },
+  })
+
   const { contextMenu, handleContextMenu, handleClose, handleItemClick } = useContextMenu<UserItem>()
   
   const { data, isLoading, error } = useQuery({
@@ -153,6 +227,59 @@ const UserListPage: React.FC = () => {
     updateUserMutation.mutate({ id: currentUser.id, userData: formData })
   }
 
+  const handleOpenBenefitsModal = () => {
+    setBenefitLevel('VIP')
+    // 关闭时会清空草稿；重新打开需从 query 缓存重建，否则 effect 因 planLimits 引用未变而不会重跑
+    setBenefitDraft(planLimits ?? null)
+    setIsBenefitsModalOpen(true)
+  }
+
+  const handleCloseBenefitsModal = () => {
+    setIsBenefitsModalOpen(false)
+    setBenefitDraft(null)
+  }
+
+  const updateBenefitDraft = (field: string, value: number | boolean | null) => {
+    setBenefitDraft(prev => {
+      if (!prev) return prev
+      return {
+        ...prev,
+        [benefitLevel]: { ...prev[benefitLevel], [field]: value } as MemberPlanLimitRecord,
+      }
+    })
+  }
+
+  const handleBenefitNumberChange = (field: NumericPlanLimitField, rawValue: string) => {
+    const value = rawValue.trim()
+    if (value === '') {
+      updateBenefitDraft(field, null)
+      return
+    }
+    const numberValue = Number(value)
+    if (!Number.isInteger(numberValue) || numberValue < 0) return
+    updateBenefitDraft(field, numberValue)
+  }
+
+  const handleBenefitUnlimitedChange = (field: NumericPlanLimitField, unlimited: boolean) => {
+    updateBenefitDraft(field, unlimited ? null : 0)
+  }
+
+  const handleBenefitToggleChange = (field: BooleanPlanLimitField, enabled: boolean) => {
+    updateBenefitDraft(field, enabled)
+  }
+
+  const handleSubmitBenefits = () => {
+    if (!isAdmin || !benefitDraft) return
+    updatePlanLimitMutation.mutate({
+      level: benefitLevel,
+      patch: toBenefitPatch(benefitDraft[benefitLevel]),
+    })
+  }
+
+  React.useEffect(() => {
+    if (isBenefitsModalOpen && planLimits) setBenefitDraft(planLimits)
+  }, [isBenefitsModalOpen, planLimits])
+
   // 搜索词来自头部统一搜索框，变化时回到第一页
   React.useEffect(() => {
     setCurrentPage(1)
@@ -186,6 +313,113 @@ const UserListPage: React.FC = () => {
       <ArrowUpDown className="w-3 h-3 text-blue-400 transform rotate-180" />
     ) : (
       <ArrowUpDown className="w-3 h-3 text-blue-400" />
+    )
+  }
+
+  const renderBenefitsForm = () => {
+    if (!isAdmin) {
+      return <div className="py-8 text-center text-sm text-content-secondary">无权限查看会员权益配置</div>
+    }
+    if (isPlanLimitsLoading) {
+      return (
+        <div className="flex items-center justify-center py-8">
+          <LoadingSpinner size="md" />
+        </div>
+      )
+    }
+    if (isPlanLimitsError) {
+      return (
+        <div className="py-8 text-center space-y-3">
+          <div className="text-sm text-red-500">
+            {planLimitsError instanceof Error ? planLimitsError.message : '加载权益配置失败'}
+          </div>
+          <button
+            type="button"
+            onClick={() => refetchPlanLimits()}
+            className="px-3 py-1 text-xs text-content-secondary bg-surface-secondary rounded-md hover:bg-menu-hover"
+          >
+            重试
+          </button>
+        </div>
+      )
+    }
+    if (!benefitDraft) {
+      return (
+        <div className="flex items-center justify-center py-8">
+          <LoadingSpinner size="md" />
+        </div>
+      )
+    }
+
+    const record = benefitDraft[benefitLevel]
+
+    return (
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-2">
+          {MEMBER_PLAN_LEVELS.map(level => (
+            <button
+              key={level}
+              type="button"
+              onClick={() => setBenefitLevel(level)}
+              className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${
+                level === benefitLevel
+                  ? 'bg-primary text-button-text'
+                  : 'bg-surface-secondary text-content-secondary hover:bg-menu-hover'
+              }`}
+            >
+              {level}
+            </button>
+          ))}
+          <span className="ml-auto text-xs text-content-secondary">当前版本：{record.version}</span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {NUMERIC_BENEFIT_FIELDS.map(({ field, label }) => (
+            <div key={field} className="space-y-1">
+              <label className="block text-xs font-medium text-content-secondary">{label}</label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={record[field] ?? ''}
+                  onChange={(e) => handleBenefitNumberChange(field, e.target.value)}
+                  disabled={record[field] === null || updatePlanLimitMutation.isPending}
+                  placeholder="不限"
+                  className="w-full px-2 py-1 border border-content rounded-md focus:outline-none focus:border-content bg-surface text-content-primary text-sm"
+                />
+                <label className="flex items-center gap-1 text-xs text-content-secondary whitespace-nowrap">
+                  <input
+                    type="checkbox"
+                    checked={record[field] === null}
+                    onChange={(e) => handleBenefitUnlimitedChange(field, e.target.checked)}
+                    disabled={updatePlanLimitMutation.isPending}
+                    className="w-3.5 h-3.5 text-blue-600 border-gray-300 rounded"
+                  />
+                  不限
+                </label>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2">
+          {BOOLEAN_BENEFIT_FIELDS.map(({ field, label }) => (
+            <div key={field} className="flex items-center justify-between px-2 py-1.5 rounded-md bg-surface-40">
+              <span className="text-xs text-content-secondary">{label}</span>
+              <ToggleSwitch
+                checked={record[field]}
+                onChange={(enabled) => handleBenefitToggleChange(field, enabled)}
+              />
+            </div>
+          ))}
+        </div>
+
+        <div className="text-xs text-content-secondary space-y-1">
+          <p>数值留空或勾选「不限」表示不限制；0 表示该等级禁止使用。</p>
+          <p>永久会员固定全部不限，不在此处编辑。</p>
+        </div>
+      </div>
     )
   }
 
@@ -232,6 +466,16 @@ const UserListPage: React.FC = () => {
               className="px-2 py-1 border border-content rounded-md focus:outline-none focus:border-content bg-surface text-content-primary text-xs"
             />
           </div>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={handleOpenBenefitsModal}
+              className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-content-secondary bg-surface-secondary rounded-md hover:bg-menu-hover transition-colors"
+            >
+              <SlidersHorizontal className="w-3 h-3" />
+              权益调整
+            </button>
+          )}
         </div>
 
       <div className="flex-1 overflow-y-auto scrollbar-hide px-4 min-h-0">
@@ -520,6 +764,27 @@ const UserListPage: React.FC = () => {
             </div>
           </form>
         ) : null}
+      </Modal>
+
+      <Modal
+        isOpen={isBenefitsModalOpen}
+        onClose={handleCloseBenefitsModal}
+        title="权益调整"
+        confirmText="保存"
+        onConfirm={handleSubmitBenefits}
+        confirmDisabled={
+          !isAdmin ||
+          isPlanLimitsLoading ||
+          isPlanLimitsError ||
+          !benefitDraft ||
+          updatePlanLimitMutation.isPending
+        }
+        loading={updatePlanLimitMutation.isPending}
+        size="xl"
+        className="max-h-[85vh] flex flex-col"
+        bodyClassName="p-4 flex-1 overflow-y-auto modal-detail-scroll"
+      >
+        {renderBenefitsForm()}
       </Modal>
     </div>
   )

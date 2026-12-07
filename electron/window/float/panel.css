@@ -415,6 +415,22 @@ textarea:focus-visible {
 .feature-row .group { flex: 0 0 auto; color: var(--color-text-tertiary); }
 .feature-row .name { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* 历史条目：标题 + 译文预览竖排，时间与删除按钮保持右侧 */
+.history-row .history-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.history-row .history-main .name { flex: 0 0 auto; }
+.history-row .history-preview {
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .feature-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: var(--space-2); }
 
 .feature-actions button,

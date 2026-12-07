@@ -498,12 +498,24 @@ function writeChatHistory(sessions) {
 }
 
 // 列表只下发摘要，正文按需单条读取，避免一次性把全部内容送进渲染层
-const summarizeHistory = (sessions) => sessions.map(item => ({
-  id: item.id,
-  title: item.title,
-  updatedAt: item.updatedAt,
-  messageCount: item.messages.length,
-}));
+const MAX_HISTORY_PREVIEW = 60;
+const summarizeHistory = (sessions) => sessions.map((item) => {
+  let preview = '';
+  for (let index = item.messages.length - 1; index >= 0; index -= 1) {
+    const message = item.messages[index];
+    if (message.role === 'assistant' && message.content) {
+      preview = message.content.replace(/\s+/g, ' ').trim().slice(0, MAX_HISTORY_PREVIEW);
+      break;
+    }
+  }
+  return {
+    id: item.id,
+    title: item.title,
+    updatedAt: item.updatedAt,
+    messageCount: item.messages.length,
+    preview,
+  };
+});
 
 function historyList() {
   return summarizeHistory(pruneHistorySessions(readChatHistory().sessions));

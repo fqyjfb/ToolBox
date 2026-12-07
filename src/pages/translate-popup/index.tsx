@@ -222,10 +222,21 @@ const TranslatePopup: React.FC = () => {
     setHistoryOpen((previous) => !previous);
   };
 
-  /** 历史记录回填：写入输入框，开启「输入时自动翻译」时由防抖 effect 自动翻译 */
-  const handleHistorySelect = useCallback((value: string) => {
+  /** 历史记录回填：有历史译文时直接展示，避免重复请求；无译文时退回「回填 + 自动翻译」 */
+  const handleHistorySelect = useCallback((record: TranslateRecord) => {
     setNotice('');
-    setText(value);
+    setText(record.source_text);
+    // 作废可能在途的请求，避免旧结果覆盖历史译文
+    requestIdRef.current += 1;
+    setLoading(false);
+    const hasTranslation = record.results.some((item) => item.status === 'success' && item.text);
+    if (hasTranslation) {
+      // 与 translate() 同口径记录「已翻译文本」，防抖 effect 会跳过同一文本
+      lastTranslatedRef.current = record.source_text.trim();
+      setResults(record.results);
+    } else {
+      setResults([]);
+    }
   }, []);
 
   const handleOpenSettings = () => {

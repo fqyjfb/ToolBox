@@ -812,7 +812,10 @@
       }
       items.forEach(function (item) {
         var row = el('div', 'feature-row history-row');
-        row.appendChild(el('span', 'name', item.title || '新对话'));
+        var main = el('div', 'history-main');
+        main.appendChild(el('span', 'name', item.title || '新对话'));
+        if (item.preview) main.appendChild(el('span', 'history-preview', item.preview));
+        row.appendChild(main);
         row.appendChild(el('span', 'group', formatHistoryTime(item.updatedAt)));
         var removeBtn = el('button', 'history-remove');
         removeBtn.title = '删除';

@@ -34,6 +34,8 @@ export const queryKeys = {
     all: ['admin'] as const,
     /** 后台用户列表（分页 + 搜索 + 排序 + 筛选） */
     users: () => [...queryKeys.admin.all, 'users'] as const,
+    /** 后台会员权益配置（Supabase member_plan_limits） */
+    planLimits: () => [...queryKeys.admin.all, 'planLimits'] as const,
   },
 
   todo: {

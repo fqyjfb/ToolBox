@@ -8,8 +8,8 @@ import {
 import type { TranslateRecord } from '../../../types/translate';
 
 interface HistoryPanelProps {
-  /** 点击某条记录：回填原文到输入框（自动翻译由输入防抖 effect 承接） */
-  onSelect: (text: string) => void;
+  /** 点击某条记录：直接展示该条历史译文，不再重复翻译 */
+  onSelect: (record: TranslateRecord) => void;
   onCopy: (text: string) => void;
 }
 
@@ -82,42 +82,49 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({ onSelect, onCopy }) => {
         <p className="tp-history-empty">暂无翻译记录</p>
       ) : (
         <div className="tp-history-list">
-          {records.map((record) => (
-            <div
-              key={record.id}
-              className="tp-history-item"
-              role="button"
-              tabIndex={0}
-              title="点击回填原文"
-              onClick={() => onSelect(record.source_text)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') onSelect(record.source_text);
-              }}
-            >
-              <p className="tp-history-source">{preview(record.source_text)}</p>
-              <p className="tp-history-meta">
-                {record.source_language_name} → {record.target_language_name} · {formatTime(record.created_at)}
-              </p>
-              <div className="tp-history-actions">
-                <button
-                  type="button"
-                  className="tp-icon-button"
-                  title="复制译文"
-                  onClick={(event) => handleCopy(event, record)}
-                >
-                  <Copy size={14} />
-                </button>
-                <button
-                  type="button"
-                  className="tp-icon-button"
-                  title="删除"
-                  onClick={(event) => void handleRemove(event, record.id)}
-                >
-                  <Trash2 size={14} />
-                </button>
+          {records.map((record) => {
+            const translation = firstTranslation(record);
+            const failed = record.results.some((item) => item.status === 'failed');
+            return (
+              <div
+                key={record.id}
+                className="tp-history-item"
+                role="button"
+                tabIndex={0}
+                title="点击查看该条译文"
+                onClick={() => onSelect(record)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') onSelect(record);
+                }}
+              >
+                <p className="tp-history-source">{preview(record.source_text)}</p>
+                <p className={`tp-history-target${translation ? '' : ' tp-history-target--empty'}`}>
+                  {translation ? preview(translation) : failed ? '翻译失败' : '无译文'}
+                </p>
+                <p className="tp-history-meta">
+                  {record.source_language_name} → {record.target_language_name} · {formatTime(record.created_at)}
+                </p>
+                <div className="tp-history-actions">
+                  <button
+                    type="button"
+                    className="tp-icon-button"
+                    title="复制译文"
+                    onClick={(event) => handleCopy(event, record)}
+                  >
+                    <Copy size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className="tp-icon-button"
+                    title="删除"
+                    onClick={(event) => void handleRemove(event, record.id)}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </aside>
