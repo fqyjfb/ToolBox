@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Edit, Lock, ArrowUpDown, RefreshCw, SlidersHorizontal } from 'lucide-react'
+import { Edit, Eye, Lock, ArrowUpDown, SlidersHorizontal, UserPlus } from 'lucide-react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { userService } from '../../services/UserService'
 import { memberPlanLimitService } from '../../services/MemberPlanLimitService'
@@ -14,8 +14,11 @@ import Modal from '../../components/ui/Modal'
 import Select from '../../components/ui/Select'
 import ToggleSwitch from '../../components/settings/ToggleSwitch'
 import CompactUnsupportedHint from '../../components/ui/CompactUnsupportedHint'
+import UserFormFields from '../../components/admin/UserFormFields'
+import UserPreviewModal from '../../components/admin/UserPreviewModal'
 import { useNavSearch } from '../../contexts/NavSearchContext'
 import {
+  MEMBER_LEVEL_OPTIONS,
   MEMBER_PLAN_LEVELS,
   type BooleanPlanLimitField,
   type MemberPlanLevel,
@@ -24,6 +27,14 @@ import {
   type MemberPlanLimits,
   type NumericPlanLimitField,
 } from '../../types/memberPlanLimits'
+import type { User, UserCreateRequest, UserUpdateRequest } from '../../types/user'
+import {
+  formatVipExpireAt,
+  getMemberLevelBadgeClass,
+  getStatusBadgeClass,
+  getStatusText,
+} from '../../utils/userDisplay'
+import { validateUserForm, type UserFormErrors } from '../../utils/userValidation'
 
 interface UserItem {
   id: string
@@ -31,7 +42,7 @@ interface UserItem {
   name: string
   email: string
   phone: string
-  memberLevel: string
+  memberLevel: MemberPlanLevel
   vipExpireAt: string | null
   isBanned: boolean
   createdAt: string
@@ -39,10 +50,23 @@ interface UserItem {
   birthday?: string
 }
 
+const emptyUserForm = (): UserCreateRequest => ({
+  username: '',
+  password: '',
+  name: '',
+  email: '',
+  phone: '',
+  address: '',
+  birthday: '',
+  memberLevel: '普通',
+  vipExpireAt: '',
+  isBanned: false,
+})
+
 const NUMERIC_BENEFIT_FIELDS: { field: NumericPlanLimitField; label: string }[] = [
   { field: 'keywordGenTimes', label: '每日关键词生成次数' },
   { field: 'keywordGenCount', label: '单次关键词数量' },
-  { field: 'crawlResults', label: '每日采集/导入条数' },
+  { field: 'crawlResults', label: '每日采集任务数' },
   { field: 'aiScoreItems', label: '每日 AI 打分条数' },
   { field: 'waAccounts', label: 'WA 账号上限' },
   { field: 'emailAccounts', label: '邮箱账号上限' },
@@ -84,21 +108,26 @@ const UserListPage: React.FC = () => {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
   const [currentUser, setCurrentUser] = useState<UserItem | null>(null)
   const [isLoadingUser, setIsLoadingUser] = useState(false)
-  const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    phone: '',
-    address: '',
-    birthday: '',
-    memberLevel: '普通',
-    vipExpireAt: '',
-    isBanned: false
-  })
+  const [formData, setFormData] = useState<UserCreateRequest>(emptyUserForm)
+  const [formErrors, setFormErrors] = useState<UserFormErrors>({})
+
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
+  const [createForm, setCreateForm] = useState<UserCreateRequest>(emptyUserForm)
+
+  const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false)
+  const [previewUser, setPreviewUser] = useState<User | null>(null)
+  const [isLoadingPreview, setIsLoadingPreview] = useState(false)
 
   const isAdmin = useAuthStore((s) => s.isAdmin)
   const [isBenefitsModalOpen, setIsBenefitsModalOpen] = useState(false)
   const [benefitLevel, setBenefitLevel] = useState<MemberPlanLevel>('VIP')
   const [benefitDraft, setBenefitDraft] = useState<MemberPlanLimits | null>(null)
+
+  const createFieldChangeHandler = (setter: React.Dispatch<React.SetStateAction<UserCreateRequest>>) =>
+    <K extends keyof UserCreateRequest,>(field: K, value: UserCreateRequest[K]) => {
+      setter(prev => ({ ...prev, [field]: value }))
+      setFormErrors(prev => ({ ...prev, [field]: undefined }))
+    }
 
   const {
     data: planLimits,
@@ -143,19 +172,39 @@ const UserListPage: React.FC = () => {
   })
 
   const updateUserMutation = useMutation({
-    mutationFn: ({ id, userData }: { id: string; userData: typeof formData }) =>
+    mutationFn: ({ id, userData }: { id: string; userData: UserUpdateRequest }) =>
       userService.updateUser(id, userData),
     onSuccess: (result) => {
       if (result.success) {
         queryClient.invalidateQueries({ queryKey: queryKeys.admin.users() })
         addToast({ type: 'success', message: result.message })
         setIsEditModalOpen(false)
+        setFormErrors({})
       } else {
         addToast({ type: 'error', message: result.message })
       }
     },
     onError: () => {
       addToast({ type: 'error', message: '更新失败' })
+    },
+  })
+
+  const createUserMutation = useMutation({
+    mutationFn: (data: UserCreateRequest) => userService.createUser(data),
+    onSuccess: (result) => {
+      if (result.success) {
+        queryClient.invalidateQueries({ queryKey: queryKeys.admin.users() })
+        setCurrentPage(1)
+        addToast({ type: 'success', message: result.message })
+        setIsCreateModalOpen(false)
+        setCreateForm(emptyUserForm())
+        setFormErrors({})
+      } else {
+        addToast({ type: 'error', message: result.message })
+      }
+    },
+    onError: () => {
+      addToast({ type: 'error', message: '创建用户失败' })
     },
   })
 
@@ -167,6 +216,14 @@ const UserListPage: React.FC = () => {
   const total = data?.success ? data.data.total : 0
 
   const menuItems = [
+    {
+      id: 'view',
+      label: '查看详情',
+      icon: <Eye size={14} />,
+      onClick: (user: UserItem) => {
+        handleOpenPreview(user)
+      },
+    },
     {
       id: 'edit',
       label: '编辑',
@@ -196,6 +253,8 @@ const UserListPage: React.FC = () => {
     if (result.success) {
       setCurrentUser(result.data)
       setFormData({
+        username: result.data.username,
+        password: '',
         name: result.data.name,
         email: result.data.email,
         phone: result.data.phone,
@@ -205,6 +264,7 @@ const UserListPage: React.FC = () => {
         vipExpireAt: result.data.vipExpireAt || '',
         isBanned: result.data.isBanned
       })
+      setFormErrors({})
       setIsEditModalOpen(true)
     } else {
       addToast({ type: 'error', message: result.message || '获取用户信息失败' })
@@ -212,19 +272,77 @@ const UserListPage: React.FC = () => {
     setIsLoadingUser(false)
   }
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
-    const { name, value } = e.target
-    setFormData(prev => ({ ...prev, [name]: value }))
+  const handleOpenPreview = async (user: UserItem) => {
+    if (isLoadingPreview) return
+    setIsLoadingPreview(true)
+    const result = await userService.getUserDetail(user.id)
+    if (result.success) {
+      setPreviewUser(result.data)
+      setIsPreviewModalOpen(true)
+    } else {
+      addToast({ type: 'error', message: result.message || '获取用户信息失败' })
+    }
+    setIsLoadingPreview(false)
   }
 
-  const handleCheckboxChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, checked } = e.target
-    setFormData(prev => ({ ...prev, [name]: checked }))
+  const handleClosePreviewModal = () => {
+    setIsPreviewModalOpen(false)
+    setPreviewUser(null)
+  }
+
+  const handleCloseEditModal = () => {
+    setIsEditModalOpen(false)
+    setCurrentUser(null)
+    setFormData(emptyUserForm())
+    setFormErrors({})
   }
 
   const handleSubmitEdit = () => {
     if (!currentUser) return
-    updateUserMutation.mutate({ id: currentUser.id, userData: formData })
+    const nextErrors = validateUserForm(formData, 'edit')
+    setFormErrors(nextErrors)
+    if (Object.values(nextErrors).some(Boolean)) return
+
+    updateUserMutation.mutate({
+      id: currentUser.id,
+      userData: {
+        name: formData.name.trim(),
+        email: formData.email.trim(),
+        phone: formData.phone.trim(),
+        address: formData.address.trim(),
+        birthday: formData.birthday,
+        memberLevel: formData.memberLevel,
+        vipExpireAt: formData.vipExpireAt,
+        isBanned: formData.isBanned,
+      },
+    })
+  }
+
+  const handleOpenCreateModal = () => {
+    setCreateForm(emptyUserForm())
+    setFormErrors({})
+    setIsCreateModalOpen(true)
+  }
+
+  const handleCloseCreateModal = () => {
+    setIsCreateModalOpen(false)
+    setCreateForm(emptyUserForm())
+    setFormErrors({})
+  }
+
+  const handleSubmitCreate = () => {
+    const nextErrors = validateUserForm(createForm, 'create')
+    setFormErrors(nextErrors)
+    if (Object.values(nextErrors).some(Boolean)) return
+
+    createUserMutation.mutate({
+      ...createForm,
+      username: createForm.username.trim(),
+      name: createForm.name.trim(),
+      email: createForm.email.trim(),
+      phone: createForm.phone.trim(),
+      address: createForm.address.trim(),
+    })
   }
 
   const handleOpenBenefitsModal = () => {
@@ -298,12 +416,6 @@ const UserListPage: React.FC = () => {
 
   const handlePageSizeChange = (newPageSize: number) => {
     setPageSize(newPageSize)
-    setCurrentPage(1)
-  }
-
-  const handleResetFilters = () => {
-    setMemberLevelFilter('')
-    setStatusFilter('')
     setCurrentPage(1)
   }
 
@@ -426,15 +538,8 @@ const UserListPage: React.FC = () => {
   return (
     <div className="h-full flex flex-col overflow-hidden">
       <CompactUnsupportedHint />
-      <div className="p-4 flex items-center justify-between flex-shrink-0">
+      <div className="p-4 flex-shrink-0">
         <h1 className="text-lg font-semibold text-content-primary">用户管理</h1>
-        <button
-          onClick={handleResetFilters}
-          className="flex items-center gap-1 px-2 py-1 text-content-secondary hover:bg-menu-hover text-xs font-medium transition-colors"
-        >
-          <RefreshCw className="w-3 h-3" />
-          重置
-        </button>
       </div>
       <div className="px-4 py-3 flex-shrink-0 flex flex-col md:flex-row md:justify-between md:items-center gap-4">
         <div className="flex items-center gap-3">
@@ -444,12 +549,7 @@ const UserListPage: React.FC = () => {
                 setMemberLevelFilter(v)
                 setCurrentPage(1)
               }}
-              options={[
-                { value: '', label: '全部等级' },
-                { value: '普通', label: '普通' },
-                { value: 'VIP', label: 'VIP' },
-                { value: 'SVIP', label: 'SVIP' }
-              ]}
+              options={[{ value: '', label: '全部等级' }, ...MEMBER_LEVEL_OPTIONS]}
               className="px-2 py-1 border border-content rounded-md focus:outline-none focus:border-content bg-surface text-content-primary text-xs"
             />
             <Select
@@ -467,19 +567,29 @@ const UserListPage: React.FC = () => {
             />
           </div>
           {isAdmin && (
-            <button
-              type="button"
-              onClick={handleOpenBenefitsModal}
-              className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-content-secondary bg-surface-secondary rounded-md hover:bg-menu-hover transition-colors"
-            >
-              <SlidersHorizontal className="w-3 h-3" />
-              权益调整
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleOpenBenefitsModal}
+                className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-content-secondary bg-surface-secondary rounded-md hover:bg-menu-hover transition-colors"
+              >
+                <SlidersHorizontal className="w-3 h-3" />
+                权益调整
+              </button>
+              <button
+                type="button"
+                onClick={handleOpenCreateModal}
+                className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-content-secondary bg-surface-secondary rounded-md hover:bg-menu-hover transition-colors"
+              >
+                <UserPlus className="w-3 h-3" />
+                新增用户
+              </button>
+            </div>
           )}
         </div>
 
       <div className="flex-1 overflow-y-auto scrollbar-hide px-4 min-h-0">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto scrollbar-thin scrollbar-5px">
           {isLoading ? (
             <div className="flex items-center justify-center min-h-[60vh]">
               <LoadingSpinner size="lg" />
@@ -518,20 +628,10 @@ const UserListPage: React.FC = () => {
                   会员等级
                 </th>
                 <th scope="col" className="px-4 py-3 sm:px-6 text-left text-xs font-medium text-content-secondary uppercase tracking-wider hidden md:table-cell">
-                  VIP到期时间
+                  会员到期时间
                 </th>
                 <th scope="col" className="px-4 py-3 sm:px-6 text-left text-xs font-medium text-content-secondary uppercase tracking-wider">
                   状态
-                </th>
-                <th 
-                  scope="col" 
-                  className="px-4 py-3 sm:px-6 text-left text-xs font-medium text-content-secondary uppercase tracking-wider cursor-pointer hover:bg-menu-hover"
-                  onClick={() => handleSort('created_at')}
-                >
-                  <div className="flex items-center gap-1">
-                    创建时间
-                    {renderSortIcon('created_at')}
-                  </div>
                 </th>
               </tr>
             </thead>
@@ -540,7 +640,9 @@ const UserListPage: React.FC = () => {
                 <tr
                   key={user.id}
                   className="hover:bg-menu-hover transition-colors cursor-pointer"
+                  onClick={() => handleOpenPreview(user)}
                   onContextMenu={(e) => handleContextMenu(e, user, menuItems)}
+                  title="点击查看会员详情"
                 >
                   <td className="px-4 py-3 sm:px-6 whitespace-nowrap">
                     <div className="text-sm font-medium text-content-primary">
@@ -563,37 +665,25 @@ const UserListPage: React.FC = () => {
                     </div>
                   </td>
                   <td className="px-4 py-3 sm:px-6 whitespace-nowrap">
-                    <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
-                      user.memberLevel === 'VIP' ? 'bg-purple-100 dark:bg-purple-500/30 text-purple-800 dark:text-purple-300' : 
-                      user.memberLevel === 'SVIP' ? 'bg-yellow-100 dark:bg-yellow-500/30 text-yellow-800 dark:text-yellow-300' : 
-                      'bg-surface-secondary text-content-primary'
-                    }`}>
+                    <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getMemberLevelBadgeClass(user.memberLevel)}`}>
                       {user.memberLevel}
                     </span>
                   </td>
                   <td className="px-4 py-3 sm:px-6 whitespace-nowrap hidden md:table-cell">
                     <div className="text-sm text-content-secondary">
-                      {user.vipExpireAt ? new Date(user.vipExpireAt).toLocaleDateString() : '永久'}
+                      {formatVipExpireAt(user.memberLevel, user.vipExpireAt)}
                     </div>
                   </td>
                   <td className="px-4 py-3 sm:px-6 whitespace-nowrap">
-                    <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
-                      user.isBanned ? 'bg-red-100 dark:bg-red-500/30 text-red-800 dark:text-red-300' : 
-                      'bg-green-100 dark:bg-green-500/30 text-green-800 dark:text-green-300'
-                    }`}>
-                      {user.isBanned ? '已封禁' : '正常'}
+                    <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusBadgeClass(user.isBanned)}`}>
+                      {getStatusText(user.isBanned)}
                     </span>
-                  </td>
-                  <td className="px-4 py-3 sm:px-6 whitespace-nowrap">
-                    <div className="text-sm text-content-secondary">
-                      {new Date(user.createdAt).toLocaleString()}
-                    </div>
                   </td>
                 </tr>
               ))}
               {users.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center">
+                  <td colSpan={7} className="py-8 text-center">
                     <div className="text-content-secondary">暂无数据</div>
                   </td>
                 </tr>
@@ -631,140 +721,58 @@ const UserListPage: React.FC = () => {
 
       <Modal
         isOpen={isEditModalOpen}
-        onClose={() => {
-          setIsEditModalOpen(false)
-          setCurrentUser(null)
-        }}
+        onClose={handleCloseEditModal}
         title="编辑用户"
         confirmText="保存"
         onConfirm={handleSubmitEdit}
         confirmDisabled={isLoadingUser || updateUserMutation.isPending}
+        loading={updateUserMutation.isPending}
         size="lg"
+        className="max-h-[85vh] flex flex-col"
+        bodyClassName="p-4 flex-1 overflow-y-auto modal-detail-scroll"
       >
         {isLoadingUser ? (
           <div className="flex items-center justify-center py-8">
             <LoadingSpinner size="md" />
           </div>
         ) : currentUser ? (
-          <form className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-content-secondary mb-1">
-                  用户名
-                </label>
-                <input
-                  type="text"
-                  value={currentUser.username}
-                  disabled
-                  className="w-full px-2 py-1 border border-content rounded-md focus:outline-none focus:border-content bg-gray-100 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-content-secondary mb-1">
-                  姓名
-                </label>
-                <input
-                  type="text"
-                  name="name"
-                  value={formData.name}
-                  onChange={handleInputChange}
-                  className="w-full px-2 py-1 border border-content rounded-md focus:outline-none focus:border-content bg-surface text-content-primary text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-content-secondary mb-1">
-                  邮箱
-                </label>
-                <input
-                  type="email"
-                  name="email"
-                  value={formData.email}
-                  onChange={handleInputChange}
-                  className="w-full px-2 py-1 border border-content rounded-md focus:outline-none focus:border-content bg-surface text-content-primary text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-content-secondary mb-1">
-                  手机号
-                </label>
-                <input
-                  type="tel"
-                  name="phone"
-                  value={formData.phone}
-                  onChange={handleInputChange}
-                  className="w-full px-2 py-1 border border-content rounded-md focus:outline-none focus:border-content bg-surface text-content-primary text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-content-secondary mb-1">
-                  会员等级
-                </label>
-                <Select
-                  value={formData.memberLevel}
-                  onChange={(v) => setFormData(prev => ({ ...prev, memberLevel: v }))}
-                  options={[
-                    { value: '普通', label: '普通' },
-                    { value: 'VIP', label: 'VIP' },
-                    { value: 'SVIP', label: 'SVIP' }
-                  ]}
-                  className="w-full px-2 py-1 border border-content rounded-md focus:outline-none focus:border-content bg-surface text-content-primary text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-content-secondary mb-1">
-                  VIP到期时间
-                </label>
-                <input
-                  type="date"
-                  name="vipExpireAt"
-                  value={formData.vipExpireAt ? formData.vipExpireAt.split('T')[0] : ''}
-                  onChange={handleInputChange}
-                  className="w-full px-2 py-1 border border-content rounded-md focus:outline-none focus:border-content bg-surface text-content-primary text-sm"
-                  disabled={formData.memberLevel === '普通'}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-content-secondary mb-1">
-                  生日
-                </label>
-                <input
-                  type="date"
-                  name="birthday"
-                  value={formData.birthday ? formData.birthday.split('T')[0] : ''}
-                  onChange={handleInputChange}
-                  className="w-full px-2 py-1 border border-content rounded-md focus:outline-none focus:border-content bg-surface text-content-primary text-sm"
-                />
-              </div>
-              <div className="flex items-center justify-center">
-                <div className="flex items-center gap-3">
-                  <input
-                    type="checkbox"
-                    name="isBanned"
-                    checked={formData.isBanned}
-                    onChange={handleCheckboxChange}
-                    className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                  />
-                  <label className="text-sm text-content-secondary">
-                    封禁用户
-                  </label>
-                </div>
-              </div>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-content-secondary mb-1">
-                地址
-              </label>
-              <textarea
-                name="address"
-                value={formData.address}
-                onChange={handleInputChange}
-                rows={3}
-                className="w-full px-2 py-1 border border-content rounded-md focus:outline-none focus:border-content bg-surface text-content-primary text-sm resize-none"
-              />
-            </div>
-          </form>
+          <UserFormFields
+            mode="edit"
+            values={formData}
+            errors={formErrors}
+            onChange={createFieldChangeHandler(setFormData)}
+            disabled={updateUserMutation.isPending}
+          />
         ) : null}
       </Modal>
+
+      <Modal
+        isOpen={isCreateModalOpen}
+        onClose={handleCloseCreateModal}
+        title="新增用户配置"
+        confirmText="创建"
+        onConfirm={handleSubmitCreate}
+        confirmDisabled={createUserMutation.isPending}
+        loading={createUserMutation.isPending}
+        size="lg"
+        className="max-h-[85vh] flex flex-col"
+        bodyClassName="p-4 flex-1 overflow-y-auto modal-detail-scroll"
+      >
+        <UserFormFields
+          mode="create"
+          values={createForm}
+          errors={formErrors}
+          onChange={createFieldChangeHandler(setCreateForm)}
+          disabled={createUserMutation.isPending}
+        />
+      </Modal>
+
+      <UserPreviewModal
+        isOpen={isPreviewModalOpen}
+        onClose={handleClosePreviewModal}
+        user={previewUser}
+        loading={isLoadingPreview}
+      />
 
       <Modal
         isOpen={isBenefitsModalOpen}

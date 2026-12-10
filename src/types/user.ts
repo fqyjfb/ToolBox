@@ -1,3 +1,5 @@
+import type { MemberPlanLevel } from './memberPlanLimits';
+
 export interface User {
   id: string;
   username: string;
@@ -6,7 +8,7 @@ export interface User {
   phone: string;
   address: string;
   birthday: string;
-  memberLevel: string;
+  memberLevel: MemberPlanLevel;
   vipExpireAt: string;
   isBanned: boolean;
   createdAt: string;
@@ -36,9 +38,14 @@ export interface UserUpdateRequest {
   phone: string;
   address: string;
   birthday: string;
-  memberLevel: string;
+  memberLevel: MemberPlanLevel;
   vipExpireAt: string;
   isBanned: boolean;
+}
+
+export interface UserCreateRequest extends UserUpdateRequest {
+  username: string;
+  password: string;
 }
 
 export interface GenericResponse {

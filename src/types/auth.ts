@@ -1,10 +1,12 @@
+import type { MemberPlanLevel } from './memberPlanLimits';
+
 export interface User {
   id: string;
   username: string;
   name: string;
   email: string;
   phone?: string;
-  memberLevel: '普通' | 'VIP' | 'SVIP';
+  memberLevel: MemberPlanLevel;
   vipExpireAt?: string;
   isBanned: boolean;
   createdAt: string;

@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { logError, logInfo } from './loggerService'
+import { assertAdmin } from './adminPermission'
 import {
   MEMBER_PLAN_LEVELS,
   type BooleanPlanLimitField,
@@ -51,28 +52,6 @@ const rowToRecord = (row: MemberPlanLimitRow): MemberPlanLimitRecord => ({
   updatedAt: row.updated_at,
 })
 
-/** 二次校验：前端路由守卫只防页面访问，写操作必须查 profiles.role */
-const assertAdmin = async (): Promise<void> => {
-  const { data: authData, error: authError } = await supabase.auth.getUser()
-  if (authError || !authData.user) {
-    throw new Error('登录状态已失效，请重新登录')
-  }
-
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('role')
-    .eq('id', authData.user.id)
-    .single()
-
-  if (error) {
-    logError('校验管理员权限失败', 'MemberPlanLimitService', error as Error)
-    throw new Error('无法校验管理员权限，请稍后重试')
-  }
-  if (data?.role !== 'super' && data?.role !== 'normal') {
-    throw new Error('无权限修改会员权益')
-  }
-}
-
 const patchToColumns = (patch: MemberPlanLimitPatch): Record<string, number | boolean | null> => {
   const payload: Record<string, number | boolean | null> = {}
 
@@ -123,7 +102,7 @@ export const memberPlanLimitService = {
       throw new Error(`不支持的会员等级: ${level}`)
     }
 
-    await assertAdmin()
+    await assertAdmin('无权限修改会员权益', 'MemberPlanLimitService')
 
     const { data: current, error: fetchError } = await supabase
       .from('member_plan_limits')

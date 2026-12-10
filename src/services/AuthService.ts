@@ -1,4 +1,5 @@
 import { AuthResponse, LoginRequest, Admin, RegisterRequest, User } from '../types/auth'
+import type { MemberPlanLevel } from '../types/memberPlanLimits'
 import { supabase } from './supabase'
 import { logError, logInfo } from './loggerService'
 import { localStorageService, STORAGE_KEYS } from './localStorageService'
@@ -19,14 +20,14 @@ interface AuthUser {
 
 interface UserDetails {
   userName: string
-  memberLevel: '普通' | 'VIP' | 'SVIP'
+  memberLevel: MemberPlanLevel
   vipExpireAt: string | undefined
   isBanned: boolean
   userPhone: string | undefined
 }
 
 const fetchUserDetails = async (userId: string): Promise<UserDetails> => {
-  let memberLevel: '普通' | 'VIP' | 'SVIP' = '普通'
+  let memberLevel: MemberPlanLevel = '普通'
   let vipExpireAt: string | undefined
   let isBanned = false
   let userName = ''
@@ -41,7 +42,7 @@ const fetchUserDetails = async (userId: string): Promise<UserDetails> => {
 
     if (userData) {
       userName = userData.name || userData.username || ''
-      memberLevel = (userData.member_level as '普通' | 'VIP' | 'SVIP') || '普通'
+      memberLevel = (userData.member_level as MemberPlanLevel) || '普通'
       vipExpireAt = userData.vip_expire_at || undefined
       isBanned = userData.is_banned || false
       userPhone = userData.phone || undefined

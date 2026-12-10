@@ -1,9 +1,30 @@
-import { User, UserListResponse, UserDetailResponse, UserUpdateRequest, GenericResponse } from '../types/user'
+import { FunctionsHttpError } from '@supabase/supabase-js'
+import { User, UserListResponse, UserDetailResponse, UserUpdateRequest, UserCreateRequest, GenericResponse } from '../types/user'
 import { supabase } from './supabase'
 import { logError, logInfo } from './loggerService'
+import { assertAdmin } from './adminPermission'
 
 const camelToSnake = (str: string): string => {
   return str.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`)
+}
+
+const normalizeFunctionError = (message: string): string => {
+  if (/requested function was not found|function not found|functions?.*not found/i.test(message)) {
+    return '新增用户服务未部署，请联系管理员部署 admin-create-user 函数'
+  }
+  return message
+}
+
+const getFunctionErrorMessage = async (error: unknown): Promise<string> => {
+  if (error instanceof FunctionsHttpError) {
+    try {
+      const payload = await error.context.json() as { message?: string }
+      return normalizeFunctionError(payload.message || `创建用户失败（HTTP ${error.context.status}）`)
+    } catch {
+      return normalizeFunctionError(`创建用户失败（HTTP ${error.context.status}）`)
+    }
+  }
+  return normalizeFunctionError(error instanceof Error ? error.message : '创建用户失败，请稍后重试')
 }
 
 const checkAndUpdateMemberStatus = async (user: User): Promise<User> => {
@@ -183,7 +204,7 @@ export const userService = {
           email: data.email,
           phone: data.phone,
           address: data.address,
-          birthday: data.birthday,
+          birthday: data.birthday || null,
           member_level: data.memberLevel,
           vip_expire_at: data.vipExpireAt || null,
           is_banned: data.isBanned,
@@ -242,6 +263,35 @@ export const userService = {
     } catch (error) {
       logError('重置密码失败', 'UserService', error as Error);
       return { success: false, message: '网络错误，请稍后重试' }
+    }
+  },
+
+  createUser: async (data: UserCreateRequest): Promise<GenericResponse> => {
+    try {
+      await assertAdmin('无权限新增用户', 'UserService')
+
+      const { data: result, error } = await supabase.functions.invoke('admin-create-user', { body: data })
+      if (error) {
+        const message = await getFunctionErrorMessage(error)
+        logError(`新增用户失败: ${message}`, 'UserService')
+        return { success: false, message }
+      }
+
+      const response = result as GenericResponse | null
+      if (!response || typeof response.success !== 'boolean' || typeof response.message !== 'string') {
+        return { success: false, message: '创建用户失败：服务端返回格式异常' }
+      }
+      if (!response.success) {
+        logError(`新增用户失败: ${response.message}`, 'UserService')
+        return response
+      }
+
+      logInfo(`新增用户成功: ${data.email}`, 'UserService')
+      return response
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '网络错误，请稍后重试'
+      logError('新增用户失败', 'UserService', error instanceof Error ? error : undefined)
+      return { success: false, message }
     }
   },
 

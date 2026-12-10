@@ -1,0 +1,5 @@
+project_id = "toolbox"
+
+# 服务端建号函数自行校验 JWT 与 profiles.role，便于返回明确的中文错误。
+[functions.admin-create-user]
+verify_jwt = false

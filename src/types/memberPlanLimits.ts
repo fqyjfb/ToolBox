@@ -1,7 +1,10 @@
 /** member_plan_limits 中受支持的会员等级（永久会员不落表，走客户端独立不限配置） */
-export const MEMBER_PLAN_LEVELS = ['普通', 'VIP', 'SVIP'] as const
+export const MEMBER_PLAN_LEVELS = ['普通', 'VIP', 'SVIP', '企业会员'] as const
 
 export type MemberPlanLevel = typeof MEMBER_PLAN_LEVELS[number]
+
+/** 会员等级下拉选项的唯一来源，避免各页面重复硬编码等级数组 */
+export const MEMBER_LEVEL_OPTIONS = MEMBER_PLAN_LEVELS.map(level => ({ value: level, label: level }))
 
 /** 单等级权益配置（camelCase，null = 不限） */
 export interface MemberPlanLimit {

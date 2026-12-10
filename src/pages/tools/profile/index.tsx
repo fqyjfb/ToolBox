@@ -3,13 +3,13 @@ import { User, Mail, Phone, Lock, Save, AlertCircle, Edit2, Check, X, LogOut } f
 import { useAuthStore } from '../../../store/AuthStore';
 import { useToastStore } from '../../../store/toastStore';
 import { useNavigate } from 'react-router-dom';
+import type { MemberPlanLevel } from '../../../types/memberPlanLimits';
 
-type MemberLevel = '普通' | 'VIP' | 'SVIP';
-
-const LEVEL_CONFIG: Record<string, { label: string; color: string }> = {
+const LEVEL_CONFIG: Record<MemberPlanLevel, { label: string; color: string }> = {
   '普通': { label: '普通', color: 'var(--color-text-secondary)' },
   'VIP': { label: 'VIP', color: 'var(--color-accent)' },
-  'SVIP': { label: 'SVIP', color: 'var(--color-secondary)' }
+  'SVIP': { label: 'SVIP', color: 'var(--color-secondary)' },
+  '企业会员': { label: '企业会员', color: 'var(--color-primary)' }
 };
 
 const ADMIN_BADGE_COLOR = 'var(--color-success)';
@@ -126,7 +126,7 @@ const ProfilePage: React.FC = () => {
         : 'border-gray-200 dark:border-content focus:border-gray-400 dark:focus:border-content'
     }`;
 
-  const currentLevel = (user?.memberLevel as MemberLevel) || '普通';
+  const currentLevel = user?.memberLevel || '普通';
   const levelConfig = LEVEL_CONFIG[currentLevel] || LEVEL_CONFIG['普通'];
 
   if (!user) {

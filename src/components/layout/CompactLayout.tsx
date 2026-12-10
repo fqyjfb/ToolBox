@@ -57,6 +57,7 @@ const CompactUserInfo: React.FC = () => {
     '普通': { label: '普通', color: 'var(--color-text-secondary)' },
     'VIP': { label: 'VIP', color: 'var(--color-accent)' },
     'SVIP': { label: 'SVIP', color: 'var(--color-secondary)' },
+    '企业会员': { label: '企业会员', color: 'var(--color-primary)' },
   };
   const currentLevel = user ? levelConfig[user.memberLevel as string] || levelConfig['普通'] : null;
 
