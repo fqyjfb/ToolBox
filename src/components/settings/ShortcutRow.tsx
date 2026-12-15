@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ShortcutItem } from '../../types/settings';
+import ToggleSwitch from './ToggleSwitch';
 
 interface ShortcutRowProps {
   shortcut: ShortcutItem;
@@ -106,19 +107,12 @@ const ShortcutRow: React.FC<ShortcutRowProps> = ({ shortcut, allShortcuts, onUpd
           </div>
         )}
       </div>
-      <button
-        onClick={handleToggle}
+      <ToggleSwitch
+        checked={shortcut.isOpen === 1}
+        onChange={handleToggle}
         disabled={!!conflict}
-        className={`relative inline-flex items-center h-5 rounded-full w-9 transition-colors focus:outline-none focus:ring-1.5 focus:ring-offset-1.5 focus:ring-primary ${
-          shortcut.isOpen === 1 ? 'bg-switch-active-bg' : 'bg-switch-bg'
-        } ${conflict ? 'opacity-50 cursor-not-allowed' : ''}`}
-      >
-        <span
-          className={`inline-block w-3 h-3 transform rounded-full transition-all ${
-            shortcut.isOpen === 1 ? 'translate-x-5 switch-thumb-active' : 'translate-x-1 switch-thumb-inactive'
-          }`}
-        />
-      </button>
+        label=""
+      />
     </div>
   );
 };

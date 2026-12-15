@@ -162,7 +162,6 @@
 .md li input[type='checkbox'] {
   margin-right: 0.5em;
   vertical-align: middle;
-  accent-color: var(--md-accent);
 }
 
 .md .task-list-item {

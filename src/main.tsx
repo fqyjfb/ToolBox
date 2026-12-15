@@ -9,7 +9,10 @@ import StickyNoteWall from './pages/tools/sticky-note/StickyNoteWall'
 import ReminderPopup from './pages/tools/reminder/ReminderPopup'
 import LogsPage from './pages/logs/index'
 import { isElectron } from './utils/environment'
+import { installPressFeedback } from './utils/pressFeedback'
 import './services/aiApi'
+
+installPressFeedback();
 
 (window as Window & { React?: typeof React }).React = React;
 

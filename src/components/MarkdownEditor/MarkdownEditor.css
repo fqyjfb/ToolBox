@@ -896,7 +896,6 @@
   width: 16px;
   height: 16px;
   flex: none;
-  accent-color: var(--mde-accent);
   cursor: pointer;
 }
 

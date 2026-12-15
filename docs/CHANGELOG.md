@@ -48,6 +48,9 @@
 - **暗色字重与图标基线**：新增 `--fw-*` 令牌并接管 Tailwind `font-*` 工具类，暗色主题整体下调一档（400→350、500 及以上减 100）；行内图标统一 `vertical-align: -0.125em`
 - **表面层次与数字**：新增 `--surface-0..3`（明暗两套逐级差 1%-3%），语义底色改为引用表面令牌，收敛深色层级跳变；`body` 与表单控件统一 `tabular-nums`，删除 9 处重复声明
 - **折叠与弹簧**：分类子级、对话整理、主题高级配色改为 `.ui-collapse` 网格行过渡（常驻挂载 + `inert`，隐藏态不可聚焦）；拖拽排序 `useSortable` 与首页 FLIP 统一为过阻尼 `linear()` 弹簧（180ms，无回弹），`--ease-spring-overdamped` 与 `useDndSensors.ts` 常量保持字面一致
+- **复选框描边对勾动画**：全部原生复选框改为自绘样式（`appearance:none` + 双伪元素分段绘制），勾选时对勾从左下向右上描边绘制（短笔画 100ms 先画、长笔画 100ms 后画，合计约 200ms），取消时按相反顺序收回；尺寸、描边宽度与时长均为 CSS 变量，Markdown 阅读态与编辑器任务清单的 `accent-color` 残留已清除
+- **按钮按压弹簧反馈**：新增全局 `installPressFeedback`（Web Animations API，独立 `scale` 属性不覆盖组件 transform/transition），所有 `button` 按下缩小至 96%，松手时弹簧动画放大至 102% 后回弹至 100%（总时长 360ms，`cubic-bezier(0.22, 1, 0.36, 1)`）；尊重 `prefers-reduced-motion`，`[data-no-press]` 可豁免
+- **开关圆点胶囊滑动动画**：`ToggleSwitch` 开关切换时圆点横向拉长（12px→18px）呈胶囊形，到达轨道终点后回弹回复圆形（300ms，过阻尼弹簧曲线）；ShortcutRow 手写开关统一改用 `ToggleSwitch` 组件，消除冗余类名
 
 ## \[3.1.5]
 

@@ -142,6 +142,8 @@
   );
   --duration-sort: 180ms;
   --duration-collapse: 180ms;
+  /* 开关圆点一次切换的总时长（拉长胶囊 → 抵达 → 回弹成圆形） */
+  --duration-switch-thumb: 300ms;
   
   /* 轨道取与底色相反的淡色，保证浅色底上可见（原先的白色轨道在浅色底上等于不可见） */
   --color-scrollbar-track: rgba(0, 0, 0, 0.1);
@@ -1244,11 +1246,104 @@ body.dark {
 .border-content     { border-color: var(--color-border); }
 .border-content-light { border-color: var(--color-border-light); }
 
-/* 滑动开关圆点颜色 */
-/* 关闭态：默认白色，在灰色背景上足够对比；自定义主题可通过 --color-switch-thumb 覆盖 */
-.switch-thumb-inactive { background-color: var(--color-switch-thumb); }
-/* 开启态：默认白色，跟随激活背景色；自定义主题可通过 --color-switch-active-thumb 覆盖 */
-.switch-thumb-active { background-color: var(--color-switch-active-thumb); }
+/* ── 滑动开关圆点 ──
+   关闭态：默认白色，在灰色背景上足够对比；自定义主题可通过 --color-switch-thumb 覆盖
+   开启态：默认白色，跟随激活背景色；自定义主题可通过 --color-switch-active-thumb 覆盖
+   切换时圆点横向拉长为胶囊、前端先抵达轨道终点，随后收回圆形并轻微回弹；
+   is-sliding-* 由组件在用户点击后挂上，首次渲染的已开启开关不重播动画。 */
+.switch-thumb {
+  /* 与轨道 w-9 / h-5 及圆点 w-3 对应：轨道 36px、圆点 12px、上下左右各留 4px */
+  --switch-track-width: 36px;
+  --switch-thumb-size: 12px;
+  --switch-thumb-inset: 4px;
+  --switch-thumb-stretch: 6px;
+  --switch-thumb-rebound: 1px;
+  --switch-thumb-travel: calc(var(--switch-track-width) - var(--switch-thumb-size) - var(--switch-thumb-inset) * 2);
+  --switch-thumb-end: calc(var(--switch-thumb-inset) + var(--switch-thumb-travel));
+  --switch-thumb-mid: calc((var(--switch-thumb-inset) + var(--switch-thumb-end)) / 2);
+  --switch-thumb-stretched: calc(var(--switch-thumb-size) + var(--switch-thumb-stretch));
+  /* 拉长状态下前端刚好贴住轨道终点时的位移 */
+  --switch-thumb-flight-end: calc(var(--switch-thumb-end) - var(--switch-thumb-stretch));
+
+  display: inline-block;
+  flex: none;
+  width: var(--switch-thumb-size);
+  height: var(--switch-thumb-size);
+  border-radius: 50%;
+  background-color: var(--color-switch-thumb);
+  transform: translateX(var(--switch-thumb-inset));
+  transition:
+    transform var(--duration-switch-thumb) var(--ease-spring-overdamped),
+    background-color var(--transition-fast);
+}
+
+.switch-thumb--on {
+  background-color: var(--color-switch-active-thumb);
+  transform: translateX(var(--switch-thumb-end));
+}
+
+.switch-thumb.is-sliding-on {
+  animation: switch-thumb-slide-on var(--duration-switch-thumb) var(--ease-spring-overdamped) forwards;
+}
+
+.switch-thumb.is-sliding-off {
+  animation: switch-thumb-slide-off var(--duration-switch-thumb) var(--ease-spring-overdamped) forwards;
+}
+
+@keyframes switch-thumb-slide-on {
+  0% {
+    width: var(--switch-thumb-size);
+    transform: translateX(var(--switch-thumb-inset));
+  }
+  55% {
+    width: var(--switch-thumb-stretched);
+    transform: translateX(var(--switch-thumb-mid));
+  }
+  80% {
+    width: var(--switch-thumb-stretched);
+    transform: translateX(var(--switch-thumb-flight-end));
+  }
+  92% {
+    width: calc(var(--switch-thumb-size) - var(--switch-thumb-rebound));
+    transform: translateX(var(--switch-thumb-end));
+  }
+  100% {
+    width: var(--switch-thumb-size);
+    transform: translateX(var(--switch-thumb-end));
+  }
+}
+
+@keyframes switch-thumb-slide-off {
+  0% {
+    width: var(--switch-thumb-size);
+    transform: translateX(var(--switch-thumb-end));
+  }
+  55% {
+    width: var(--switch-thumb-stretched);
+    transform: translateX(var(--switch-thumb-mid));
+  }
+  80% {
+    width: var(--switch-thumb-stretched);
+    transform: translateX(var(--switch-thumb-inset));
+  }
+  92% {
+    width: calc(var(--switch-thumb-size) - var(--switch-thumb-rebound));
+    transform: translateX(var(--switch-thumb-inset));
+  }
+  100% {
+    width: var(--switch-thumb-size);
+    transform: translateX(var(--switch-thumb-inset));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch-thumb,
+  .switch-thumb.is-sliding-on,
+  .switch-thumb.is-sliding-off {
+    animation: none;
+    transition: none;
+  }
+}
 
 /* 半透明表面（与 Sidebar.css / Settings.css 现有 color-mix 模式一致） */
 .bg-surface-40       { background-color: color-mix(in srgb, var(--color-bg-primary)    40%, transparent); }
@@ -1465,6 +1560,99 @@ html body :where(input, select, textarea):is(:disabled, [readonly]) {
 
 .ui-field-wrap :where(input, textarea):is(:focus, :focus-visible) {
   box-shadow: none;
+}
+
+/* ── 复选框：自绘方框 + 描边式对勾 ──
+   原生对勾由内核直接绘制，无法做描边动画；这里关闭原生外观，用两段伪元素模拟笔画：
+   短笔画从左下起笔画到拐点、长笔画由拐点收笔到右上，勾选时依次画出（各 100ms，
+   合计约 200ms）；取消勾选按相反顺序收回。 */
+input[type='checkbox'] {
+  --checkbox-size: 16px;
+  --checkbox-stroke-width: 2px;
+  --checkbox-stroke-duration: 100ms;
+
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: var(--checkbox-size);
+  height: var(--checkbox-size);
+  flex: none;
+  margin: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg-primary);
+  cursor: pointer;
+  vertical-align: middle;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+input[type='checkbox']:hover:not(:disabled) {
+  border-color: var(--color-text-tertiary);
+}
+
+input[type='checkbox']:checked {
+  border-color: var(--color-text-primary);
+  background-color: var(--color-text-primary);
+}
+
+input[type='checkbox']:disabled {
+  cursor: default;
+}
+
+input[type='checkbox']:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+input[type='checkbox']::before,
+input[type='checkbox']::after {
+  content: '';
+  position: absolute;
+  height: var(--checkbox-stroke-width);
+  border-radius: calc(var(--checkbox-stroke-width) / 2);
+  background-color: var(--color-button-text);
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform var(--checkbox-stroke-duration) ease-out;
+}
+
+/* 短笔画：16px 方框内的固定几何，左中起笔向右下画到拐点 */
+input[type='checkbox']::before {
+  left: 3px;
+  top: 7px;
+  width: 4px;
+  transform: rotate(45deg) scaleX(0);
+  /* 收回时后画的那笔先收 */
+  transition-delay: var(--checkbox-stroke-duration);
+}
+
+/* 长笔画：由拐点向右上收笔 */
+input[type='checkbox']::after {
+  left: 5.5px;
+  top: 9.5px;
+  width: 8px;
+  transform: rotate(-45deg) scaleX(0);
+  transition-delay: 0ms;
+}
+
+input[type='checkbox']:checked::before {
+  transform: rotate(45deg) scaleX(1);
+  transition-delay: 0ms;
+}
+
+input[type='checkbox']:checked::after {
+  transform: rotate(-45deg) scaleX(1);
+  transition-delay: var(--checkbox-stroke-duration);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  input[type='checkbox'],
+  input[type='checkbox']::before,
+  input[type='checkbox']::after {
+    transition: none;
+  }
 }
 
 /* 豁免：源码编辑区与便签正文由自身背景/表格单元格反馈承担聚焦，不套用表单环。
