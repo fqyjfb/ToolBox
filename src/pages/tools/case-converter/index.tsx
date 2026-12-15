@@ -88,7 +88,7 @@ const CaseConverterPage: React.FC = () => {
         <textarea
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          className="w-full px-4 py-3 border border-content rounded-lg bg-surface text-content-primary resize-none outline-none focus:border-blue-500"
+          className="w-full px-4 py-3 border border-content rounded-lg bg-surface text-content-primary resize-none outline-none"
           rows={3}
           placeholder="输入要转换的文本..."
         />

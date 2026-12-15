@@ -4,6 +4,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { Folder, Rocket } from 'lucide-react';
 import { QuickLaunchCategory, QuickLaunchItem, toFolderKey } from '../../utils/quickLaunch';
 import { AppTileSize, SORTABLE_DISABLED } from './types';
+import { SORT_TRANSITION } from '../../hooks/useDndSensors';
 
 const MINI_ICON = { small: 'w-3.5 h-3.5', medium: 'w-5 h-5' } as const;
 const MINI_GAP = { small: 'gap-0.5', medium: 'gap-[3px]' } as const;
@@ -83,7 +84,7 @@ export const DesktopFolderTile: React.FC<DesktopFolderTileProps> = ({
   onContextMenu,
 }) => {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
-    useSortable({ id: toFolderKey(category.id), disabled: disabled ? SORTABLE_DISABLED : false });
+    useSortable({ id: toFolderKey(category.id), disabled: disabled ? SORTABLE_DISABLED : false, transition: SORT_TRANSITION });
 
   const style: React.CSSProperties = {
     transform: CSS.Transform.toString(transform),

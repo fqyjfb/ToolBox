@@ -4,6 +4,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { Rocket } from 'lucide-react';
 import { QuickLaunchItem, toAppKey } from '../../utils/quickLaunch';
 import { AppTileSize, SORTABLE_DISABLED } from './types';
+import { SORT_TRANSITION } from '../../hooks/useDndSensors';
 
 interface AppTileVisualProps {
   app: QuickLaunchItem;
@@ -63,6 +64,7 @@ export const DesktopAppTile: React.FC<DesktopAppTileProps> = ({
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: toAppKey(app.id),
     disabled: disabled ? SORTABLE_DISABLED : false,
+    transition: SORT_TRANSITION,
   });
 
   const style: React.CSSProperties = {

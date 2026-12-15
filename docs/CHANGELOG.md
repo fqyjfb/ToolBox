@@ -44,6 +44,10 @@
 - **StickyNoteCard resize 重写**：幂等 `finalizeResize` 收尾同时绑定 `pointercancel` 和 `lostpointercapture`；resize 移动路径改用 rAF 合帧写 width；非编辑态截断为 2000 字符预览避免大量钉住时的合成开销；组件导出加 `React.memo`
 - **listPinned 纯读化**：历史数据迁移（旧版本钉住补默认 bounds）移入 `load()` 末尾统一执行，`listPinned` 不再有副作用
 - **便签拖拽穿透链路重构**：拖拽期间由便签墙按 rAF 持续上报 hit-rect（此前仅在 notes 变化时上报，拖拽中矩形完全停滞）；`forceInteractive` 期间看门狗冻结穿透切换，消除 60Hz 乒乓闪烁；拖拽收尾改用主进程系统光标坐标反推（`lostpointercapture` 的 event 坐标不可信），并延迟两帧解除强制位，等新 hit-rect 生效后再放开；拖拽/缩放的 `pointermove / pointerup / pointercancel` 改为 document 级兜底监听（带 `pointerId` 校验），并合并 `window.blur` 收尾，不再依赖 pointer capture 存活
+- **统一聚焦态**：新增 `--shadow-focus` 令牌（1px inset 内环 + 3px 柔光 + 轻微投影），全站移除 `focus:ring-*`、`focus:border-primary/blue/green/accent` 亮环亮边与各组件硬编码的 `:focus` 边框色；小橘面板同步改用同一环；文档编辑器正文、便签正文豁免，组合框触发器与容器式输入框补 `ui-select-trigger` / `ui-field-wrap` 承接键盘焦点
+- **暗色字重与图标基线**：新增 `--fw-*` 令牌并接管 Tailwind `font-*` 工具类，暗色主题整体下调一档（400→350、500 及以上减 100）；行内图标统一 `vertical-align: -0.125em`
+- **表面层次与数字**：新增 `--surface-0..3`（明暗两套逐级差 1%-3%），语义底色改为引用表面令牌，收敛深色层级跳变；`body` 与表单控件统一 `tabular-nums`，删除 9 处重复声明
+- **折叠与弹簧**：分类子级、对话整理、主题高级配色改为 `.ui-collapse` 网格行过渡（常驻挂载 + `inert`，隐藏态不可聚焦）；拖拽排序 `useSortable` 与首页 FLIP 统一为过阻尼 `linear()` 弹簧（180ms，无回弹），`--ease-spring-overdamped` 与 `useDndSensors.ts` 常量保持字面一致
 
 ## \[3.1.5]
 

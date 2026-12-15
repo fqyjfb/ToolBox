@@ -3,7 +3,7 @@ import { Clipboard, Plus, Trash2, Edit, ClipboardPaste, Tag } from 'lucide-react
 import { DndContext, closestCenter, DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, SortableContext, useSortable, horizontalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { useDndSensors } from '../../../hooks/useDndSensors';
+import { useDndSensors, SORT_TRANSITION } from '../../../hooks/useDndSensors';
 import { quickReplyService } from '../../../services/QuickReplyService';
 import { QuickReplyCategory, QuickReply } from '../../../types/quickReply';
 import { useAuthStore } from '../../../store/AuthStore';
@@ -29,7 +29,7 @@ const SortableCategoryButton: React.FC<{
   onClick: () => void;
   onContextMenu: (e: React.MouseEvent) => void;
 }> = ({ category, isSelected, onClick, onContextMenu }) => {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: category.id });
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: category.id, transition: SORT_TRANSITION });
 
   const style = {
     transform: CSS.Transform.toString(transform),

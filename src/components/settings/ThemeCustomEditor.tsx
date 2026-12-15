@@ -39,7 +39,7 @@ let bgImageSeq = 0;
 const newBgImageId = () => `bg-${Date.now()}-${++bgImageSeq}`;
 
 const SELECT_CLASS =
-  'border border-content bg-surface text-content-primary focus:outline-none focus:ring-1 focus:ring-blue-500';
+  'ui-select-trigger border border-content bg-surface text-content-primary';
 const ACTION_CLASS =
   'inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded border border-content bg-surface text-content-primary hover:bg-menu-hover disabled:opacity-50 disabled:cursor-not-allowed';
 
@@ -448,7 +448,7 @@ const ThemeCustomEditor: React.FC = () => {
             onChange={(e) => setNetworkUrl(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') handleAddNetworkUrl(); }}
             placeholder="https://example.com/bg.jpg"
-            className="flex-1 min-w-0 text-xs px-2 py-1 rounded border border-content bg-surface text-content-primary focus:outline-none focus:border-primary"
+            className="flex-1 min-w-0 text-xs px-2 py-1 rounded border border-content bg-surface text-content-primary"
           />
           <button
             type="button"
@@ -571,20 +571,26 @@ const ThemeCustomEditor: React.FC = () => {
             ) : (
               <GroupTitle title={group.title} hint={group.hint} />
             )}
-            {expanded && (
-              <SettingCard className="px-3 py-2 border-0">
-                {group.fields.map((field) => (
-                  <ColorPicker
-                    key={field.key}
-                    label={field.label}
-                    value={draft[field.key]}
-                    defaultColor={baseTheme[field.key] ?? ''}
-                    desc={field.desc}
-                    onChange={(value) => update(field.key, value)}
-                  />
-                ))}
-              </SettingCard>
-            )}
+            <div
+              className={`ui-collapse ${expanded ? 'is-open' : ''}`}
+              inert={!expanded}
+              aria-hidden={!expanded}
+            >
+              <div>
+                <SettingCard className="px-3 py-2 border-0">
+                  {group.fields.map((field) => (
+                    <ColorPicker
+                      key={field.key}
+                      label={field.label}
+                      value={draft[field.key]}
+                      defaultColor={baseTheme[field.key] ?? ''}
+                      desc={field.desc}
+                      onChange={(value) => update(field.key, value)}
+                    />
+                  ))}
+                </SettingCard>
+              </div>
+            </div>
           </div>
         );
       })}

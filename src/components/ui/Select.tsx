@@ -145,7 +145,7 @@ const Select: React.FC<SelectProps> = ({
           onClick={() => !disabled && setIsOpen(!isOpen)}
           disabled={disabled}
           aria-label={ariaLabel}
-          className={`w-full flex items-center justify-between disabled:opacity-50 disabled:cursor-not-allowed transition-colors focus:outline-none whitespace-nowrap rounded-lg ${dense ? 'px-2 py-1 text-xs' : 'px-3 py-2 text-sm'} ${className}`}
+          className={`ui-select-trigger w-full flex items-center justify-between disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap rounded-lg ${dense ? 'px-2 py-1 text-xs' : 'px-3 py-2 text-sm'} ${className}`}
         >
           <span className={`truncate text-left ${selectedOption ? 'text-content-primary' : 'text-content-secondary'}`}>
             {selectedOption ? selectedOption.label : placeholder}

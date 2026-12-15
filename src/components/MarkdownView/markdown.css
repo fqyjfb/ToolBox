@@ -48,7 +48,7 @@
 .md h5,
 .md h6 {
   margin: calc(1.6em * var(--md-font-scale)) 0 calc(0.6em * var(--md-font-scale));
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   line-height: 1.3;
   color: var(--md-text);
   scroll-margin-top: 4rem; /* 锚点跳转时不被吸顶栏遮挡 */
@@ -90,7 +90,7 @@
 }
 
 .md strong {
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--md-text);
 }
 
@@ -254,7 +254,7 @@
 }
 
 .md th {
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--md-text);
   white-space: nowrap;
   background: var(--md-surface-alt);

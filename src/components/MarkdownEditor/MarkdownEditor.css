@@ -184,7 +184,7 @@
 
 /* 块级视觉：标题/引用/代码在编辑态有对应观感 */
 .mde-block-heading .mde-block-content {
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   line-height: 1.35;
 }
 
@@ -335,7 +335,7 @@
 .mde-panel-heading span {
   color: var(--mde-text-muted);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: var(--fw-bold);
   line-height: 1;
 }
 
@@ -345,7 +345,7 @@
   color: var(--mde-text-muted);
   background: var(--mde-surface-alt);
   font-size: 10px;
-  font-weight: 700;
+  font-weight: var(--fw-bold);
   line-height: 1;
 }
 
@@ -363,7 +363,7 @@
   padding: 0 3px 5px;
   color: var(--mde-text-muted);
   font-size: 10px;
-  font-weight: 680;
+  font-weight: var(--fw-bold);
   line-height: 1.2;
 }
 
@@ -721,7 +721,7 @@
 
 .mde-inline-type-token {
   font-size: 11px;
-  font-weight: 700;
+  font-weight: var(--fw-bold);
   line-height: 1;
   white-space: nowrap;
 }
@@ -744,7 +744,7 @@
   padding: 2px 4px 8px;
   color: var(--mde-text-faint);
   font-size: 10px;
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 
 /* 复用既有 .mde-type-item，仅重置宽高以适配更窄的浮层，不新增第二套按钮样式 */
@@ -867,7 +867,7 @@
 
 .mde-gutter-token {
   font-size: 10px;
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   letter-spacing: 0.02em;
   color: var(--mde-text-faint);
   pointer-events: none;
@@ -948,6 +948,7 @@
   border: 0;
   background: transparent;
   outline: none;
+  box-shadow: none;
   resize: vertical;
   overflow-x: auto;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -1028,7 +1029,7 @@
 }
 
 .mde-table-shell th textarea {
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 
 .mde-table-shell textarea:focus {
@@ -1125,7 +1126,7 @@
   padding: 12px 16px;
   border-bottom: 1px solid var(--mde-border-light);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 
 .mde-guide-close {
@@ -1155,7 +1156,7 @@
   margin: 0 0 8px;
   font-size: 12px;
   color: var(--mde-text-faint);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 
 .mde-guide-row {

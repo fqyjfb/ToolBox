@@ -3,7 +3,7 @@ import { Trash2, ChevronUp, ChevronDown } from 'lucide-react';
 import { DndContext, closestCenter, DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, SortableContext, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { useDndSensors } from '../../hooks/useDndSensors';
+import { useDndSensors, SORT_TRANSITION } from '../../hooks/useDndSensors';
 import { useHoverTooltip } from '../../hooks/useHoverTooltip';
 import ContextMenu, { ContextMenuItem } from '../ui/ContextMenu';
 import type { QuickLaunchItem } from '../../utils/quickLaunch';
@@ -42,11 +42,11 @@ const SortableQuickLaunchItem: React.FC<SortableQuickLaunchItemProps> = ({
   onMouseEnter,
   onMouseLeave,
 }) => {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: app.id });
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: app.id, transition: SORT_TRANSITION });
 
   const style = {
     transform: CSS.Transform.toString(transform),
-    transition,
+    transition: [transition, 'scale 180ms var(--ease-spring-overdamped)'].filter(Boolean).join(', '),
     zIndex: isDragging ? 50 : 'auto',
     opacity: isDragging ? 0.5 : 1,
     scale: isDragging ? 1.1 : 1,

@@ -3,7 +3,7 @@ import { Clipboard, Plus, Trash2, Edit, ClipboardPaste, Tag, Copy } from 'lucide
 import { DndContext, closestCenter, DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, SortableContext, useSortable, horizontalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { useDndSensors } from '../../../hooks/useDndSensors';
+import { useDndSensors, SORT_TRANSITION } from '../../../hooks/useDndSensors';
 import { clipboardService } from '../../../services/ClipboardService';
 import { openUrl } from '../../../services/browserService';
 import { ClipboardCategory, ClipboardItem } from '../../../types/clipboard';
@@ -56,7 +56,7 @@ const SortableCategoryButton: React.FC<{
   onClick: () => void;
   onContextMenu: (e: React.MouseEvent) => void;
 }> = ({ category, isSelected, onClick, onContextMenu }) => {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: category.id });
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: category.id, transition: SORT_TRANSITION });
 
   const style = {
     transform: CSS.Transform.toString(transform),

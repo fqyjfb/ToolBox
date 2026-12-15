@@ -15,7 +15,7 @@ import { checkModelConnectivity } from '../../services/aiClient';
 import type { AIModel, AIModelInput, AIThinkingMode } from '../../types/ai';
 
 const inputClass =
-  'w-full rounded-md border border-content bg-surface px-2 py-1.5 text-xs text-content-primary placeholder-text-content-tertiary focus:border-primary focus:outline-none';
+  'w-full rounded-md border border-content bg-surface px-2 py-1.5 text-xs text-content-primary placeholder-text-content-tertiary';
 
 const THINKING_MODE_OPTIONS: Array<{ value: AIThinkingMode; label: string }> = [
   { value: 'follow', label: '跟随默认' },

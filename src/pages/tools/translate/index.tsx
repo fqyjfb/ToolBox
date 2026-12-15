@@ -87,7 +87,7 @@ const TranslatePage: React.FC = () => {
           value={sourceLang}
           onChange={setSourceLang}
           options={languageOptions}
-          className="px-3 py-2 bg-surface border border-content rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 w-48"
+          className="px-3 py-2 bg-surface border border-content rounded-lg text-sm w-48"
         />
 
         <button
@@ -107,7 +107,7 @@ const TranslatePage: React.FC = () => {
           value={targetLang}
           onChange={setTargetLang}
           options={targetLangOptions}
-          className="px-3 py-2 bg-surface border border-content rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 w-48"
+          className="px-3 py-2 bg-surface border border-content rounded-lg text-sm w-48"
         />
 
         <button

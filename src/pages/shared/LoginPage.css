@@ -34,7 +34,7 @@
 
 .shine {
   font-size: 2rem;
-  font-weight: 900;
+  font-weight: var(--fw-black);
   color: rgba(0, 0, 0, 0.3);
   background: var(--color-text-primary) -webkit-gradient(
       linear,
@@ -132,7 +132,6 @@
 
 .login-input:focus {
   outline: none;
-  border-inline-color: var(--color-primary);
 }
 
 .login-input.error {
@@ -236,7 +235,7 @@
 .login-button {
   display: block;
   width: 100%;
-  font-weight: bold;
+  font-weight: var(--fw-bold);
   background-color: var(--color-button-primary);
   color: var(--color-bg-primary);
   padding-block: var(--space-3);

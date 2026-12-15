@@ -3,7 +3,7 @@ import { Plus, Edit, Trash2, Copy, Share2, Tag, ChevronDown, RefreshCw, External
 import { DndContext, closestCenter, DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, SortableContext, useSortable, horizontalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { useDndSensors } from '../../../../hooks/useDndSensors';
+import { useDndSensors, SORT_TRANSITION } from '../../../../hooks/useDndSensors';
 import { websiteAccountService } from '../../../../services/WebsiteAccountService';
 import { accountService } from '../../../../services/AccountService';
 import { WebsiteAccount, WebsiteAccountCategory, WebsiteAccountRequest } from '../../../../types/websiteAccount';
@@ -64,7 +64,7 @@ const SortableCategoryItem: React.FC<{
   onContextMenu: (e: React.MouseEvent) => void;
   getCategoryColor: (name: string) => { bg: string; text: string; dot: string };
 }> = ({ category, isActive, isExpanded, onClick, onArrowClick, onContextMenu, getCategoryColor }) => {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: category.id });
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: category.id, transition: SORT_TRANSITION });
 
   const style = {
     transform: CSS.Transform.toString(transform),

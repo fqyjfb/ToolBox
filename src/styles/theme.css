@@ -5,7 +5,7 @@
 :root {
   font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
   line-height: 1.5;
-  font-weight: 400;
+  font-weight: var(--fw-regular);
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -27,10 +27,17 @@
   --color-text-secondary: #71717A;
   --color-text-tertiary: #A1A1AA;
   
-  --color-bg-primary: #FFFFFF;
-  --color-bg-secondary: #F4F4F5;
-  --color-bg-tertiary: #F4F4F5;
-  --color-menu-hover: #E4E4E7;
+  /* 表面层次：0-3 逐级仅差 1%-3%，页面层级由边框/阴影表达，不靠加深底色 */
+  --surface-0: #FFFFFF;
+  --surface-1: #FBFBFC;
+  --surface-2: #F6F6F8;
+  --surface-3: #F2F2F4;
+
+  --color-bg-primary: var(--surface-0);
+  --color-bg-secondary: var(--surface-2);
+  --color-bg-tertiary: var(--surface-2);
+  /* 交互态不属于静态表面，按文字色回掺，保留可感知的 hover 反馈 */
+  --color-menu-hover: color-mix(in srgb, var(--color-text-primary) 7%, var(--surface-2));
   --color-tab-inactive: rgba(0, 0, 0, 0.06);
   --color-muted: #9ca3af;
   --color-card-value: #111827;
@@ -38,11 +45,11 @@
   --color-border: #E4E4E7;
   --color-border-light: #E4E4E7;
   
-  --color-card: #FFFFFF;
-  --color-card-hover: #F9FAFB;
+  --color-card: var(--surface-0);
+  --color-card-hover: var(--surface-1);
   
-  --color-sidebar: #FFFFFF;
-  --color-sidebar-item: #F4F4F5;
+  --color-sidebar: var(--surface-0);
+  --color-sidebar-item: var(--surface-2);
   --color-sidebar-item-active: #e9f5ff;
   --color-sidebar-item-active-text: #0f766e;
   --color-sidebar-item-text: #18181B;
@@ -108,6 +115,33 @@
   --text-lg: 20px;
   --text-xl: 24px;
   --text-2xl: 32px;
+
+  /* 字重令牌：暗色主题在 html.dark 中整体下调一档，Tailwind font-* 已映射到同一组变量 */
+  --fw-light: 300;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+  --fw-extrabold: 800;
+  --fw-black: 900;
+
+  /* 聚焦态：1px 内环 + 3px 柔光 + 轻微投影，三层同时加深，不使用亮线 outline */
+  --focus-ring-color: color-mix(in srgb, var(--color-text-primary) 45%, var(--color-bg-primary));
+  --focus-halo-color: color-mix(in srgb, var(--color-text-primary) 8%, transparent);
+  --shadow-focus:
+    inset 0 0 0 1px var(--focus-ring-color),
+    0 0 0 3px var(--focus-halo-color),
+    0 1px 2px rgba(0, 0, 0, 0.06);
+
+  /* 过阻尼弹簧（ζ≈1.05）：单调收敛、无回弹。
+     与 src/hooks/useDndSensors.ts 的 SPRING_OVERDAMPED_EASING 必须字面一致 */
+  --ease-spring-overdamped: linear(
+    0, 0.089, 0.257, 0.429, 0.575, 0.691, 0.778, 0.842,
+    0.889, 0.922, 0.945, 0.962, 0.973, 0.981, 0.987,
+    0.991, 0.994, 0.996, 0.997, 0.998, 1
+  );
+  --duration-sort: 180ms;
+  --duration-collapse: 180ms;
   
   /* 轨道取与底色相反的淡色，保证浅色底上可见（原先的白色轨道在浅色底上等于不可见） */
   --color-scrollbar-track: rgba(0, 0, 0, 0.1);
@@ -218,6 +252,27 @@
    若用 .dark 选择器，body 会重新声明一整套 --color-* 局部变量，遮蔽 html 上自定义主题覆盖层，
    使深色基色下所有自定义配色对 body 内的组件失效；限制为 html.dark 后变量统一由 html 继承。 */
 html.dark {
+  /* 表面层次（暗色）：0-3 逐级仅差 1%-3% */
+  --surface-0: #16181D;
+  --surface-1: #171A1F;
+  --surface-2: #191C22;
+  --surface-3: #1C1F26;
+
+  /* 暗色字重整体下调一档：400→350，500 以上统一减 100 */
+  --fw-regular: 350;
+  --fw-medium: 400;
+  --fw-semibold: 500;
+  --fw-bold: 600;
+  --fw-extrabold: 700;
+  --fw-black: 800;
+
+  --focus-ring-color: color-mix(in srgb, var(--color-text-primary) 45%, var(--color-bg-primary));
+  --focus-halo-color: color-mix(in srgb, var(--color-text-primary) 12%, transparent);
+  --shadow-focus:
+    inset 0 0 0 1px var(--focus-ring-color),
+    0 0 0 3px var(--focus-halo-color),
+    0 2px 8px rgba(0, 0, 0, 0.45);
+
   --color-primary: #EAF1F8;
   --color-primary-hover: #CBD5E1;
   --color-secondary: #60a5fa;
@@ -233,10 +288,9 @@ html.dark {
   --color-text-secondary: #94A3B8;
   --color-text-tertiary: #64748B;
   
-  --color-bg-primary: #16181D;
-  --color-bg-secondary: #1A1D23;
-  --color-bg-tertiary: #262A33;
-  --color-menu-hover: #2D3139;
+  --color-bg-secondary: var(--surface-1);
+  --color-bg-tertiary: var(--surface-3);
+  --color-menu-hover: color-mix(in srgb, var(--color-text-primary) 7%, var(--surface-3));
   --color-tab-inactive-dark: rgba(148, 163, 184, 0.10);
   --color-muted: #6b7280;
   --color-card-value: #E5E7EB;
@@ -244,11 +298,11 @@ html.dark {
   --color-border: #2D3139;
   --color-border-light: #2D3139;
   
-  --color-card: #1A1D23;
-  --color-card-hover: #262A33;
+  --color-card: var(--surface-1);
+  --color-card-hover: var(--surface-3);
   
-  --color-sidebar: #1A1D23;
-  --color-sidebar-item: #262A33;
+  --color-sidebar: var(--surface-1);
+  --color-sidebar-item: var(--surface-3);
   --color-sidebar-item-active: #1e3a5f;
   --color-sidebar-item-active-text: #FFFFFF;
   --color-sidebar-item-text: #94A3B8;
@@ -370,6 +424,7 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+  font-variant-numeric: tabular-nums;
   background-color: var(--color-bg-primary);
   background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%201600%20900'%20width='1600'%20height='900'%20preserveAspectRatio='xMidYMid%20slice'%3E%3Cdefs%3E%3Cfilter%20id='f'%20x='-10%25'%20y='-10%25'%20width='120%25'%20height='120%25'%3E%3CfeGaussianBlur%20stdDeviation='60'/%3E%3C/filter%3E%3CradialGradient%20id='rg0'%20cx='22%25'%20cy='20%25'%20r='60%25'%3E%3Cstop%20offset='0%25'%20stop-color='%23e2eaf4'/%3E%3Cstop%20offset='100%25'%20stop-color='%23e2eaf4'%20stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient%20id='rg1'%20cx='78%25'%20cy='70%25'%20r='58%25'%3E%3Cstop%20offset='0%25'%20stop-color='%23e8e4f0'/%3E%3Cstop%20offset='100%25'%20stop-color='%23e8e4f0'%20stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient%20id='rg2'%20cx='50%25'%20cy='85%25'%20r='50%25'%3E%3Cstop%20offset='0%25'%20stop-color='%23e2ede8'/%3E%3Cstop%20offset='100%25'%20stop-color='%23e2ede8'%20stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect%20width='1600'%20height='900'%20fill='%23f7f8fb'/%3E%3Cg%20filter='url(%23f)'%3E%3Crect%20x='-400'%20y='-300'%20width='2400'%20height='1500'%20fill='url(%23rg0)'/%3E%3Crect%20x='-400'%20y='-300'%20width='2400'%20height='1500'%20fill='url(%23rg1)'/%3E%3Crect%20x='-400'%20y='-300'%20width='2400'%20height='1500'%20fill='url(%23rg2)'/%3E%3C/g%3E%3C/svg%3E");
   background-position: center center;
@@ -635,7 +690,7 @@ body.dark {
 }
 
 .shine-text {
-  font-weight: 900;
+  font-weight: var(--fw-black);
   color: rgba(0, 0, 0, 0.3);
   background: var(--color-text-primary) -webkit-gradient(
       linear, left top, right top,
@@ -671,7 +726,7 @@ body.dark {
   padding: var(--space-2) var(--space-4);
   gap: var(--space-1);
   border: none;
-  font-weight: bold;
+  font-weight: var(--fw-bold);
   border-radius: 30px;
   cursor: pointer;
   background-color: var(--color-button-primary);
@@ -786,7 +841,7 @@ body.dark {
 
 .admin-card .card-title {
   font-size: 1em;
-  font-weight: 700;
+  font-weight: var(--fw-bold);
   margin-bottom: 2px;
   color: #ffffff;
 }
@@ -933,7 +988,7 @@ body.dark {
 .xlsx-preview .xlsx-sheet-title {
   margin: 0 0 8px;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--color-text-secondary);
 }
 
@@ -954,7 +1009,7 @@ body.dark {
 
 .xlsx-preview .xlsx-table th {
   background: var(--color-bg-tertiary);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 
 .xlsx-preview .xlsx-empty-cell {
@@ -1366,4 +1421,100 @@ html.dark .date-control {
 .date-control::-webkit-calendar-picker-indicator:hover,
 .date-control:focus::-webkit-calendar-picker-indicator {
   opacity: 1;
+}
+
+/* ── 统一聚焦态 ──
+   1) 文本类表单控件：1px inset 内环 + 3px 柔光 + 轻微投影，不改变边框颜色，不使用亮线 outline。
+   2) `html body` 前缀把整条规则提到 (0,1,2)：压过组件基础样式里的 box-shadow，
+      又低于组件带业务语义的高特异性聚焦规则；`:where()` 让选择器主体保持 0 特异性。 */
+html body :where(
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+  select,
+  textarea
+) {
+  transition: box-shadow var(--transition-fast), border-color var(--transition-fast);
+  font-variant-numeric: tabular-nums;
+}
+
+html body :where(
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+  select,
+  textarea
+):is(:focus, :focus-visible) {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+html body :where(input, select, textarea):is(:disabled, [readonly]) {
+  box-shadow: none;
+}
+
+/* 自研组合框触发器（button）与容器式输入框 */
+.ui-select-trigger:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.ui-field-wrap {
+  transition: box-shadow var(--transition-fast), border-color var(--transition-fast);
+}
+
+.ui-field-wrap:focus-within {
+  box-shadow: var(--shadow-focus);
+}
+
+.ui-field-wrap :where(input, textarea):is(:focus, :focus-visible) {
+  box-shadow: none;
+}
+
+/* 豁免：源码编辑区与便签正文由自身背景/表格单元格反馈承担聚焦，不套用表单环。
+   .mde-table-shell textarea:focus 的表格内阴影属于编辑器交互，不被本段覆盖。 */
+.mde-code-body,
+.pte-area,
+.sticky-editor-textarea {
+  box-shadow: none;
+}
+
+.mde-code-body:focus,
+.mde-code-body:focus-visible,
+.pte-area:focus,
+.pte-area:focus-visible,
+.sticky-editor-textarea:focus,
+.sticky-editor-textarea:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* ── 图标基线：行内图文混排时与文字基线对齐（flex 子项不受影响） ── */
+svg.lucide {
+  vertical-align: -0.125em;
+}
+
+/* ── 折叠过渡：grid-template-rows 0fr → 1fr ── */
+.ui-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--duration-collapse) var(--ease-spring-overdamped);
+}
+
+.ui-collapse.is-open {
+  grid-template-rows: 1fr;
+}
+
+.ui-collapse > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* 旧内核不识别 linear() 时退回近似曲线（仍是单调收敛、无回弹） */
+@supports not (transition-timing-function: linear(0, 1)) {
+  :root {
+    --ease-spring-overdamped: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-collapse {
+    transition: none;
+  }
 }

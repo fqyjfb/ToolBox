@@ -238,7 +238,7 @@ const ExchangePage: React.FC = () => {
                   value={fromCurrency}
                   onChange={setFromCurrency}
                   options={currencyOptions}
-                  className="px-2 py-2 border border-content rounded-md bg-surface text-content-primary focus:outline-none focus:border-primary text-xs"
+                  className="px-2 py-2 border border-content rounded-md bg-surface text-content-primary text-xs"
                 />
               </div>
               
@@ -250,7 +250,7 @@ const ExchangePage: React.FC = () => {
                   onChange={(e) => setFromAmount(Number(e.target.value) || 0)}
                   min="0"
                   step="0.01"
-                  className="px-2 py-2 border border-content rounded-md bg-surface text-content-primary focus:outline-none focus:border-primary text-xs"
+                  className="px-2 py-2 border border-content rounded-md bg-surface text-content-primary text-xs"
                 />
               </div>
 
@@ -269,7 +269,7 @@ const ExchangePage: React.FC = () => {
                   value={toCurrency}
                   onChange={setToCurrency}
                   options={currencyOptions}
-                  className="px-2 py-2 border border-content rounded-md bg-surface text-content-primary focus:outline-none focus:border-primary text-xs"
+                  className="px-2 py-2 border border-content rounded-md bg-surface text-content-primary text-xs"
                 />
               </div>
               
@@ -317,7 +317,7 @@ const ExchangePage: React.FC = () => {
                     value={searchCurrency}
                     onChange={(e) => setSearchCurrency(e.target.value)}
                     placeholder="搜索货币..."
-                    className="pl-8 pr-2 py-2 w-full border border-content rounded-md bg-surface text-content-primary focus:outline-none focus:border-primary text-xs"
+                    className="pl-8 pr-2 py-2 w-full border border-content rounded-md bg-surface text-content-primary text-xs"
                   />
                 </div>
               </div>

@@ -771,7 +771,7 @@ const QuickLaunch: React.FC = () => {
                 value={customPath}
                 onChange={(e) => setCustomPath(e.target.value)}
                 placeholder="输入应用程序路径..."
-                className="flex-1 px-4 py-2 border-content rounded-lg bg-surface text-content-primary placeholder-text-content-secondary focus:outline-none focus:ring-2 focus:ring-green-500"
+                className="flex-1 px-4 py-2 border-content rounded-lg bg-surface text-content-primary placeholder-text-content-secondary"
               />
               <button
                 onClick={handleSelectFile}
@@ -795,7 +795,7 @@ const QuickLaunch: React.FC = () => {
                 { value: '', label: '未分类（放在桌面）' },
                 ...categories.map((cat) => ({ value: cat.id, label: cat.name })),
               ]}
-              className="w-full px-4 py-2 border border-content rounded-lg bg-surface-secondary text-content-primary focus:outline-none focus:ring-2 focus:ring-green-500"
+              className="w-full px-4 py-2 border border-content rounded-lg bg-surface-secondary text-content-primary"
             />
           </div>
         </div>
@@ -819,7 +819,7 @@ const QuickLaunch: React.FC = () => {
                 type="text"
                 value={editingApp.name}
                 onChange={(e) => setEditingApp({ ...editingApp, name: e.target.value })}
-                className="w-full px-4 py-2 border border-content rounded-lg bg-surface-secondary text-content-primary focus:outline-none focus:ring-2 focus:ring-green-500"
+                className="w-full px-4 py-2 border border-content rounded-lg bg-surface-secondary text-content-primary"
               />
             </div>
             <div>
@@ -831,7 +831,7 @@ const QuickLaunch: React.FC = () => {
                 value={editingApp.alias ?? ''}
                 onChange={(e) => setEditingApp({ ...editingApp, alias: e.target.value })}
                 placeholder="如：PS、Photoshop"
-                className="w-full px-4 py-2 border-content rounded-lg bg-surface-secondary text-content-primary placeholder-text-content-secondary focus:outline-none focus:ring-2 focus:ring-green-500"
+                className="w-full px-4 py-2 border-content rounded-lg bg-surface-secondary text-content-primary placeholder-text-content-secondary"
               />
             </div>
             <div>
@@ -843,7 +843,7 @@ const QuickLaunch: React.FC = () => {
                 value={editingApp.keywords ?? ''}
                 onChange={(e) => setEditingApp({ ...editingApp, keywords: e.target.value })}
                 placeholder="如：图像 编辑 设计"
-                className="w-full px-4 py-2 border-content rounded-lg bg-surface-secondary text-content-primary placeholder-text-content-secondary focus:outline-none focus:ring-2 focus:ring-green-500"
+                className="w-full px-4 py-2 border-content rounded-lg bg-surface-secondary text-content-primary placeholder-text-content-secondary"
               />
             </div>
 
@@ -860,7 +860,7 @@ const QuickLaunch: React.FC = () => {
                     value={editingApp.args ?? ''}
                     onChange={(e) => setEditingApp({ ...editingApp, args: e.target.value })}
                     placeholder="如：--profile=Default"
-                    className="w-full px-4 py-2 border-content rounded-lg bg-surface-secondary text-content-primary placeholder-text-content-secondary focus:outline-none focus:ring-2 focus:ring-green-500"
+                    className="w-full px-4 py-2 border-content rounded-lg bg-surface-secondary text-content-primary placeholder-text-content-secondary"
                   />
                 </div>
                 <div>
@@ -873,7 +873,7 @@ const QuickLaunch: React.FC = () => {
                       value={editingApp.workingDir ?? ''}
                       onChange={(e) => setEditingApp({ ...editingApp, workingDir: e.target.value })}
                       placeholder="应用启动时的工作目录"
-                      className="flex-1 px-4 py-2 border-content rounded-lg bg-surface-secondary text-content-primary placeholder-text-content-secondary focus:outline-none focus:ring-2 focus:ring-green-500"
+                      className="flex-1 px-4 py-2 border-content rounded-lg bg-surface-secondary text-content-primary placeholder-text-content-secondary"
                     />
                     <button
                       onClick={handleSelectWorkingDir}
@@ -907,7 +907,7 @@ const QuickLaunch: React.FC = () => {
                       { value: 'minimized', label: '最小化' },
                       { value: 'maximized', label: '最大化' },
                     ]}
-                    className="w-full px-4 py-2 border-content rounded-lg bg-surface-secondary text-content-primary focus:outline-none focus:ring-2 focus:ring-green-500"
+                    className="w-full px-4 py-2 border-content rounded-lg bg-surface-secondary text-content-primary"
                   />
                 </div>
               </div>
@@ -934,7 +934,7 @@ const QuickLaunch: React.FC = () => {
               value={newCategoryName}
               onChange={(e) => setNewCategoryName(e.target.value)}
               placeholder="输入分类名称..."
-              className="w-full px-4 py-2 border-content rounded-lg bg-surface-secondary text-content-primary placeholder-text-content-secondary focus:outline-none focus:ring-2 focus:ring-green-500"
+              className="w-full px-4 py-2 border-content rounded-lg bg-surface-secondary text-content-primary placeholder-text-content-secondary"
             />
           </div>
         </div>

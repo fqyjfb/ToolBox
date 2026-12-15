@@ -202,9 +202,13 @@ const CategoryManager: React.FC<CategoryManagerProps> = ({
           </div>
         </div>
 
-        {isExpanded && (
-          <div className="mt-1">
-            {category.children!.map((child) => renderCategory(child, level + 1))}
+        <div
+          className={`ui-collapse mt-1 ${isExpanded ? 'is-open' : ''}`}
+          inert={!isExpanded}
+          aria-hidden={!isExpanded}
+        >
+          <div>
+            {(category.children ?? []).map((child) => renderCategory(child, level + 1))}
             
             {addingSubcategoryParentId === category.id && (
               <div className="flex items-center gap-2 mt-1 px-3" style={{ paddingLeft: `${(level + 1) * 16 + 12}px` }}>
@@ -244,7 +248,7 @@ const CategoryManager: React.FC<CategoryManagerProps> = ({
               </button>
             )}
           </div>
-        )}
+        </div>
       </div>
     );
   };

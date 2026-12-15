@@ -47,7 +47,7 @@
   border-radius: var(--home-card-radius);
   transform: scale(1.03);
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
-  animation: home-drag-lift 120ms ease-out;
+  animation: home-drag-lift var(--duration-sort) var(--ease-spring-overdamped);
   pointer-events: none;
 }
 
@@ -86,10 +86,9 @@
 
 .home-clock__time {
   font-size: 40px;
-  font-weight: 700;
+  font-weight: var(--fw-bold);
   line-height: 1.1;
   letter-spacing: 0.02em;
-  font-variant-numeric: tabular-nums;
   color: var(--color-text-primary);
 }
 

@@ -245,7 +245,7 @@ const FloatWindowTab: React.FC<FloatWindowTabProps> = ({
                       Math.max(200, (featureValues['floatClipboardHintMaxLen'] || 2000)),
                       10,
                     )}
-                    className="w-24 px-2 py-1 text-sm border border-content rounded-md focus:outline-none focus:border-primary bg-surface text-content-primary"
+                    className="w-24 px-2 py-1 text-sm border border-content rounded-md bg-surface text-content-primary"
                   />
                 </SettingRow>
                 <SettingRow label="触发上限（字符）">
@@ -261,7 +261,7 @@ const FloatWindowTab: React.FC<FloatWindowTabProps> = ({
                       20000,
                       2000,
                     )}
-                    className="w-24 px-2 py-1 text-sm border border-content rounded-md focus:outline-none focus:border-primary bg-surface text-content-primary"
+                    className="w-24 px-2 py-1 text-sm border border-content rounded-md bg-surface text-content-primary"
                   />
                 </SettingRow>
                 <SettingRow label="冷却时间（毫秒）">
@@ -278,7 +278,7 @@ const FloatWindowTab: React.FC<FloatWindowTabProps> = ({
                       120000,
                       8000,
                     )}
-                    className="w-24 px-2 py-1 text-sm border border-content rounded-md focus:outline-none focus:border-primary bg-surface text-content-primary"
+                    className="w-24 px-2 py-1 text-sm border border-content rounded-md bg-surface text-content-primary"
                   />
                 </SettingRow>
                 <SettingRow label="搜索引擎">
@@ -291,7 +291,7 @@ const FloatWindowTab: React.FC<FloatWindowTabProps> = ({
                     options={SEARCH_ENGINE_OPTIONS}
                     size="sm"
                     dense
-                    className="border border-content bg-surface text-content-primary focus:outline-none focus:ring-1 focus:ring-blue-500"
+                    className="border border-content bg-surface text-content-primary"
                   />
                 </SettingRow>
               </div>

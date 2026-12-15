@@ -151,7 +151,7 @@ const SelectWithCustom: React.FC<SelectWithCustomProps> = ({
             if (!searchTerm && !value) setIsOpen(false);
           }}
           placeholder="输入自定义值..."
-          className="w-full px-3 py-1.5 text-sm border border-content rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500 bg-surface-secondary text-content-primary"
+          className="w-full px-3 py-1.5 text-sm border border-content rounded-md bg-surface-secondary text-content-primary"
         />
       </div>
     </div>
@@ -165,7 +165,7 @@ const SelectWithCustom: React.FC<SelectWithCustomProps> = ({
           type="button"
           onClick={() => !disabled && setIsOpen(!isOpen)}
           disabled={disabled}
-          className={`${className} text-left flex items-center justify-between disabled:opacity-50 disabled:cursor-not-allowed`.trim()}
+          className={`ui-select-trigger ${className} text-left flex items-center justify-between disabled:opacity-50 disabled:cursor-not-allowed`.trim()}
         >
           <span className={`truncate ${value ? 'text-content-primary' : 'text-content-secondary'}`}>
             {value || placeholder}

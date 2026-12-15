@@ -254,7 +254,7 @@ const NetworkTab: React.FC = () => {
             </div>
           </SettingRow>
           <SettingRow label="请求超时 (ms)">
-            <input type="number" value={form.hotNews.requestTimeout || ''} onChange={e => updateField('hotNews', 'requestTimeout', Number(e.target.value) || 0)} placeholder={String(DEFAULT_CONFIG.hotNews.requestTimeout)} className="w-24 px-2 py-1 text-sm border border-content rounded-md focus:outline-none focus:border-primary bg-surface text-content-primary" />
+            <input type="number" value={form.hotNews.requestTimeout || ''} onChange={e => updateField('hotNews', 'requestTimeout', Number(e.target.value) || 0)} placeholder={String(DEFAULT_CONFIG.hotNews.requestTimeout)} className="w-24 px-2 py-1 text-sm border border-content rounded-md bg-surface text-content-primary" />
           </SettingRow>
         </SettingSection>
 
@@ -278,32 +278,32 @@ const NetworkTab: React.FC = () => {
             </div>
           </SettingRow>
           <SettingRow label="请求超时 (ms)">
-            <input type="number" value={form.pluginStore.requestTimeout || ''} onChange={e => updateField('pluginStore', 'requestTimeout', Number(e.target.value) || 0)} placeholder={String(DEFAULT_CONFIG.pluginStore.requestTimeout)} className="w-24 px-2 py-1 text-sm border border-content rounded-md focus:outline-none focus:border-primary bg-surface text-content-primary" />
+            <input type="number" value={form.pluginStore.requestTimeout || ''} onChange={e => updateField('pluginStore', 'requestTimeout', Number(e.target.value) || 0)} placeholder={String(DEFAULT_CONFIG.pluginStore.requestTimeout)} className="w-24 px-2 py-1 text-sm border border-content rounded-md bg-surface text-content-primary" />
           </SettingRow>
         </SettingSection>
 
         <SettingSection title="图标下载缓存">
           <SettingRow label="缓存有效期 (ms)">
-            <input type="number" value={form.iconCache.ttl || ''} onChange={e => updateField('iconCache', 'ttl', Number(e.target.value) || 0)} placeholder={String(DEFAULT_CONFIG.iconCache.ttl)} className="w-24 px-2 py-1 text-sm border border-content rounded-md focus:outline-none focus:border-primary bg-surface text-content-primary" />
+            <input type="number" value={form.iconCache.ttl || ''} onChange={e => updateField('iconCache', 'ttl', Number(e.target.value) || 0)} placeholder={String(DEFAULT_CONFIG.iconCache.ttl)} className="w-24 px-2 py-1 text-sm border border-content rounded-md bg-surface text-content-primary" />
           </SettingRow>
           <SettingRow label="最大条目">
-            <input type="number" value={form.iconCache.maxItems || ''} onChange={e => updateField('iconCache', 'maxItems', Number(e.target.value) || 0)} placeholder={String(DEFAULT_CONFIG.iconCache.maxItems)} className="w-24 px-2 py-1 text-sm border border-content rounded-md focus:outline-none focus:border-primary bg-surface text-content-primary" />
+            <input type="number" value={form.iconCache.maxItems || ''} onChange={e => updateField('iconCache', 'maxItems', Number(e.target.value) || 0)} placeholder={String(DEFAULT_CONFIG.iconCache.maxItems)} className="w-24 px-2 py-1 text-sm border border-content rounded-md bg-surface text-content-primary" />
           </SettingRow>
           <SettingRow label="下载超时 (ms)">
-            <input type="number" value={form.iconCache.requestTimeout || ''} onChange={e => updateField('iconCache', 'requestTimeout', Number(e.target.value) || 0)} placeholder={String(DEFAULT_CONFIG.iconCache.requestTimeout)} className="w-24 px-2 py-1 text-sm border border-content rounded-md focus:outline-none focus:border-primary bg-surface text-content-primary" />
+            <input type="number" value={form.iconCache.requestTimeout || ''} onChange={e => updateField('iconCache', 'requestTimeout', Number(e.target.value) || 0)} placeholder={String(DEFAULT_CONFIG.iconCache.requestTimeout)} className="w-24 px-2 py-1 text-sm border border-content rounded-md bg-surface text-content-primary" />
           </SettingRow>
         </SettingSection>
 
         <SettingSection title="Supabase 配置" subtitle="留空表示使用打包时的默认配置。配置后无需重启即可生效。">
           <SettingRow label="Supabase URL">
             <div className="flex items-center gap-2">
-              <input type="text" value={supabaseForm.url} onChange={e => setSupabaseForm(prev => ({ ...prev, url: e.target.value }))} placeholder="https://xxxx.supabase.co" className="w-64 px-2 py-1 text-sm border border-content rounded-md focus:outline-none focus:border-primary bg-surface text-content-primary" />
+              <input type="text" value={supabaseForm.url} onChange={e => setSupabaseForm(prev => ({ ...prev, url: e.target.value }))} placeholder="https://xxxx.supabase.co" className="w-64 px-2 py-1 text-sm border border-content rounded-md bg-surface text-content-primary" />
               <DefaultButton onClick={() => setSupabaseForm(prev => ({ ...prev, url: '' }))} />
             </div>
           </SettingRow>
           <SettingRow label="Anon Key">
             <div className="flex items-center gap-2">
-              <input type="text" value={supabaseForm.anonKey} onChange={e => setSupabaseForm(prev => ({ ...prev, anonKey: e.target.value }))} placeholder="eyJhbGciOiJIUzI1NiIs..." className="w-64 px-2 py-1 text-sm border border-content rounded-md focus:outline-none focus:border-primary bg-surface text-content-primary" />
+              <input type="text" value={supabaseForm.anonKey} onChange={e => setSupabaseForm(prev => ({ ...prev, anonKey: e.target.value }))} placeholder="eyJhbGciOiJIUzI1NiIs..." className="w-64 px-2 py-1 text-sm border border-content rounded-md bg-surface text-content-primary" />
               <DefaultButton onClick={() => setSupabaseForm(prev => ({ ...prev, anonKey: '' }))} />
             </div>
           </SettingRow>
@@ -312,7 +312,7 @@ const NetworkTab: React.FC = () => {
         <SettingSection title="加密密钥" subtitle="用于本地敏感数据加密。留空表示使用打包时的默认配置。修改后新数据将使用新密钥，旧数据需用旧密钥解密。">
           <SettingRow label="加密密钥">
             <div className="flex items-center gap-2">
-              <input type="text" value={encryptionKeyInput} onChange={e => setEncryptionKeyInput(e.target.value)} placeholder="留空使用默认" className="w-64 px-2 py-1 text-sm border border-content rounded-md focus:outline-none focus:border-primary bg-surface text-content-primary" />
+              <input type="text" value={encryptionKeyInput} onChange={e => setEncryptionKeyInput(e.target.value)} placeholder="留空使用默认" className="w-64 px-2 py-1 text-sm border border-content rounded-md bg-surface text-content-primary" />
               <DefaultButton onClick={() => setEncryptionKeyInput('')} />
             </div>
           </SettingRow>

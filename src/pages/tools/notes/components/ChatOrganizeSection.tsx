@@ -85,29 +85,37 @@ export const ChatOrganizeSection: React.FC<ChatOrganizeSectionProps> = ({
                 对话整理
               </span>
             </button>
-            {isOrganizeExpanded && organizeChildren.length > 0 && (
-              <div className="mt-1 max-h-48 overflow-y-auto scrollbar-5px space-y-0.5">
-                {organizeChildren.map((child) => (
-                  <FileTreeItem
-                    key={child.id}
-                    node={child}
-                    depth={1}
-                    selectedFile={selectedFile}
-                    listSelection={listSelection}
-                    onSelectFile={onSelectFile}
-                    onSelectItem={setListSelection}
-                    onToggleFolder={onToggleFolder}
-                    onContextMenu={onContextMenu}
-                    onItemDragStart={onItemDragStart}
-                    onItemDragOver={onItemDragOver}
-                    onItemDrop={onItemDrop}
-                    onItemDragEnd={onItemDragEnd}
-                    dragOverPath={dragOverPath}
-                    dragSourcePath={dragSourcePath}
-                  />
-                ))}
+            <div
+              className={`ui-collapse mt-1 ${isOrganizeExpanded ? 'is-open' : ''}`}
+              inert={!isOrganizeExpanded}
+              aria-hidden={!isOrganizeExpanded}
+            >
+              <div>
+                {organizeChildren.length > 0 && (
+                  <div className="max-h-48 overflow-y-auto scrollbar-5px space-y-0.5">
+                    {organizeChildren.map((child) => (
+                      <FileTreeItem
+                        key={child.id}
+                        node={child}
+                        depth={1}
+                        selectedFile={selectedFile}
+                        listSelection={listSelection}
+                        onSelectFile={onSelectFile}
+                        onSelectItem={setListSelection}
+                        onToggleFolder={onToggleFolder}
+                        onContextMenu={onContextMenu}
+                        onItemDragStart={onItemDragStart}
+                        onItemDragOver={onItemDragOver}
+                        onItemDrop={onItemDrop}
+                        onItemDragEnd={onItemDragEnd}
+                        dragOverPath={dragOverPath}
+                        dragSourcePath={dragSourcePath}
+                      />
+                    ))}
+                  </div>
+                )}
               </div>
-            )}
+            </div>
           </div>
         );
       })()}

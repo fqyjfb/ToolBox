@@ -284,7 +284,7 @@ const WeatherPage: React.FC = () => {
                   onChange={(e) => setSearchCity(e.target.value)}
                   onKeyPress={handleKeyPress}
                   placeholder="搜索城市"
-                  className="pl-7 pr-2 py-1.5 text-xs bg-white/20 border border-white/30 rounded-md focus:outline-none focus:border-white/60 placeholder:text-white/50 w-28"
+                  className="pl-7 pr-2 py-1.5 text-xs bg-white/20 border border-white/30 rounded-md placeholder:text-white/50 w-28"
                 />
               </div>
               <span className="text-xs opacity-70">{weatherData.weather?.updated || '-'}</span>

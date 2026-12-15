@@ -81,7 +81,7 @@ body {
 
 .tp-history-title {
   font-size: var(--text-xs);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   line-height: 1.25;
 }
 
@@ -202,7 +202,7 @@ body {
 
 .tp-title {
   font-size: var(--text-base);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   line-height: 1.25;
 }
 
@@ -274,10 +274,6 @@ body {
   background: var(--color-text-secondary);
 }
 
-.tp-select:focus {
-  border-color: var(--color-primary);
-}
-
 .tp-input-wrap {
   position: relative;
 }
@@ -338,10 +334,6 @@ body {
 
 .tp-input::-webkit-scrollbar-thumb:hover {
   background: var(--color-text-secondary);
-}
-
-.tp-input:focus {
-  border-color: var(--color-primary);
 }
 
 .tp-notice {

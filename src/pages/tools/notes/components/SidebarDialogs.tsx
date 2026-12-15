@@ -88,7 +88,7 @@ export const CreateDialog: React.FC<CreateDialogProps> = ({
     >
       <input
         type="text"
-        className="w-full rounded-lg bg-surface-secondary px-3 py-2 text-sm text-content-primary placeholder:text-content-tertiary focus:ring-2 focus:ring-primary/30 focus:outline-none"
+        className="w-full rounded-lg bg-surface-secondary px-3 py-2 text-sm text-content-primary placeholder:text-content-tertiary"
         placeholder={type === 'folder' ? '文件夹名称' : '笔记名称'}
         value={name}
         onChange={(e) => handleNameChange(e.target.value)}

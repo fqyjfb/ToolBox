@@ -78,9 +78,9 @@ const MIN_UNIT = 36;
 const MIN_COLUMNS = 4;
 const MAX_COLUMNS = 32;
 // 卡片让位的位移动画（FLIP），与松手落位的手感保持一致
-const LAYOUT_TRANSITION_MS = 160;
-// 减速曲线：起步快、落位轻，比 ease 更接近桌面图标的手感
-const LAYOUT_TRANSITION_EASING = 'cubic-bezier(0.2, 0, 0, 1)';
+const LAYOUT_TRANSITION_MS = 180;
+// 过阻尼弹簧：起步快、落位无回弹，与 dnd-kit 排序过渡同一曲线
+const LAYOUT_TRANSITION_EASING = 'var(--ease-spring-overdamped)';
 // 落点迟滞：指针要越过格子边界一定比例才换格，避免停在边界上来回抖动
 const SNAP_HYSTERESIS = 0.2;
 // 有预览数据时按「2 倍宽 × 3 行」展示的扩展工具；工具 id 的合法值由 ADDABLE_TOOL_IDS 派生

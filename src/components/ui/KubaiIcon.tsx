@@ -57,7 +57,7 @@ const KubaiIcon: React.FC<KubaiIconProps> = ({ name, color, size = 26, className
         display: 'inline-flex',
         width: size,
         height: size,
-        verticalAlign: 'middle',
+        verticalAlign: '-0.125em',
         ...style,
       }}
     />

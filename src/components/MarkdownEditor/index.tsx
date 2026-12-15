@@ -900,7 +900,7 @@ export function MarkdownEditor({
               onChange={(e) => setLinkUrlDraft(e.target.value)}
               placeholder="https://example.com"
               autoFocus
-              className="w-full px-3 py-1.5 text-sm rounded-md border border-solid border-[var(--color-border)] bg-[var(--ct-bg-primary,var(--color-bg-primary))] text-[var(--mde-text)] outline-none focus:border-[var(--color-accent)]"
+              className="w-full px-3 py-1.5 text-sm rounded-md border border-solid border-[var(--color-border)] bg-[var(--ct-bg-primary,var(--color-bg-primary))] text-[var(--mde-text)] outline-none"
             />
           </div>
           <div>
@@ -912,7 +912,7 @@ export function MarkdownEditor({
               value={linkLabelDraft}
               onChange={(e) => setLinkLabelDraft(e.target.value)}
               placeholder="链接显示的文字"
-              className="w-full px-3 py-1.5 text-sm rounded-md border border-solid border-[var(--color-border)] bg-[var(--ct-bg-primary,var(--color-bg-primary))] text-[var(--mde-text)] outline-none focus:border-[var(--color-accent)]"
+              className="w-full px-3 py-1.5 text-sm rounded-md border border-solid border-[var(--color-border)] bg-[var(--ct-bg-primary,var(--color-bg-primary))] text-[var(--mde-text)] outline-none"
             />
           </div>
         </div>

@@ -5,7 +5,7 @@ import { useShallow } from 'zustand/shallow';
 import { DndContext, closestCenter, DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { useDndSensors } from '../../hooks/useDndSensors';
+import { useDndSensors, SORT_TRANSITION } from '../../hooks/useDndSensors';
 import { preloadToolByIntent } from '../../hooks/usePreloadTools';
 import { useAuthStore } from '../../store/AuthStore';
 import { useSidebarStore } from '../../store/sidebarStore';
@@ -275,8 +275,8 @@ interface SortableNavItemProps {
 }
 
 const SortableNavItem: React.FC<SortableNavItemProps> = ({ id, icon, title, active, onClick, onRemove }) => {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
-  const style = { transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 50 : 'auto', opacity: isDragging ? 0.5 : 1, scale: isDragging ? 1.05 : 1 };
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, transition: SORT_TRANSITION });
+  const style = { transform: CSS.Transform.toString(transform), transition: [transition, 'scale 180ms var(--ease-spring-overdamped)'].filter(Boolean).join(', '), zIndex: isDragging ? 50 : 'auto', opacity: isDragging ? 0.5 : 1, scale: isDragging ? 1.05 : 1 };
 
   return (
     <div ref={setNodeRef} style={style} {...attributes} {...listeners} className="relative group cursor-grab active:cursor-grabbing">

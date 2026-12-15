@@ -3,7 +3,7 @@ import { Store, Globe, Mail, Phone, Building, FileText, Layers, Plus, Share2, Co
 import { DndContext, closestCenter, DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, SortableContext, useSortable, horizontalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { useDndSensors } from '../../../hooks/useDndSensors';
+import { useDndSensors, SORT_TRANSITION } from '../../../hooks/useDndSensors';
 import { PlatformVisibility } from '../../../types/account';
 import { useAuthStore } from '../../../store/AuthStore';
 import { useRequireAuth } from '../../../hooks/useRequireAuth';
@@ -324,7 +324,7 @@ const AccountManagerPage: React.FC = () => {
     isActive: boolean;
     onClick: () => void;
   }> = ({ platform, isActive, onClick }) => {
-    const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: platform.id });
+    const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: platform.id, transition: SORT_TRANSITION });
     const Icon = platform.icon;
 
     const style = {

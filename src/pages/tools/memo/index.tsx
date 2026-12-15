@@ -5,7 +5,7 @@ import { StickyNote, Plus, Trash2, Edit, Tag, AlertCircle, Copy, Bell } from 'lu
 import { DndContext, closestCenter, DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, SortableContext, useSortable, horizontalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { useDndSensors } from '../../../hooks/useDndSensors';
+import { useDndSensors, SORT_TRANSITION } from '../../../hooks/useDndSensors';
 import { memoService } from '../../../services/MemoService';
 import { openUrl } from '../../../services/browserService';
 import { MemoCategory, Memo } from '../../../types/memo';
@@ -89,7 +89,7 @@ const SortableCategoryButton: React.FC<{
   onClick: () => void;
   onContextMenu: (e: React.MouseEvent) => void;
 }> = ({ category, isSelected, compact, onClick, onContextMenu }) => {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: category.id });
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: category.id, transition: SORT_TRANSITION });
 
   const style = {
     transform: CSS.Transform.toString(transform),

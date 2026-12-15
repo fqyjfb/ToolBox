@@ -107,7 +107,7 @@ const QrGeneratorPage: React.FC = () => {
               <textarea
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                className="w-full px-4 py-3 border border-content rounded-lg bg-surface text-content-primary resize-none outline-none focus:border-blue-500"
+                className="w-full px-4 py-3 border border-content rounded-lg bg-surface text-content-primary resize-none outline-none"
                 rows={4}
                 placeholder="输入文本或网址..."
               />
@@ -120,7 +120,7 @@ const QrGeneratorPage: React.FC = () => {
                   value={String(size)}
                   onChange={(v) => setSize(Number(v))}
                   options={[{ value: '128', label: '128 x 128' }, { value: '256', label: '256 x 256' }, { value: '384', label: '384 x 384' }, { value: '512', label: '512 x 512' }]}
-                  className="w-full px-4 py-2.5 border border-content rounded-lg bg-surface text-content-primary outline-none focus:border-blue-500"
+                  className="w-full px-4 py-2.5 border border-content rounded-lg bg-surface text-content-primary outline-none"
                 />
               </div>
               
@@ -135,7 +135,7 @@ const QrGeneratorPage: React.FC = () => {
                     { value: 'Q', label: '较高 (25%)' },
                     { value: 'H', label: '高 (30%)' }
                   ]}
-                  className="w-full px-4 py-2.5 border border-content rounded-lg bg-surface text-content-primary outline-none focus:border-blue-500"
+                  className="w-full px-4 py-2.5 border border-content rounded-lg bg-surface text-content-primary outline-none"
                 />
               </div>
             </div>

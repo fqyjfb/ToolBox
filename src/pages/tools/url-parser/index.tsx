@@ -83,7 +83,7 @@ const UrlParserPage: React.FC = () => {
             onChange={(e) => setInput(e.target.value)}
             onKeyPress={(e) => e.key === 'Enter' && parseURL()}
             placeholder="https://example.com/path?query=value"
-            className="flex-1 px-4 py-2 border border-content rounded-lg bg-surface text-content-primary focus:outline-none focus:border-blue-500"
+            className="flex-1 px-4 py-2 border border-content rounded-lg bg-surface text-content-primary"
           />
           <button
             onClick={handleReset}

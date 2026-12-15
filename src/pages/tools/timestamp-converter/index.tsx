@@ -106,7 +106,7 @@ const TimestampConverterPage: React.FC = () => {
                 onChange={(e) => setTimestampInput(e.target.value)}
                 onKeyPress={(e) => e.key === 'Enter' && convertToDate()}
                 placeholder="输入 Unix 时间戳 (秒或毫秒)"
-                className="flex-1 px-4 py-2 border border-content rounded-lg bg-surface text-content-primary focus:outline-none focus:border-blue-500"
+                className="flex-1 px-4 py-2 border border-content rounded-lg bg-surface text-content-primary"
               />
               <button
                 onClick={convertToDate}
@@ -173,7 +173,7 @@ const TimestampConverterPage: React.FC = () => {
                 type="datetime-local"
                 value={datetimeInput}
                 onChange={(e) => setDatetimeInput(e.target.value)}
-                className="flex-1 px-4 py-2 border border-content rounded-lg bg-surface text-content-primary focus:outline-none focus:border-blue-500"
+                className="flex-1 px-4 py-2 border border-content rounded-lg bg-surface text-content-primary"
               />
               <button
                 onClick={convertToTimestamp}

@@ -76,7 +76,7 @@ const EmojiRemoverPage: React.FC = () => {
             <textarea
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              className="flex-1 px-4 py-3 border border-content rounded-lg bg-surface text-content-primary resize-none outline-none focus:border-blue-500"
+              className="flex-1 px-4 py-3 border border-content rounded-lg bg-surface text-content-primary resize-none outline-none"
               placeholder="粘贴包含 Emoji 的文本..."
             />
           </div>

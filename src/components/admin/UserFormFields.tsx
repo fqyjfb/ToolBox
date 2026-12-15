@@ -18,7 +18,7 @@ const FieldError: React.FC<{ message?: string }> = ({ message }) =>
 
 const UserFormFields: React.FC<UserFormFieldsProps> = ({ mode, values, errors, onChange, disabled = false }) => {
   const fieldClass = (field: keyof UserCreateRequest) =>
-    `w-full px-2 py-1 border rounded-md focus:outline-none focus:border-content bg-surface text-content-primary text-sm ${
+    `w-full px-2 py-1 border rounded-md bg-surface text-content-primary text-sm ${
       errors[field] ? 'border-red-500' : 'border-content'
     }`
 
@@ -106,7 +106,7 @@ const UserFormFields: React.FC<UserFormFieldsProps> = ({ mode, values, errors, o
             value={values.vipExpireAt ? values.vipExpireAt.split('T')[0] : ''}
             onChange={(e) => onChange('vipExpireAt', e.target.value)}
             disabled={disabled || values.memberLevel === '普通'}
-            className={fieldClass('vipExpireAt')}
+            className={`${fieldClass('vipExpireAt')} date-control`}
           />
           <FieldError message={errors.vipExpireAt} />
         </div>
@@ -118,7 +118,7 @@ const UserFormFields: React.FC<UserFormFieldsProps> = ({ mode, values, errors, o
             value={values.birthday ? values.birthday.split('T')[0] : ''}
             onChange={(e) => onChange('birthday', e.target.value)}
             disabled={disabled}
-            className={fieldClass('birthday')}
+            className={`${fieldClass('birthday')} date-control`}
           />
           <FieldError message={errors.birthday} />
         </div>

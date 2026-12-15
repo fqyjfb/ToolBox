@@ -3,7 +3,7 @@ import { Globe } from 'lucide-react';
 import { DndContext, closestCenter, DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { useDndSensors } from '../../hooks/useDndSensors';
+import { useDndSensors, SORT_TRANSITION } from '../../hooks/useDndSensors';
 import { openUrl } from '../../services/browserService';
 import { DISPLAY_LIMITS } from '../../constants/timers';
 import CachedIcon from '../ui/CachedIcon';
@@ -16,7 +16,7 @@ interface FavoritesBarProps {
 }
 
 const SortableFavoriteItem: React.FC<{ bookmark: Bookmark; onClick: () => void; }> = ({ bookmark, onClick }) => {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: bookmark.id });
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: bookmark.id, transition: SORT_TRANSITION });
 
   const style = {
     transform: CSS.Transform.toString(transform),

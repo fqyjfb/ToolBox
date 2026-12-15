@@ -143,7 +143,7 @@ export function InsertImageDialog({
               value={url}
               onChange={(event) => setUrl(event.target.value)}
               placeholder="https://example.com/picture.png"
-              className="w-full px-3 py-1.5 text-sm rounded-md border border-solid border-[var(--color-border)] bg-[var(--ct-bg-primary,var(--color-bg-primary))] text-[var(--mde-text)] outline-none focus:border-[var(--color-accent)]"
+              className="w-full px-3 py-1.5 text-sm rounded-md border border-solid border-[var(--color-border)] bg-[var(--ct-bg-primary,var(--color-bg-primary))] text-[var(--mde-text)] outline-none"
             />
           </div>
         )}

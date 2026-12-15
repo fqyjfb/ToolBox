@@ -179,7 +179,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
   return (
     <div className="flex justify-center px-3 py-2">
-      <div className="w-full max-w-[720px] rounded border border-content bg-surface-secondary transition-colors focus-within:border-primary">
+      <div className="ui-field-wrap w-full max-w-[720px] rounded border border-content bg-surface-secondary transition-colors">
         <textarea
           ref={textareaRef}
           rows={1}

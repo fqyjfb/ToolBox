@@ -41,7 +41,7 @@
 .sticky-title {
   margin: 0;
   font-size: var(--text-lg);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   line-height: 1.25;
 }
 
@@ -80,7 +80,7 @@
 }
 
 .sticky-search input:focus {
-  border-color: var(--color-secondary);
+  outline: none;
 }
 
 .sticky-filter-group {
@@ -149,7 +149,7 @@
 }
 
 .sticky-capture textarea:focus {
-  border-color: var(--color-secondary);
+  outline: none;
 }
 
 .sticky-capture-footer {
@@ -225,7 +225,7 @@
   min-width: 0;
   overflow: hidden;
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--color-text-primary);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -287,7 +287,7 @@
   height: 32px;
   padding: 0 var(--space-2);
   font-size: var(--text-base);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--color-text-primary);
   background: transparent;
   border: 1px solid transparent;
@@ -300,7 +300,6 @@
 }
 
 .sticky-title-input:focus {
-  border-color: var(--color-secondary);
   background: var(--color-bg-primary);
 }
 

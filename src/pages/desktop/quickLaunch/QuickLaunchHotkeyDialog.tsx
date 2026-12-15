@@ -51,7 +51,7 @@ export function QuickLaunchHotkeyDialog({
                 onChange={() => {}}
                 placeholder="按下组合键（如 Ctrl+Alt+1），Esc 清除"
                 readOnly
-                className="w-full px-4 py-2 rounded-lg bg-surface-secondary text-content-primary placeholder-text-content-secondary focus:outline-none focus:ring-2 focus:ring-green-500"
+                className="w-full px-4 py-2 rounded-lg bg-surface-secondary text-content-primary placeholder-text-content-secondary"
               />
               {hotkeyInput && (
                 <button

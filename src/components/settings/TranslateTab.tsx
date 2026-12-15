@@ -33,10 +33,10 @@ const POSITION_OPTIONS = [
 ];
 
 const inputClass =
-  'rounded-md border border-content bg-surface px-2 py-1.5 text-xs text-content-primary placeholder-text-content-tertiary outline-none focus:border-primary';
+  'rounded-md border border-content bg-surface px-2 py-1.5 text-xs text-content-primary placeholder-text-content-tertiary';
 
 /** 统一 Select 触发按钮的边框样式（下拉列表自带全局 scrollbar-5px） */
-const selectClass = 'border border-content bg-surface text-content-primary focus:border-primary';
+const selectClass = 'border border-content bg-surface text-content-primary ui-select-trigger';
 const toggleRowClass = 'flex items-center justify-between px-4 py-2 hover:bg-menu-hover';
 
 const toDraft = (source: Record<string, SettingValue>): Record<string, string> =>

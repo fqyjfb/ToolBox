@@ -318,7 +318,7 @@ const SearchPalette: React.FC<SearchPaletteProps> = ({
                         <span className="text-sm font-medium truncate">
                           {item.name}
                         </span>
-                        <span className="ml-auto text-[11px] text-text-secondary tabular-nums shrink-0">
+                        <span className="ml-auto text-[11px] text-text-secondary shrink-0">
                           L{match.line}
                         </span>
                       </div>

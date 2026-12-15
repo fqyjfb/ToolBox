@@ -46,6 +46,17 @@ module.exports = {
         '4xs': ['8px', { lineHeight: '10px' }],
         'xs-plus': ['11px', { lineHeight: '14px' }],
       },
+      // 字重走 CSS 变量：暗色主题在 html.dark 中整体下调一档，无需逐文件写 dark: 变体
+      fontWeight: {
+        thin: 'var(--fw-light)',
+        light: 'var(--fw-light)',
+        normal: 'var(--fw-regular)',
+        medium: 'var(--fw-medium)',
+        semibold: 'var(--fw-semibold)',
+        bold: 'var(--fw-bold)',
+        extrabold: 'var(--fw-extrabold)',
+        black: 'var(--fw-black)',
+      },
       spacing: {
         '3.5': '14px',
         '4.5': '18px',

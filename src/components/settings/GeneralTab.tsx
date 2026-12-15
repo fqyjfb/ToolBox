@@ -206,7 +206,7 @@ const GeneralTab: React.FC<GeneralTabProps> = ({
               value={sizeInputs.width}
               onChange={(e) => setSizeInputs(prev => ({ ...prev, width: e.target.value }))}
               onBlur={() => onWindowSizeChange('width', sizeInputs.width)}
-              className="w-20 px-2 py-1 text-xs border border-content bg-surface rounded-md transition-colors cursor-pointer text-content-primary focus:border-primary focus:bg-surface-secondary outline-none"
+              className="w-20 px-2 py-1 text-xs border border-content bg-surface rounded-md transition-colors cursor-pointer text-content-primary"
             />
             <span className="text-content-secondary">x</span>
             <input
@@ -216,7 +216,7 @@ const GeneralTab: React.FC<GeneralTabProps> = ({
               value={sizeInputs.height}
               onChange={(e) => setSizeInputs(prev => ({ ...prev, height: e.target.value }))}
               onBlur={() => onWindowSizeChange('height', sizeInputs.height)}
-              className="w-20 px-2 py-1 text-xs border border-content bg-surface rounded-md transition-colors cursor-pointer text-content-primary focus:border-primary focus:bg-surface-secondary outline-none"
+              className="w-20 px-2 py-1 text-xs border border-content bg-surface rounded-md transition-colors cursor-pointer text-content-primary"
             />
             <span className="text-xs text-content-secondary dark:text-content-tertiary ml-1">px</span>
           </div>
@@ -266,7 +266,7 @@ const GeneralTab: React.FC<GeneralTabProps> = ({
               value={weatherCity}
               onChange={(e) => setWeatherCity(e.target.value)}
               placeholder="请输入城市名称"
-              className="w-28 px-2 py-1 text-xs border border-content bg-surface rounded-md transition-colors cursor-pointer text-content-primary focus:border-primary focus:bg-surface-secondary outline-none"
+              className="w-28 px-2 py-1 text-xs border border-content bg-surface rounded-md transition-colors cursor-pointer text-content-primary"
             />
             <button
               onClick={handleLocationClick}
@@ -356,7 +356,7 @@ const GeneralTab: React.FC<GeneralTabProps> = ({
                 options={AUTO_LOCK_OPTIONS.map(option => ({ value: String(option.value), label: option.label }))}
                 size="sm"
                 dense
-                className="border border-content bg-surface text-content-primary focus:outline-none focus:ring-1 focus:ring-blue-500"
+                className="border border-content bg-surface text-content-primary"
               />
             )}
             <ToggleSwitch
@@ -381,7 +381,7 @@ const GeneralTab: React.FC<GeneralTabProps> = ({
             type="password"
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
-            className="w-full px-2.5 py-1.5 text-sm border border-content bg-surface text-content-primary focus:outline-none focus:ring-1 focus:ring-blue-500"
+            className="w-full px-2.5 py-1.5 text-sm border border-content bg-surface text-content-primary"
             placeholder="请输入密码"
           />
         </div>
@@ -391,7 +391,7 @@ const GeneralTab: React.FC<GeneralTabProps> = ({
             type="password"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
-            className="w-full px-2.5 py-1.5 text-sm border border-content bg-surface text-content-primary focus:outline-none focus:ring-1 focus:ring-blue-500"
+            className="w-full px-2.5 py-1.5 text-sm border border-content bg-surface text-content-primary"
             placeholder="请再次输入密码"
             onKeyDown={(e) => e.key === 'Enter' && handleSavePassword()}
           />
