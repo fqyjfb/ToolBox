@@ -23,9 +23,9 @@ interface MoyuCardProps {
 }
 
 const PROGRESS_ROWS = [
-  { key: 'year', label: '年度', color: '#3b82f6' },
-  { key: 'month', label: '月度', color: '#22c55e' },
   { key: 'week', label: '本周', color: '#f59e0b' },
+  { key: 'month', label: '月度', color: '#22c55e' },
+  { key: 'year', label: '年度', color: '#3b82f6' },
 ] as const;
 
 const COUNTDOWN_ITEMS = [
