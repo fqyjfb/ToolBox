@@ -65,6 +65,7 @@ import type { ClipboardItem } from '../../types/clipboard';
 import { useHomeFavorites } from '../../hooks/useHomeFavorites';
 import { useHomeQuickLaunch } from '../../hooks/useHomeQuickLaunch';
 import type { QuickLaunchItem } from '../../utils/quickLaunch';
+import { syncLegalHolidayData } from '../../utils/almanac';
 import type { MoyuData } from '../../types/hotNews';
 import type { Bookmark } from '../../types/website';
 import '../../components/home/HomeCards.css';
@@ -298,6 +299,7 @@ const Home: React.FC = () => {
   useEffect(() => {
     fetchSixtySeconds();
     void fetchMoyuData();
+    void syncLegalHolidayData();
     if (isDesktop) {
       void fetchHomeBookmarks();
     }

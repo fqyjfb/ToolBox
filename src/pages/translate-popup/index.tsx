@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Copy, History, Pin, PinOff, RefreshCw, X, Loader2, AlertCircle } from 'lucide-react';
+import { ArrowLeftRight, Copy, History, Pin, PinOff, RefreshCw, X, Loader2, AlertCircle } from 'lucide-react';
 import { getLanguageLabel, LANGUAGES } from '../../constants/languages';
 import { useAIConfigStore } from '../../store/aiConfigStore';
 import { useTranslateConfigStore } from '../../store/translateConfigStore';
@@ -248,12 +248,21 @@ const TranslatePopup: React.FC = () => {
     label: language.label,
   }));
 
+  const handleSwapLanguages = () => {
+    const { source_lang, target_lang } = config;
+    if (source_lang === target_lang) return;
+    updateConfig({ source_lang: target_lang, target_lang: source_lang });
+  };
+
   const errorKind = classifyOcrError(notice);
 
   return (
-    <div className="tp-root" ref={containerRef}>
+    <div className={`tp-root${historyOpen ? ' has-history' : ''}`} ref={containerRef}>
       <header className="tp-header">
         <span className="tp-title">翻译</span>
+        <span className="tp-hint">
+          划词翻译：Alt+E；当前语言：{getLanguageLabel(config.source_lang)}
+        </span>
         <div className="tp-actions">
           <button
             type="button"
@@ -282,114 +291,115 @@ const TranslatePopup: React.FC = () => {
         </div>
       </header>
 
-      <div className="tp-body">
-        {historyOpen && <HistoryPanel onSelect={handleHistorySelect} onCopy={handleCopy} />}
+      {historyOpen && <HistoryPanel onSelect={handleHistorySelect} onCopy={handleCopy} />}
 
-        <div className="tp-main">
-          <div className="tp-lang-row">
-        <select
-          className="tp-select"
-          value={config.source_lang}
-          onChange={(event) => updateConfig({ source_lang: event.target.value })}
-        >
-          {languageOptions.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
+      <main className="tp-content">
+        <div className="tp-lang-row">
+          <select
+            className="tp-select"
+            value={config.source_lang}
+            onChange={(event) => updateConfig({ source_lang: event.target.value })}
+          >
+            {languageOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="tp-icon-button tp-lang-swap"
+            onClick={handleSwapLanguages}
+            disabled={config.source_lang === config.target_lang}
+            title="交换语言"
+            aria-label="交换语言"
+          >
+            <ArrowLeftRight size={14} />
+          </button>
+          <select
+            className="tp-select"
+            value={config.target_lang}
+            onChange={(event) => updateConfig({ target_lang: event.target.value })}
+          >
+            {languageOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="tp-input-wrap">
+          <textarea
+            className="tp-input"
+            value={text}
+            placeholder="输入或粘贴需要翻译的内容"
+            onChange={(event) => setText(event.target.value)}
+            rows={3}
+          />
+          <button
+            type="button"
+            className="tp-icon-button tp-copy-origin-btn"
+            onClick={() => handleCopy(text)}
+            disabled={!text.trim()}
+            title="复制原文"
+            aria-label="复制原文"
+          >
+            <Copy size={14} />
+          </button>
+          <button
+            type="button"
+            className="tp-icon-button tp-retranslate-btn"
+            onClick={() => void translate(text)}
+            disabled={!text.trim() || loading}
+            title={loading ? '翻译中' : '重新翻译'}
+            aria-label="重新翻译"
+          >
+            <RefreshCw size={14} className={loading ? 'tp-spin' : undefined} />
+          </button>
+        </div>
+
+        {notice && (
+          <div className="tp-error">
+            <p className="tp-notice">
+              <AlertCircle size={16} />
+              {notice}
+            </p>
+            {errorKind !== 'port-migrated' && (
+              <div className="tp-error-actions">
+                {errorKind === 'missing-service' && (
+                  <button type="button" className="tp-text-button" onClick={handleOpenSettings}>
+                    打开设置
+                  </button>
+                )}
+                {errorKind === 'unknown' && text.trim() && (
+                  <button
+                    type="button"
+                    className="tp-primary-button"
+                    onClick={() => void translate(text)}
+                    disabled={loading}
+                  >
+                    <RefreshCw size={16} />
+                    重试
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="tp-results">
+          {results.map((result) => (
+            <ResultCard key={result.provider} result={result} onCopy={handleCopy} />
           ))}
-        </select>
-        <span className="tp-lang-arrow">→</span>
-        <select
-          className="tp-select"
-          value={config.target_lang}
-          onChange={(event) => updateConfig({ target_lang: event.target.value })}
-        >
-          {languageOptions.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="tp-input-wrap">
-        <textarea
-          className="tp-input"
-          value={text}
-          placeholder="输入或粘贴需要翻译的内容"
-          onChange={(event) => setText(event.target.value)}
-          rows={2}
-        />
-        <button
-          type="button"
-          className="tp-icon-button tp-copy-origin-btn"
-          onClick={() => handleCopy(text)}
-          disabled={!text.trim()}
-          title="复制原文"
-        >
-          <Copy size={14} />
-        </button>
-      </div>
-
-      {notice && (
-        <div className="tp-error">
-          <p className="tp-notice">
-            <AlertCircle size={16} />
-            {notice}
-          </p>
-          {errorKind !== 'port-migrated' && (
-            <div className="tp-error-actions">
-              {errorKind === 'missing-service' && (
-                <button type="button" className="tp-text-button" onClick={handleOpenSettings}>
-                  打开设置
-                </button>
-              )}
-              {errorKind === 'unknown' && text.trim() && (
-                <button
-                  type="button"
-                  className="tp-primary-button"
-                  onClick={() => void translate(text)}
-                  disabled={loading}
-                >
-                  <RefreshCw size={16} />
-                  重试
-                </button>
-              )}
-            </div>
+          {loading && results.length === 0 && (
+            <p className="tp-loading">
+              <Loader2 size={16} className="tp-spin" />
+              正在翻译…
+            </p>
           )}
         </div>
-      )}
-
-      <div className="tp-results">
-        {results.map((result) => (
-          <ResultCard key={result.provider} result={result} onCopy={handleCopy} />
-        ))}
-        {loading && results.length === 0 && (
-          <p className="tp-loading">
-            <Loader2 size={16} className="tp-spin" />
-            正在翻译…
-          </p>
-        )}
-        {!loading && results.length === 0 && !notice && (
-          <p className="tp-empty">
-            选中文字后按 Alt+E 可快速取词翻译；当前语言：{getLanguageLabel(config.source_lang)}
-          </p>
-        )}
-      </div>
-
-      <footer className="tp-footer">
-        <button
-          type="button"
-          className="tp-primary-button"
-          onClick={() => void translate(text)}
-          disabled={!text.trim() || loading}
-        >
-          <RefreshCw size={16} />
-          {loading ? '翻译中' : '重新翻译'}
-        </button>
-      </footer>
-        </div>
-      </div>
+      </main>
     </div>
   );
 };

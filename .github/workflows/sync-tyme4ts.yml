@@ -1,0 +1,89 @@
+name: Sync tyme4ts legal holidays
+
+on:
+  schedule:
+    # 每周一凌晨检查；11~12 月国务院公布次年放假安排期间每日检查
+    - cron: '0 3 * * 1'
+    - cron: '0 3 1-31 11,12 *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20.x
+
+      - name: Install pnpm
+        run: npm install -g pnpm@10.x
+
+      - name: Check upstream latest version
+        id: check
+        shell: bash
+        run: |
+          LATEST=$(node -e "fetch('https://registry.npmjs.org/tyme4ts/latest').then(r=>r.json()).then(d=>console.log(d.version))")
+          CURRENT=$(node -e "console.log(require('./package.json').dependencies.tyme4ts.replace(/^[^0-9]*/, ''))")
+          echo "upstream=$LATEST current=$CURRENT"
+          NEWER=$(node -e "
+            const cmp=(a,b)=>{const pa=a.split('.').map(Number),pb=b.split('.').map(Number);
+              for(let i=0;i<3;i++){const d=(pa[i]||0)-(pb[i]||0);if(d)return d>0?1:-1;}return 0;};
+            process.exit(cmp(process.argv[1], process.argv[2])>0?0:1);
+          " "$LATEST" "$CURRENT" && echo true || echo false)
+          echo "latest=$LATEST" >> "$GITHUB_OUTPUT"
+          echo "hasupdate=$NEWER" >> "$GITHUB_OUTPUT"
+
+      - name: Upgrade dependency and export holiday data
+        if: steps.check.outputs.hasupdate == 'true'
+        shell: bash
+        env:
+          UPSTREAM_VERSION: ${{ steps.check.outputs.latest }}
+        run: |
+          pnpm up "tyme4ts@${UPSTREAM_VERSION}" --ignore-scripts
+          node --input-type=module -e '
+            import fs from "fs";
+            import { LegalHoliday } from "tyme4ts";
+            const data = LegalHoliday.DATA;
+            const names = LegalHoliday.NAMES;
+            if (!/^(?:\d{8}[01][0-8][+-]\d{2})+$/.test(data) || names.length < 9) {
+              throw new Error("Invalid LegalHoliday payload from tyme4ts");
+            }
+            fs.mkdirSync("public/data", { recursive: true });
+            fs.writeFileSync("public/data/legal-holiday.json", JSON.stringify({
+              sourceVersion: process.env.UPSTREAM_VERSION,
+              updatedAt: new Date().toISOString(),
+              names,
+              data,
+            }));
+          '
+
+      - name: Verify build and lint
+        if: steps.check.outputs.hasupdate == 'true'
+        shell: bash
+        run: |
+          pnpm exec eslint src/utils/almanac.ts
+          pnpm exec tsc -b
+          pnpm exec vite build
+
+      - name: Create pull request
+        if: steps.check.outputs.hasupdate == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: chore/sync-tyme4ts
+          delete-branch: true
+          title: 'chore: 同步 tyme4ts ${{ steps.check.outputs.latest }} 法定假日数据'
+          body: |
+            上游 [tyme4ts](https://www.npmjs.com/package/tyme4ts) 发布新版本 `${{ steps.check.outputs.latest }}`，自动同步依赖与 `public/data/legal-holiday.json`。
+
+            合并后：
+            - 既有客户端下次启动自动热更新法定假日数据，无需重装；
+            - `build.yml` 产出新安装包，新装用户自带最新数据。
+          commit-message: 'chore: 同步 tyme4ts ${{ steps.check.outputs.latest }} 法定假日数据'

@@ -37,6 +37,8 @@ export const STORAGE_KEYS = {
   // 划词翻译偏好（翻译源 / 语言 / 自动翻译等）
   TRANSLATE_CONFIG: 'toolbox_translate_config',
 
+  COLOR_MATCHING_RECENT: 'color_matching_recent',
+
   ACCOUNT_COLUMNS: 'account_columns_visible',
   PLATFORM_VISIBILITY: 'account_platform_visibility',
   PLATFORM_ORDER: 'account_platform_order',

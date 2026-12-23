@@ -2,9 +2,11 @@ import React, { useState, useMemo, lazy, Suspense } from 'react';
 import { CalendarClock, TrendingUp, Quote } from 'lucide-react';
 import LoadingSpinner from '../ui/LoadingSpinner';
 import { useAlmanacHover } from '../../hooks/useAlmanacHover';
+import { useHolidayRevision } from '../../hooks/useHolidayRevision';
+import { getUpcomingHolidays } from '../../utils/almanac';
 
-// 月历弹窗按需加载：CalendarModal -> utils/almanac -> tyme4ts（另含 201 项年份选项常量）。
-// 它只在用户点击日历卡后才需要，静态导入会把这些一并塞进首屏包体。
+// 月历弹窗按需加载：弹窗 UI 与 201 项年份选项常量只在点击日历卡后才需要；
+// 法定假日数据（utils/almanac）已由假期提醒卡片在首页直接消费。
 // Modal 在 isOpen 为 false 时直接 return null（无关闭动画），
 // 因此改为条件渲染不会改变任何可见行为。
 const CalendarModal = lazy(() => import('./CalendarModal'));
@@ -114,15 +116,20 @@ const buildLocalStats = (info: LocalDateInfo) => {
   };
 };
 
-/** 2025-10-25 -> 10-25 */
-const shortDate = (date: string) => (date.length >= 10 ? date.slice(5) : date);
-
 const MoyuCard: React.FC<MoyuCardProps> = ({ variant, data, loading, error }) => {
   // 日历变体：点击开月历弹窗、悬浮看今日黄历（其余变体保持纯展示）
   const [calendarOpen, setCalendarOpen] = useState(false);
   const { show: showAlmanac, hide: hideAlmanac, popover: almanacPopover } = useAlmanacHover(300);
+  const holidayRevision = useHolidayRevision();
+  const upcomingHolidays = useMemo(
+    () => ({
+      revision: holidayRevision,
+      value: variant === 'holiday' ? getUpcomingHolidays(3) : [],
+    }),
+    [variant, holidayRevision],
+  ).value;
   // 日历 / 进度 / 倒计时按本地日期计算，不再依赖 60s 接口；
-  // 假期提醒与摸鱼语录仍使用接口数据
+  // 假期提醒使用日历卡片同源的 tyme4ts 法定假日数据，摸鱼语录仍使用接口数据
   const localDate = useMemo(() => buildLocalDateInfo(new Date()), []);
   const localStats = useMemo(() => buildLocalStats(localDate), [localDate]);
   const almanacToday = { year: localDate.year, month: localDate.month, day: localDate.day };
@@ -143,7 +150,41 @@ const MoyuCard: React.FC<MoyuCardProps> = ({ variant, data, loading, error }) =>
       }
     : {};
 
-  if (variant === 'holiday' || variant === 'quote') {
+  if (variant === 'holiday') {
+    return (
+      <div className="home-card home-card--panel moyu-card moyu-card--holiday">
+        <div className="moyu-card__head">
+          <CalendarClock className="w-3 h-3 text-content-secondary" />
+          <span className="moyu-card__title">假期提醒</span>
+        </div>
+        {upcomingHolidays.length > 0 ? (
+          <div className="moyu-card__body moyu-holiday-list">
+            {upcomingHolidays.map(item => (
+              <div
+                key={`${item.name}-${item.startDate}`}
+                className="moyu-holiday-list__item"
+                title={`${item.name}：${item.startDate} 至 ${item.endDate}，休${item.duration}天${
+                  item.workdays.length > 0 ? `，调休上班 ${item.workdays.join('、')}` : ''
+                }`}
+              >
+                <span className="moyu-holiday-list__name">{item.name}</span>
+                <span className="moyu-holiday-list__countdown">
+                  {item.until === 0 ? '今天' : `${item.until}天后`}
+                </span>
+                <span className="moyu-holiday-list__duration">休{item.duration}天</span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="moyu-card__body moyu-card--center">
+            <span className="moyu-card__hint truncate">放假安排待公布</span>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (variant === 'quote') {
     if (loading) {
       return (
         <div className="home-card home-card--panel moyu-card moyu-card--center">
@@ -156,56 +197,6 @@ const MoyuCard: React.FC<MoyuCardProps> = ({ variant, data, loading, error }) =>
       return (
         <div className="home-card home-card--panel moyu-card moyu-card--center">
           <span className="moyu-card__hint truncate">{error || '暂无数据'}</span>
-        </div>
-      );
-    }
-
-    if (variant === 'holiday') {
-      const { nextHoliday, nextWeekend } = data;
-      const workdays = nextHoliday?.workdays ?? [];
-
-      return (
-        <div className="home-card home-card--panel moyu-card">
-          <div className="moyu-card__head">
-            <CalendarClock className="w-3 h-3 text-content-secondary" />
-            <span className="moyu-card__title">假期提醒</span>
-          </div>
-          <div className="moyu-card__body moyu-holiday">
-            <div className="moyu-holiday__hero">
-              <span className="moyu-holiday__hero-name" title={nextHoliday?.name}>
-                {nextHoliday?.name ?? '放假安排待公布'}
-              </span>
-              {nextHoliday ? (
-                <span className="moyu-holiday__hero-countdown">
-                  <span className="moyu-holiday__hero-days">{nextHoliday.until}</span>
-                  <span className="moyu-holiday__hero-unit">天后</span>
-                </span>
-              ) : null}
-              <span className="moyu-holiday__hero-date">
-                {nextHoliday
-                  ? `${shortDate(nextHoliday.date)} · 休 ${nextHoliday.duration} 天`
-                  : '国务院尚未公布次年安排'}
-              </span>
-            </div>
-            <div className="moyu-holiday__block-row">
-              <span className="moyu-holiday__badge" title="下个周末">周末</span>
-              <span className="moyu-holiday__meta-date">{shortDate(nextWeekend.date)}</span>
-            </div>
-            <div className="moyu-holiday__info-bottom">
-              <span className="moyu-holiday__meta-when">{nextWeekend.daysUntil}天后</span>
-              <span className="moyu-holiday__weekday">{nextWeekend.weekday}</span>
-            </div>
-            {workdays.length > 0 && (
-              <div className="moyu-holiday__block-row">
-                <span className="moyu-holiday__badge moyu-holiday__badge--work" title="调休上班">调休</span>
-                <div className="moyu-holiday__meta" title={workdays.join('、')}>
-                  {workdays.map(shortDate).map(d => (
-                    <span key={d}>{d}</span>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
         </div>
       );
     }

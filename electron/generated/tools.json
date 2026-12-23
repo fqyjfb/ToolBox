@@ -229,5 +229,12 @@
     "path": "/tools/hex-decode",
     "color": "#b91c1c",
     "iconName": "Binary"
+  },
+  {
+    "id": "color-matching",
+    "name": "色彩搭配",
+    "path": "/tools/color-matching",
+    "color": "#f59e0b",
+    "iconName": "Palette"
   }
 ]

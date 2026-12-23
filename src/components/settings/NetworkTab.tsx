@@ -238,7 +238,7 @@ const NetworkTab: React.FC = () => {
           </div>
         </div>
 
-        <SettingSection title="60s 新闻 API">
+        <SettingSection title="60S API">
           <SettingRow label="主源">
             <div className="flex items-center gap-2">
               <input type="text" value={form.hotNews.primaryUrl} onChange={e => updateField('hotNews', 'primaryUrl', e.target.value)} placeholder={DEFAULT_CONFIG.hotNews.primaryUrl} className="w-64 px-2 py-1 text-sm border border-content bg-surface text-content-primary" />

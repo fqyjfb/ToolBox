@@ -4,6 +4,7 @@ import Select, { type SelectOption } from '../ui/Select';
 import Modal from '../ui/Modal';
 import { getMonthCalendar, type CalendarDay } from '../../utils/almanac';
 import { useAlmanacHover } from '../../hooks/useAlmanacHover';
+import { useHolidayRevision } from '../../hooks/useHolidayRevision';
 
 /** 周一起始 */
 const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日'];
@@ -108,7 +109,12 @@ const CalendarModal: React.FC<CalendarModalProps> = ({ isOpen, onClose }) => {
     return { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
   });
   const { show, hide, showClick, hideClick, popover, isPinned } = useAlmanacHover(150);
-  const month = useMemo(() => getMonthCalendar(view.year, view.month), [view.year, view.month]);
+  const holidayRevision = useHolidayRevision();
+  // revision 作为 memo 的缓存键，上游假日数据热更新后重算整月角标
+  const month = useMemo(
+    () => ({ revision: holidayRevision, value: getMonthCalendar(view.year, view.month) }),
+    [view.year, view.month, holidayRevision],
+  ).value;
 
   // 点击其它区域自动关闭点击持久的黄历浮层
   useEffect(() => {

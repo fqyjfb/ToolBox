@@ -49,6 +49,7 @@ const routeLabelMap: Record<string, string> = {
   '/tools/sql-minifier': 'SQL压缩',
   '/tools/hex-encode': '十六进制编码',
   '/tools/hex-decode': '十六进制解码',
+  '/tools/color-matching': '色彩搭配',
   '/tools/profile': '个人信息',
   '/tools/notes': '记事本',
   '/tools/plugin-store': '插件商店',

@@ -1,0 +1,211 @@
+/* 色彩搭配页：色卡造型参考 doc/资料/配色卡片样式.md，控件样式与大小写转换工具页一致 */
+
+.cm-main {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.cm-main::-webkit-scrollbar {
+  display: none;
+}
+
+.cm-color-input::-webkit-color-swatch-wrapper {
+  padding: 3px;
+}
+
+.cm-color-input::-webkit-color-swatch {
+  border: none;
+  border-radius: 5px;
+}
+
+.cm-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: var(--space-3);
+  justify-items: center;
+  padding-top: 12px;
+}
+
+.cm-card {
+  position: relative;
+  width: 320px;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  padding-top: 30px;
+  perspective: 1000px;
+  background: var(--color-card);
+  border-radius: 10px;
+  box-shadow: var(--shadow-md);
+  transition: box-shadow var(--transition-fast);
+}
+
+.cm-card.is-active {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 70%, transparent), var(--shadow-md);
+}
+
+.cm-strips {
+  height: 174px;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 10px 10px 0 0;
+}
+
+.cm-cores {
+  position: relative;
+  width: calc(100% / var(--cm-strip-count, 4));
+  height: 174px;
+  flex-shrink: 0;
+  overflow: hidden;
+  transition: width 0.3s linear;
+}
+
+.cm-cores.is-hovered {
+  width: calc(100% / var(--cm-strip-count, 4) + 40px);
+  transition: width 0.4s linear;
+}
+
+.cm-cores:first-child {
+  border-radius: 10px 0 0 0;
+}
+
+.cm-cores:last-child {
+  border-radius: 0 10px 0 0;
+}
+
+.cm-cor1 { background-color: var(--cm-c1); }
+.cm-cor2 { background-color: var(--cm-c2); }
+.cm-cor3 { background-color: var(--cm-c3); }
+.cm-cor4 { background-color: var(--cm-c4); }
+
+.cm-strip {
+  position: absolute;
+  left: 0;
+  bottom: 24px;
+  width: 100%;
+  height: 150px;
+  border: none;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.cm-strip:focus-visible,
+.cm-card-meta:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.cm-func {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%) rotate(-90deg);
+  transform-origin: center;
+  width: 100px;
+  text-align: center;
+  color: var(--cm-strip-text, #ffffff);
+  font-size: 13px;
+  font-weight: var(--fw-medium);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.cm-nome {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  font-size: 11px;
+  font-family: Roboto, system-ui, sans-serif;
+  font-weight: var(--fw-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.cm-reveal {
+  position: absolute;
+  top: -10px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background-color: var(--color-bg-primary);
+  box-shadow: var(--shadow-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 6px) scale(0.8);
+  transition: opacity 0.2s ease, transform 0.2s ease, background-color 0.2s ease;
+}
+
+.cm-reveal.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+  animation: cm-reveal-spin 0.5s ease-out 1;
+}
+
+@keyframes cm-reveal-spin {
+  to {
+    transform: translate(-50%, 0) scale(1) rotate(360deg);
+  }
+}
+
+.cm-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 4px 6px 2px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-primary);
+  cursor: pointer;
+  text-align: left;
+}
+
+.cm-card-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--text-xs);
+  font-weight: var(--fw-medium);
+}
+
+.cm-card-count {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+
+.cm-card.is-active .cm-card-name {
+  color: #d97706;
+}
+
+.dark .cm-card.is-active .cm-card-name {
+  color: #fbbf24;
+}
+
+@media (max-width: 900px) {
+  .cm-card-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cm-cores,
+  .cm-cores.is-hovered,
+  .cm-reveal,
+  .cm-reveal.is-visible {
+    transition: none;
+    animation: none;
+  }
+}

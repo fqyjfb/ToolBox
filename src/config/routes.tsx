@@ -52,6 +52,7 @@ const HtmlToTextPage = React.lazy(() => import('../pages/tools/html-to-text'));
 const SqlMinifierPage = React.lazy(() => import('../pages/tools/sql-minifier'));
 const HexEncodePage = React.lazy(() => import('../pages/tools/hex-encode'));
 const HexDecodePage = React.lazy(() => import('../pages/tools/hex-decode'));
+const ColorMatchingPage = React.lazy(() => import('../pages/tools/color-matching'));
 const WeatherPage = React.lazy(() => import('../pages/tools/weather'));
 
 const PluginStorePage = React.lazy(() => import('../pages/tools/plugin-store'));
@@ -105,6 +106,7 @@ const authRequiredRoutes: RouteConfig[] = [
   { path: '/tools/sql-minifier', element: <SqlMinifierPage />, requiresAuth: true },
   { path: '/tools/hex-encode', element: <HexEncodePage />, requiresAuth: true },
   { path: '/tools/hex-decode', element: <HexDecodePage />, requiresAuth: true },
+  { path: '/tools/color-matching', element: <ColorMatchingPage />, requiresAuth: true },
   { path: '/tools/plugin-store', element: <PluginStorePage />, requiresAuth: true },
   { path: '/tools/offline-tools', element: <OfflineToolsPage />, requiresAuth: true },
   { path: '/tools/:pluginId', element: <PluginPage />, requiresAuth: true },

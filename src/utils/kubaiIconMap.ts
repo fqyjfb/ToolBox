@@ -34,6 +34,7 @@ export const TOOL_KUBAI_MAP: Record<string, string> = {
   'sql-minifier': '计算器',
   'hex-encode': '分屏',
   'hex-decode': '分屏',
+  'color-matching': '外观',
   'tool-downloads': '下载',
 };
 

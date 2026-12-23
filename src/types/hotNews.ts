@@ -297,12 +297,8 @@ export interface MoyuResponse {
 
 export interface MoyuData {
   countdown: MoyuCountdown;
-  currentHoliday: null;
   date: MoyuDate;
   moyuQuote: string;
-  // 次年放假安排未公布时，接口会返回 null（如国庆后至国务院公布次年安排之间）
-  nextHoliday: MoyuNextHoliday | null;
-  nextWeekend: MoyuNextWeekend;
   progress: MoyuProgress;
   today: MoyuToday;
 }
@@ -333,20 +329,6 @@ export interface MoyuLunar {
   yearCN: string;
   yearGanZhi: string;
   zodiac: string;
-}
-
-export interface MoyuNextHoliday {
-  date: string;
-  duration: number;
-  name: string;
-  until: number;
-  workdays: string[];
-}
-
-export interface MoyuNextWeekend {
-  date: string;
-  daysUntil: number;
-  weekday: string;
 }
 
 export interface MoyuProgress {

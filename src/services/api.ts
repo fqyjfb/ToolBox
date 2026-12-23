@@ -1,6 +1,7 @@
 import { baseApi } from './baseApi';
 import { localStorageService } from './localStorageService';
 import type { WeatherData, ForecastData } from '../types/weather';
+import type { ColorMatchingResponse, ColorMatchingData } from '../types/colorMatching';
 
 export interface TranslateLanguageInfo {
   pronounce: string;
@@ -137,5 +138,16 @@ export const apiService = {
       }
       throw error;
     }
+  },
+
+  async getColorPalettes(hex: string, options?: { signal?: AbortSignal }): Promise<ColorMatchingData> {
+    const query = `color=${encodeURIComponent(hex)}&encoding=json`;
+    const data = await baseApi.fetch<ColorMatchingResponse>(`/color/palette?${query}`, options);
+
+    if (data?.code === 200 && data.data && Array.isArray(data.data.palettes) && data.data.palettes.length > 0) {
+      return data.data;
+    }
+
+    throw new Error('获取配色方案失败');
   }
 };
