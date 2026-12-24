@@ -76,6 +76,16 @@ ipcRenderer.on('float-ai-save-todo-cancel', (event, payload = {}) => {
   }
 });
 
+// 模型能力缓存更新（错误自学习 / 后台刷新 / 探测）通知设置页
+const capabilitiesUpdatedCallbacks = new Set();
+ipcRenderer.on('ai:capabilities-updated', (event, summary) => {
+  capabilitiesUpdatedCallbacks.forEach((callback) => {
+    try { callback(summary); } catch (error) {
+      console.error('[Preload] ai:capabilities-updated 处理失败:', error);
+    }
+  });
+});
+
 // 主进程 second-instance 收到 --reminder <id> 后，从数据库读取并下发到渲染进程弹窗
 ipcRenderer.on('show-reminder', (event, reminder) => {
   if (showReminderCallback) {
@@ -340,6 +350,13 @@ contextBridge.exposeInMainWorld('electron', {
   },
   ai: {
     chat: (payload) => ipcRenderer.invoke('ai-chat', payload),
+    resolveCapabilities: (payload) => ipcRenderer.invoke('ai:capabilities-resolve', payload),
+    refreshCapabilities: (payload) => ipcRenderer.invoke('ai:capabilities-refresh', payload),
+    probeCapabilities: (payload) => ipcRenderer.invoke('ai:capabilities-probe', payload),
+    onCapabilitiesUpdated: (callback) => {
+      capabilitiesUpdatedCallbacks.add(callback);
+      return () => capabilitiesUpdatedCallbacks.delete(callback);
+    },
   },
   floatAi: {
     // 悬浮球 AI 结果「存为待办」：返回退订函数，卸载时务必调用

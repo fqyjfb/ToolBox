@@ -13,7 +13,9 @@ const ShortcutRow: React.FC<ShortcutRowProps> = ({ shortcut, allShortcuts, onUpd
   const [isEditing, setIsEditing] = useState(false);
   const [conflict, setConflict] = useState<ShortcutItem | null>(null);
 
-  const displayKey = currentKey || shortcut.cmd.replace(/CommandOrControl/gi, 'Ctrl');
+  // 双击 Ctrl 是固定全局手势，不作为可录制加速器，也不参与冲突检测
+  const isDoubleCtrl = shortcut.name === 'edgeDockDoubleCtrl';
+  const displayKey = isDoubleCtrl ? '双击 Ctrl' : (currentKey || shortcut.cmd.replace(/CommandOrControl/gi, 'Ctrl'));
 
   const capitalize = (str: string) => {
     if (!str) return str;
@@ -21,7 +23,7 @@ const ShortcutRow: React.FC<ShortcutRowProps> = ({ shortcut, allShortcuts, onUpd
   };
 
   useEffect(() => {
-    if (!currentKey) {
+    if (isDoubleCtrl || !currentKey) {
       setConflict(null);
       return;
     }
@@ -33,7 +35,7 @@ const ShortcutRow: React.FC<ShortcutRowProps> = ({ shortcut, allShortcuts, onUpd
     );
 
     setConflict(conflictShortcut || null);
-  }, [currentKey, shortcut.id, allShortcuts]);
+  }, [currentKey, shortcut.id, allShortcuts, isDoubleCtrl]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     e.preventDefault();
@@ -87,17 +89,21 @@ const ShortcutRow: React.FC<ShortcutRowProps> = ({ shortcut, allShortcuts, onUpd
         <input
           type="text"
           value={displayKey}
+          readOnly={isDoubleCtrl}
           onChange={() => {}}
-          onFocus={() => { setIsEditing(true); setCurrentKey(''); }}
-          onKeyDown={handleKeyDown}
-          onKeyUp={handleKeyUp}
+          onFocus={() => { if (isDoubleCtrl) return; setIsEditing(true); setCurrentKey(''); }}
+          onKeyDown={isDoubleCtrl ? undefined : handleKeyDown}
+          onKeyUp={isDoubleCtrl ? undefined : handleKeyUp}
           onBlur={() => setIsEditing(false)}
+          title={isDoubleCtrl ? '固定手势：双击 Ctrl 唤出吸附窗口' : undefined}
           className={`w-full px-2 py-1 text-xs text-center border rounded-md transition-colors ${
             isEditing
               ? 'border-primary bg-surface-secondary outline-none'
               : conflict
                 ? 'border-toast-error-border bg-toast-error-bg cursor-pointer'
-                : 'border-content bg-surface cursor-pointer'
+                : isDoubleCtrl
+                  ? 'border-content bg-surface cursor-default'
+                  : 'border-content bg-surface cursor-pointer'
           } text-content-primary`}
           placeholder="按快捷键"
         />

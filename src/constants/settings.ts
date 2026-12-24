@@ -54,6 +54,7 @@ export const DEFAULT_SHORTCUTS: ShortcutItem[] = [
   { id: 15, tag: '悬浮球快速捕捉', cmd: 'Alt+Shift+C', isOpen: 1, isGlobal: 1, name: 'floatQuickCapture' },
   { id: 16, tag: '悬浮球命令面板', cmd: 'Alt+P', isOpen: 1, isGlobal: 1, name: 'floatPalette' },
   { id: 17, tag: '悬浮球截图问答', cmd: 'Alt+Shift+A', isOpen: 1, isGlobal: 1, name: 'floatScreenshotQA' },
+  { id: 18, tag: '双击 Ctrl 唤出吸附窗口', cmd: 'DoubleCtrl', isOpen: 1, isGlobal: 1, name: 'edgeDockDoubleCtrl' },
 ];
 
 export const FLOAT_TYPE_OPTIONS = [

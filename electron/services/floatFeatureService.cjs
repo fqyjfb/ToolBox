@@ -359,15 +359,9 @@ function parseCaptureDraft(raw) {
 
 async function callModel(messages, timeoutMs = 60000) {
   const service = require('./floatAssistantService.cjs');
-  await service.ensureAIConfigSnapshot();
-  const model = service.resolveModel();
-  if (!model) throw new Error('还没有可用的 AI 模型，请前往 设置 → AI 设置 添加');
-  const { handleChat } = require('../ipc/aiIpc.cjs');
-  const result = await handleChat(null, {
-    url: service.buildChatUrl(model),
-    apiKey: model.api_key,
-    body: { model: model.model_id, messages, stream: false },
+  const result = await service.chatWithRotation(messages, {
     timeoutMs,
+    emptyMessage: '还没有可用的 AI 模型，请前往 设置 → AI 设置 添加',
   });
   if (!result || !result.success || !result.content) throw new Error((result && result.error) || 'AI 未返回内容');
   return result.content;

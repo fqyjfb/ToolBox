@@ -6,13 +6,20 @@
  * 并负责：预设提示词、流式 SSE 解析、取消、桌宠状态联动。
  *
  * 与设置页保持一致：
- * - 模型选择口径对齐 src/store/aiConfigStore.ts 的 resolveActiveModel（自动匹配 → 首个模型）
+ * - 模型选择口径对齐 src/store/aiConfigStore.ts 的 resolveActiveModel（Auto → 按列表轮换，失败切下一个）
  * - 请求体口径对齐 src/services/aiClient.ts 的 requestChat（不额外注入 max_tokens）
  * 面板是纯 file:// 页面，无法 import 渲染层的 TS 模块，这两处规则只能在主进程复刻，
  * 修改其中一侧时必须同步另一侧。
  */
 const { ipcMain } = require('electron');
-const { loadAIConfigSnapshot, saveAIConfigSnapshot } = require('../lib/config.cjs');
+const { loadAIConfigSnapshot, saveAIConfigSnapshot, loadSettings, saveSettings } = require('../lib/config.cjs');
+const { isUnsupportedParamError, stripThinkingParams } = require('../ipc/aiIpc.cjs');
+const {
+  capabilityKey,
+  buildModelBodyPatch,
+  learnContextLimit,
+  markReasoningUnsupported,
+} = require('./modelCapabilitiesService.cjs');
 
 // 超时策略：首字节给冷启动模型/慢 API 留足时间；总超时仍控制在 3 分钟内避免卡死
 const FIRST_BYTE_TIMEOUT_MS = 30000;
@@ -24,6 +31,10 @@ const SNAPSHOT_PULL_TIMEOUT_MS = 1500;
 
 const activeRequests = new Map();
 let pendingSnapshotPull = null;
+// Auto 运行时的轮换游标；内存态，与渲染层 aiConfigStore.ts 同口径但不跨进程共享
+let rotationModelId = null;
+// 小橘面板标题栏手动选择的模型 id；持久化在 settings，Auto 关闭时作为面板固定模型
+let panelSelectedModelId = loadSettings().panelSelectedModelId || null;
 
 const PERSONA_PROMPT = [
   '你是「小橘」，ToolBox 桌面上的小助手，外形是一只圆滚滚的橘色小动物。',
@@ -49,16 +60,60 @@ const isModelConfigured = (model) => Boolean(
 
 /**
  * 与渲染层 resolveActiveModel 同口径：
- * 自动匹配开启（默认）时用 models[0]，否则用 default_model_id，缺失再回落 models[0]。
+ * Auto 开启时用当前轮换游标（初始为 models[0]），否则用 default_model_id，缺失再回落 models[0]。
  * 条件用真值判断，与渲染层 `if (auto_match_enabled)` 完全一致（旧快照缺该字段时走默认模型）。
  */
 const pickActiveModel = (snapshot, modelId) => {
   const models = snapshot && Array.isArray(snapshot.models) ? snapshot.models : [];
   if (models.length === 0) return null;
   if (modelId) return models.find((item) => item.id === modelId) || null;
-  if (snapshot.auto_match_enabled) return models[0];
+  if (snapshot.auto_match_enabled) {
+    return models.find((item) => item.id === rotationModelId) || models[0];
+  }
   return models.find((item) => item.id === snapshot.default_model_id) || models[0];
 };
+
+/** 与渲染层 getRotationCandidates 同口径：按列表顺序从当前游标起回绕排列 */
+const buildRotationCandidates = (snapshot, modelId) => {
+  const models = snapshot && Array.isArray(snapshot.models) ? snapshot.models : [];
+  const configured = models.filter(isModelConfigured);
+  if (modelId) {
+    const pinned = configured.find((item) => item.id === modelId);
+    return pinned ? [pinned] : [];
+  }
+  if (!snapshot.auto_match_enabled) {
+    const active = pickActiveModel(snapshot);
+    return isModelConfigured(active) ? [active] : [];
+  }
+  const start = Math.max(0, configured.findIndex((item) => item.id === rotationModelId));
+  return [...configured.slice(start), ...configured.slice(0, start)];
+};
+
+/** 与渲染层 rotateActiveModel 同口径；CAS 守卫避免并发请求回退游标 */
+const advanceRotation = (failedModelId) => {
+  const configured = (loadAIConfigSnapshot()?.models || []).filter(isModelConfigured);
+  if (configured.length === 0) return;
+  const start = Math.max(0, configured.findIndex((item) => item.id === rotationModelId));
+  if (configured[start].id !== failedModelId) return;
+  const index = configured.findIndex((item) => item.id === failedModelId);
+  rotationModelId = configured[(index + 1) % configured.length].id;
+  // 轮换后以实际生效模型为准，不再固定到旧选择（同步清理持久化，避免重启后复活）
+  panelSelectedModelId = null;
+  saveSettings({ ...loadSettings(), panelSelectedModelId: null });
+};
+
+/** 小橘面板当前生效模型：手动选择优先，选择失效则回落 AI 设置口径 */
+const resolvePanelModel = (snapshot) => {
+  const models = snapshot && Array.isArray(snapshot.models) ? snapshot.models : [];
+  const selected = panelSelectedModelId && models.find((item) => item.id === panelSelectedModelId);
+  if (selected) return selected;
+  if (panelSelectedModelId) panelSelectedModelId = null;
+  return pickActiveModel(snapshot);
+};
+
+/** Auto 开启时留空以保留失败轮换；关闭时固定到面板手动选择的模型 */
+const panelRequestModelId = (snapshot) =>
+  (snapshot && snapshot.auto_match_enabled) ? undefined : (panelSelectedModelId || undefined);
 
 const resolveModel = (modelId) => {
   const model = pickActiveModel(loadAIConfigSnapshot(), modelId);
@@ -72,8 +127,9 @@ const buildChatUrl = (model) => {
 };
 
 /**
- * 请求体与渲染层 requestChat 对齐：模型参数原样透传，不额外限制 max_tokens，
- * 否则会出现「设置页能答完整、悬浮球被截断」的不一致。
+ * 请求体与渲染层 aiClient.ts 的 requestChat 对齐：
+ * 统一从 modelCapabilitiesService.buildModelBodyPatch 生成消息裁剪与思考参数，
+ * 不额外限制 max_tokens，避免「设置页能答完整、悬浮球被截断」。
  */
 const buildBody = (model, messages, preset) => {
   const finalMessages = preset === 'chat' || !preset
@@ -81,25 +137,58 @@ const buildBody = (model, messages, preset) => {
     : [{ role: 'system', content: PERSONA_PROMPT }, ...messages];
   const body = {
     model: model.model_id,
-    messages: finalMessages,
+    ...buildModelBodyPatch(model, finalMessages),
     stream: false,
   };
   if (model.temperature !== null && model.temperature !== undefined) body.temperature = model.temperature;
   if (model.top_p !== null && model.top_p !== undefined) body.top_p = model.top_p;
   if (model.top_k !== null && model.top_k !== undefined) body.top_k = model.top_k;
-  if (model.thinking_mode === 'on') body.chat_template_kwargs = { enable_thinking: true };
-  if (model.thinking_mode === 'off') body.chat_template_kwargs = { enable_thinking: false };
   return body;
 };
 
+/**
+ * 非流式 AI 请求统一入口：float:ai-chat 与 floatFeatureService.callModel 共用，
+ * Auto 开启时按候选序列逐个尝试，失败推进游标换下一个模型。
+ */
+async function chatWithRotation(messages, options = {}) {
+  const { modelId, timeoutMs = 60000, buildBody: bodyBuilder, emptyMessage = '还没有可用的 AI 模型' } = options;
+  await ensureAIConfigSnapshot();
+  const snapshot = loadAIConfigSnapshot();
+  const effectiveModelId = modelId !== undefined ? modelId : panelRequestModelId(snapshot);
+  const candidates = buildRotationCandidates(snapshot, effectiveModelId);
+  if (candidates.length === 0) return { success: false, error: emptyMessage };
+  const { handleChat } = require('../ipc/aiIpc.cjs');
+  let last = { success: false, error: 'AI 请求失败' };
+  for (const model of candidates) {
+    last = await handleChat(null, {
+      url: buildChatUrl(model),
+      apiKey: model.api_key,
+      body: bodyBuilder
+        ? bodyBuilder(model)
+        : buildBody(model, messages, 'chat'),
+      capabilityKey: capabilityKey(model),
+      timeoutMs,
+    });
+    if (last.success && last.content) return last;
+    if (!effectiveModelId && snapshot.auto_match_enabled) advanceRotation(model.id);
+  }
+  return last;
+}
+
 const getStatus = () => {
   const snapshot = loadAIConfigSnapshot();
-  const model = pickActiveModel(snapshot);
+  const models = snapshot && Array.isArray(snapshot.models) ? snapshot.models : [];
+  const model = resolvePanelModel(snapshot);
   return {
     configured: isModelConfigured(model),
     // 名称照常返回：模型存在但地址/模型 ID 没填全时，面板还能提示是哪条配置不完整
     modelName: model ? (model.display_name || model.model_id || '') : '',
     modelId: model ? model.id : '',
+    // 供面板标题栏下拉展示，只含公开字段，不含 api_key
+    models: models.filter(isModelConfigured).map((item) => ({
+      id: item.id,
+      display_name: item.display_name || item.model_id,
+    })),
     // 当前配置结构里没有视觉能力开关，截图问答（P1）需要时再扩展
     supportsVision: false,
   };
@@ -231,155 +320,189 @@ async function streamChat(event, options) {
     return { ok: false, error: '请求参数无效' };
   }
   await ensureAIConfigSnapshot();
-  const model = resolveModel(modelId);
-  if (!model) return { ok: false, error: '还没有可用的 AI 模型' };
-
-  const url = buildChatUrl(model);
-  if (!/^https?:\/\//i.test(url)) return { ok: false, error: '接口地址需以 http:// 或 https:// 开头' };
-
-  const body = { ...buildBody(model, finalMessages, preset), stream: true };
-  const controller = new AbortController();
-  activeRequests.set(requestId, controller);
+  const snapshot = loadAIConfigSnapshot();
+  const effectiveModelId = modelId !== undefined ? modelId : panelRequestModelId(snapshot);
+  const candidates = buildRotationCandidates(snapshot, effectiveModelId);
+  if (candidates.length === 0) return { ok: false, error: '还没有可用的 AI 模型' };
 
   const sender = event.sender;
   const emit = (channel, payload) => {
     if (!sender.isDestroyed()) sender.send(channel, { requestId, ...payload });
   };
 
-  let totalTimer = null;
-  let firstTimer = null;
-  let idleTimer = null;
-  const clearTimers = () => {
-    clearTimeout(totalTimer);
-    clearTimeout(firstTimer);
-    clearTimeout(idleTimer);
-  };
-  const abort = () => controller.abort();
-
-  totalTimer = setTimeout(abort, MAX_TIMEOUT_MS);
-  firstTimer = setTimeout(abort, FIRST_BYTE_TIMEOUT_MS);
-
-  let content = '';
-  let reasoning = '';
-  let streamed = false;
-
   setPetState('thinking');
 
-  try {
-    const headers = { 'Content-Type': 'application/json' };
-    if (model.api_key) headers.Authorization = `Bearer ${model.api_key}`;
-
-    const response = await fetch(url, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(body),
-      signal: controller.signal,
-    });
-
-    if (!response.ok) {
-      const text = await response.text().catch(() => '');
-      let message = `AI 请求失败 (${response.status})`;
-      try {
-        const parsed = JSON.parse(text);
-        const raw = parsed?.error?.message || parsed?.message || '';
-        // 去掉服务端错误里的冗余前缀（ServiceUnavailableError / OpenAIException 等）
-        message = String(raw).replace(/^[A-Za-z]+(?:Exception|Error)[:：\s]*/g, '').replace(/^[A-Za-z$.]+Error[:：]\s*/, '')
-          .trim() || message;
-      } catch { /* 非 JSON 错误体，保留状态码文案 */ }
-      emit('float:ai-error', { message, code: response.status });
-      setPetState('sad', 4000);
-      return { ok: false, error: message };
+  let lastError = 'AI 请求失败';
+  for (const model of candidates) {
+    const url = buildChatUrl(model);
+    if (!/^https?:\/\//i.test(url)) {
+      lastError = '接口地址需以 http:// 或 https:// 开头';
+      if (!effectiveModelId && snapshot.auto_match_enabled) advanceRotation(model.id);
+      continue;
     }
 
-    clearTimeout(firstTimer);
-    const contentType = response.headers.get('content-type') || '';
+    const body = { ...buildBody(model, finalMessages, preset), stream: true };
+    const controller = new AbortController();
+    activeRequests.set(requestId, controller);
 
-    // 部分网关忽略 stream:true 直接返回整体 JSON，这里按内容类型回退
-    if (!contentType.includes('text/event-stream')) {
-      const text = await response.text();
-      let parsed = null;
-      try { parsed = JSON.parse(text); } catch { parsed = null; }
-      const read = readMessage(parsed);
-      if (!read.content) {
-        emit('float:ai-error', { message: 'AI 未返回内容', code: 'empty' });
-        setPetState('sad', 4000);
-        return { ok: false, error: 'AI 未返回内容' };
-      }
-      emit('float:ai-done', { content: read.content });
-      setPetState('happy', 3000);
-      return { ok: true, content: read.content };
-    }
-
-    const decoder = new TextDecoder('utf-8');
-    const resetIdle = () => {
+    let totalTimer = null;
+    let firstTimer = null;
+    let idleTimer = null;
+    const clearTimers = () => {
+      clearTimeout(totalTimer);
+      clearTimeout(firstTimer);
       clearTimeout(idleTimer);
-      idleTimer = setTimeout(abort, IDLE_TIMEOUT_MS);
     };
-    resetIdle();
+    const abort = () => controller.abort();
+    let content = '';
+    let reasoning = '';
+    let streamed = false;
 
-    const parse = createSSEParser(
-      (delta) => {
-        if (!streamed) {
-          streamed = true;
-          setPetState('speaking');
+    /** 已输出分片 / 显式模型 / Auto 关闭时终止报错；否则推进游标换下一个模型 */
+    const failAttempt = (message, code) => {
+      lastError = message;
+      if (streamed || effectiveModelId || !snapshot.auto_match_enabled) {
+        emit('float:ai-error', { message, code });
+        setPetState('sad', 4000);
+        return true;
+      }
+      advanceRotation(model.id);
+      return false;
+    };
+
+    try {
+      totalTimer = setTimeout(abort, MAX_TIMEOUT_MS);
+      firstTimer = setTimeout(abort, FIRST_BYTE_TIMEOUT_MS);
+
+      const headers = { 'Content-Type': 'application/json' };
+      if (model.api_key) headers.Authorization = `Bearer ${model.api_key}`;
+      const doFetch = () => fetch(url, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+
+      let response = await doFetch();
+
+      if (!response.ok) {
+        const text = await response.text().catch(() => '');
+        let message = `AI 请求失败 (${response.status})`;
+        try {
+          const parsed = JSON.parse(text);
+          const raw = parsed?.error?.message || parsed?.message || '';
+          // 去掉服务端错误里的冗余前缀（ServiceUnavailableError / OpenAIException 等）
+          message = String(raw).replace(/^[A-Za-z]+(?:Exception|Error)[:：\s]*/g, '').replace(/^[A-Za-z$.]+Error[:：]\s*/, '')
+            .trim() || message;
+        } catch { /* 非 JSON 错误体，保留状态码文案 */ }
+        // 接口不认识思考参数时去掉这些字段重试同一模型，避免误触发轮换或报错
+        let thinkingStripped = false;
+        if (isUnsupportedParamError({ status: response.status, error: message })) {
+          const stripped = stripThinkingParams(body);
+          if (JSON.stringify(stripped) !== JSON.stringify(body)) {
+            Object.keys(body).forEach((key) => delete body[key]);
+            Object.assign(body, stripped);
+            thinkingStripped = true;
+            response = await doFetch();
+          }
         }
-        content += delta;
-        emit('float:ai-chunk', { delta });
-        resetIdle();
-      },
-      (delta) => {
-        reasoning += delta;
-        emit('float:ai-thinking', { delta });
-        resetIdle();
+        if (!response.ok) {
+          learnContextLimit(capabilityKey(model), message);
+          if (failAttempt(message, response.status)) return { ok: false, error: message };
+          continue;
+        }
+        if (thinkingStripped) markReasoningUnsupported(capabilityKey(model));
       }
-    );
 
-    if (!response.body) {
-      emit('float:ai-error', { message: 'AI 未返回内容', code: 'empty' });
-      setPetState('sad', 4000);
-      return { ok: false, error: 'AI 未返回内容' };
-    }
+      clearTimeout(firstTimer);
+      const contentType = response.headers.get('content-type') || '';
 
-    const reader = response.body.getReader();
-    let done = false;
-    while (!done) {
-      const result = await reader.read();
-      if (result.done) break;
-      const finished = parse(decoder.decode(result.value, { stream: true }));
-      if (finished) break;
-    }
-
-    if (!content.trim()) {
-      // 只有思考内容没有正文（少见）：把思考内容兜底给用户，避免空白
-      const fallback = reasoning.trim();
-      if (fallback) {
-        emit('float:ai-done', { content: fallback });
+      // 部分网关忽略 stream:true 直接返回整体 JSON，这里按内容类型回退
+      if (!contentType.includes('text/event-stream')) {
+        const text = await response.text();
+        let parsed = null;
+        try { parsed = JSON.parse(text); } catch { parsed = null; }
+        const read = readMessage(parsed);
+        if (!read.content) {
+          if (failAttempt('AI 未返回内容', 'empty')) return { ok: false, error: 'AI 未返回内容' };
+          continue;
+        }
+        emit('float:ai-done', { content: read.content });
         setPetState('happy', 3000);
-        return { ok: true, content: fallback };
+        return { ok: true, content: read.content };
       }
-      emit('float:ai-error', { message: 'AI 未返回内容', code: 'empty' });
-      setPetState('sad', 4000);
-      return { ok: false, error: 'AI 未返回内容' };
-    }
 
-    emit('float:ai-done', { content });
-    setPetState('happy', 3000);
-    return { ok: true, content };
-  } catch (error) {
-    // 用户主动取消：controller 上已打标记，静默结束不弹错误
-    if (controller.cancelled) {
-      setPetState('idle');
-      return { ok: false, error: '已取消' };
+      const decoder = new TextDecoder('utf-8');
+      const resetIdle = () => {
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(abort, IDLE_TIMEOUT_MS);
+      };
+      resetIdle();
+
+      const parse = createSSEParser(
+        (delta) => {
+          if (!streamed) {
+            streamed = true;
+            setPetState('speaking');
+          }
+          content += delta;
+          emit('float:ai-chunk', { delta });
+          resetIdle();
+        },
+        (delta) => {
+          reasoning += delta;
+          emit('float:ai-thinking', { delta });
+          resetIdle();
+        }
+      );
+
+      if (!response.body) {
+        if (failAttempt('AI 未返回内容', 'empty')) return { ok: false, error: 'AI 未返回内容' };
+        continue;
+      }
+
+      const reader = response.body.getReader();
+      let done = false;
+      while (!done) {
+        const result = await reader.read();
+        if (result.done) break;
+        const finished = parse(decoder.decode(result.value, { stream: true }));
+        if (finished) break;
+      }
+
+      if (!content.trim()) {
+        // 只有思考内容没有正文（少见）：把思考内容兜底给用户，避免空白
+        const fallback = reasoning.trim();
+        if (fallback) {
+          emit('float:ai-done', { content: fallback });
+          setPetState('happy', 3000);
+          return { ok: true, content: fallback };
+        }
+        if (failAttempt('AI 未返回内容', 'empty')) return { ok: false, error: 'AI 未返回内容' };
+        continue;
+      }
+
+      emit('float:ai-done', { content });
+      setPetState('happy', 3000);
+      return { ok: true, content };
+    } catch (error) {
+      // 用户主动取消：controller 上已打标记，静默结束不弹错误
+      if (controller.cancelled) {
+        setPetState('idle');
+        return { ok: false, error: '已取消' };
+      }
+      const aborted = error?.name === 'AbortError';
+      const message = aborted ? 'AI 请求超时' : (error?.message || 'AI 请求失败');
+      if (failAttempt(message, aborted ? 'timeout' : 'network')) return { ok: false, error: message };
+    } finally {
+      clearTimers();
+      activeRequests.delete(requestId);
     }
-    const aborted = error?.name === 'AbortError';
-    const message = aborted ? 'AI 请求超时' : (error?.message || 'AI 请求失败');
-    emit('float:ai-error', { message, code: aborted ? 'timeout' : 'network' });
-    setPetState('sad', 4000);
-    return { ok: false, error: message };
-  } finally {
-    clearTimers();
-    activeRequests.delete(requestId);
   }
+
+  emit('float:ai-error', { message: lastError, code: 'failed' });
+  setPetState('sad', 4000);
+  return { ok: false, error: lastError };
 }
 
 const cancelAll = () => {
@@ -402,22 +525,30 @@ const registerFloatAIIpc = () => {
     return getStatus();
   });
 
+  // 面板标题栏下拉选择模型：只改面板选择，不改写 AI 设置中的默认模型
+  ipcMain.handle('float:ai-select-model', async (event, payload = {}) => {
+    if (!isPanelSender(event)) return { success: false, error: '非法调用' };
+    await ensureAIConfigSnapshot();
+    const models = loadAIConfigSnapshot()?.models || [];
+    const target = models.find((item) => item.id === payload.modelId);
+    if (!isModelConfigured(target)) return { success: false, error: '模型不存在或配置不完整' };
+    panelSelectedModelId = target.id;
+    rotationModelId = target.id;
+    saveSettings({ ...loadSettings(), panelSelectedModelId: target.id });
+    require('../window/floatPanelWindow.cjs').notifyPanelAIStatus();
+    return { success: true, modelId: target.id };
+  });
+
   // 非流式入口：复用 AI 请求实现，供短任务（润色预览、意图分类）使用
   ipcMain.handle('float:ai-chat', async (event, payload = {}) => {
     if (!isPanelSender(event)) return { success: false, error: '非法调用' };
-    await ensureAIConfigSnapshot();
-    const model = resolveModel(payload.modelId);
-    if (!model) return { success: false, error: '还没有可用的 AI 模型' };
     const finalMessages = normalizeMessages(payload.messages, payload.preset || 'chat', payload.text);
     if (!finalMessages) return { success: false, error: '请求参数无效' };
-    const { handleChat } = require('../ipc/aiIpc.cjs');
-    const result = await handleChat(null, {
-      url: buildChatUrl(model),
-      apiKey: model.api_key,
-      body: buildBody(model, finalMessages, payload.preset || 'chat'),
+    return chatWithRotation(finalMessages, {
+      modelId: payload.modelId,
       timeoutMs: 90000,
+      buildBody: (model) => buildBody(model, finalMessages, payload.preset || 'chat'),
     });
-    return result;
   });
 
   ipcMain.on('float:ai-chat-stream', (event, payload) => {
@@ -444,6 +575,7 @@ module.exports = {
   ensureAIConfigSnapshot,
   cancelAll,
   resolveModel,
+  chatWithRotation,
   buildChatUrl,
   SELECTION_PROMPTS,
   PERSONA_PROMPT,

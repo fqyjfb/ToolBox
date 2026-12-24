@@ -288,7 +288,11 @@ declare interface Window {
       onFsChanged: (callback: (event: { type: 'change' | 'rename'; path: string; rootPath: string; timestamp: number }) => void) => () => void;
     };
     ai: {
-      chat: (payload: { url: string; apiKey?: string; body: Record<string, unknown>; timeoutMs?: number }) => Promise<{ success: boolean; content?: string; error?: string; status?: number }>;
+      chat: (payload: { url: string; apiKey?: string; body: Record<string, unknown>; timeoutMs?: number; capabilityKey?: string }) => Promise<{ success: boolean; content?: string; error?: string; status?: number }>;
+      resolveCapabilities: (payload: { modelId?: string; model?: import('./types/ai').AIModel; force?: boolean }) => Promise<import('./types/ai').AIModelCapabilities | null>;
+      refreshCapabilities: (payload: { modelId?: string; model?: import('./types/ai').AIModel }) => Promise<import('./types/ai').AIModelCapabilities | null>;
+      probeCapabilities: (payload: { modelId?: string; model?: import('./types/ai').AIModel }) => Promise<import('./types/ai').AIModelCapabilities | null>;
+      onCapabilitiesUpdated: (callback: (summary: import('./types/ai').AIModelCapabilities) => void) => () => void;
     };
     /** 悬浮球 AI 面板回传的写入请求（当前仅「存为待办」） */
     floatAi?: {

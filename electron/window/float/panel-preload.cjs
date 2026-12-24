@@ -46,6 +46,7 @@ contextBridge.exposeInMainWorld('panelAPI', {
   openSticky: (id) => ipcRenderer.invoke('float:open-sticky', id),
 
   aiStatus: () => ipcRenderer.invoke('float:ai-status'),
+  selectModel: (modelId) => ipcRenderer.invoke('float:ai-select-model', { modelId }),
   // P1/P2 进阶功能：统一走 floatFeatureService 的注册入口
   search: (query) => ipcRenderer.invoke('float:search', query),
   searchExec: (payload) => ipcRenderer.invoke('float:search-exec', payload),

@@ -177,6 +177,7 @@ html body :where(
 }
 
 .panel-title {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -197,12 +198,27 @@ html body :where(
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  padding: 1px 6px;
+  padding: 2px 6px;
+  border: none;
   border-radius: var(--radius-sm);
   background: var(--color-bg-secondary);
   color: var(--color-text-secondary);
   font-size: 11px;
   font-weight: var(--fw-regular);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.panel-badge::after {
+  content: '▾';
+  margin-left: 4px;
+  opacity: 0.7;
+}
+
+.panel-badge:hover {
+  background: var(--color-menu-hover);
+  color: var(--color-text-primary);
 }
 
 .panel-tools {
@@ -261,6 +277,24 @@ html body :where(
 }
 .header-dropdown-label {
   display: inline-block;
+}
+
+/* 标题栏模型下拉：复用 header-dropdown 外观，仅调整定位与滚动 */
+.model-dropdown {
+  left: 22px;
+  min-width: 180px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.model-option.is-active {
+  color: var(--color-primary);
+  font-weight: var(--fw-semibold);
+}
+
+.model-option.is-active::after {
+  content: '✓';
+  float: right;
 }
 
 /* ── 划词条 ── */

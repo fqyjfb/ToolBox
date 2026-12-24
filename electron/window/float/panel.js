@@ -20,6 +20,7 @@
     selectionActions: document.getElementById('selectionActions'),
     chatPresets: document.getElementById('chatPresets'),
     modelBadge: document.getElementById('modelBadge'),
+    modelDropdown: document.getElementById('modelDropdown'),
     composer: document.getElementById('composer'),
     featurePanel: document.getElementById('featurePanel')
   };
@@ -617,12 +618,30 @@
     els.chatPresets.hidden = session.mode !== 'chat';
   }
 
+  function renderModelOptions(next) {
+    var models = Array.isArray(next.models) ? next.models : [];
+    els.modelDropdown.innerHTML = '';
+    models.forEach(function (item) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'header-dropdown-item model-option';
+      if (item.id === next.modelId) button.classList.add('is-active');
+      button.setAttribute('data-model-id', item.id);
+      var label = document.createElement('span');
+      label.className = 'header-dropdown-label';
+      label.textContent = item.display_name || item.model_id || item.id;
+      button.appendChild(label);
+      els.modelDropdown.appendChild(button);
+    });
+  }
+
   function applyStatus(next) {
     status = next || { configured: false };
     els.modelBadge.textContent = status.configured ? (status.modelName || 'AI') : '未配置';
     els.modelBadge.title = status.modelName
-      ? (status.configured ? '当前模型：' + status.modelName : '模型未配置完整：' + status.modelName)
+      ? (status.configured ? '当前模型：' + status.modelName + '（点击切换）' : '模型未配置完整：' + status.modelName)
       : '还没有可用模型';
+    renderModelOptions(status);
     if (!status.configured) showGuide();
     else els.guide.hidden = true;
   }
@@ -928,6 +947,21 @@
   els.historyBtn.addEventListener('click', function () { switchFeatureMode('history'); });
   els.newChatBtn.addEventListener('click', newChat);
 
+  // 标题栏模型徽章：点击展开 AI 设置中的模型列表，选择后立即切换后续请求的模型
+  els.modelBadge.addEventListener('click', function (event) {
+    event.stopPropagation();
+    els.modelDropdown.hidden = !els.modelDropdown.hidden;
+    els.modelBadge.setAttribute('aria-expanded', String(!els.modelDropdown.hidden));
+  });
+  els.modelDropdown.addEventListener('click', function (event) {
+    var item = event.target.closest('.model-option');
+    if (!item) return;
+    els.modelDropdown.hidden = true;
+    els.modelBadge.setAttribute('aria-expanded', 'false');
+    var modelId = item.getAttribute('data-model-id');
+    if (modelId) api.selectModel(modelId);
+  });
+
   // 头部菜单按钮：点击切换下拉；点击下拉项切换模式；点击外部关闭
   els.headerMenuBtn.addEventListener('click', function (event) {
     event.stopPropagation();
@@ -946,9 +980,12 @@
     switchFeatureMode(mode || 'chat');
   });
   document.addEventListener('click', function (event) {
-    if (els.headerDropdown.hidden) return;
-    if (!els.headerDropdown.contains(event.target) && !els.headerMenuBtn.contains(event.target)) {
+    if (!els.headerDropdown.hidden && !els.headerDropdown.contains(event.target) && !els.headerMenuBtn.contains(event.target)) {
       els.headerDropdown.hidden = true;
+    }
+    if (!els.modelDropdown.hidden && !els.modelDropdown.contains(event.target) && !els.modelBadge.contains(event.target)) {
+      els.modelDropdown.hidden = true;
+      els.modelBadge.setAttribute('aria-expanded', 'false');
     }
   });
   els.openSettingsBtn.addEventListener('click', function () { api.openSettings(); });

@@ -5,6 +5,7 @@ const fs = require('fs');
 const { execFile } = require('child_process');
 const { loadSettings, saveSettings, getNetworkConfig, invalidateNetworkConfigCache, isDarkTheme } = require('../lib/config.cjs');
 const ShortcutManager = require('../lib/shortcutManager.cjs');
+const doubleCtrlMonitor = require('../lib/doubleCtrlMonitor.cjs');
 const notesService = require('../services/notesService.cjs');
 // 延迟加载：systemInfoService 仅在 'system-info:get' IPC 时才会用到，不在启动期阻塞
 let _systemInfoService = null;
@@ -386,15 +387,21 @@ const shortcutFunctions = {
 
 /** 翻译功能相关快捷键：总开关关闭时整体释放 */
 const TRANSLATE_SHORTCUT_NAMES = new Set(['translateSelection', 'translateScreenshot', 'translatePopup']);
+const EDGE_DOUBLE_CTRL_NAME = 'edgeDockDoubleCtrl';
 
 const initShortcuts = () => {
   const { loadShortcuts, loadSettings } = require('../lib/config.cjs');
   shortcutManager.unregisterAll();
+  setDoubleCtrlEnabled(false); // 双击 Ctrl 为全局手势，不走加速器注册
   const shortcuts = loadShortcuts();
   console.info('[MainWindow] initShortcuts 开始，共', shortcuts.length, '条快捷键');
   shortcuts.forEach((shortcut) => {
     if (shortcut.isOpen === 0) {
       console.info('[MainWindow] 跳过（已关闭）:', shortcut.name, shortcut.cmd);
+      return;
+    }
+    if (shortcut.name === EDGE_DOUBLE_CTRL_NAME) {
+      setDoubleCtrlEnabled(true);
       return;
     }
     if (loadSettings().translateEnabled === 0 && TRANSLATE_SHORTCUT_NAMES.has(shortcut.name)) {
@@ -414,6 +421,7 @@ const initShortcuts = () => {
 };
 
 const updateShortcut = (shortcut, oldShortcut) => {
+  if (shortcut.name === EDGE_DOUBLE_CTRL_NAME) return setDoubleCtrlEnabled(shortcut.isOpen === 1);
   const handler = shortcutFunctions[shortcut.name];
   if (typeof handler !== 'function') return false;
   if (shortcutManager.isRegistered(shortcut.cmd)) {
@@ -425,6 +433,7 @@ const updateShortcut = (shortcut, oldShortcut) => {
 };
 
 const isDisableShortcuts = (shortcut) => {
+  if (shortcut.name === EDGE_DOUBLE_CTRL_NAME) return setDoubleCtrlEnabled(shortcut.isOpen === 1);
   if (shortcut.isOpen === 0 && shortcutManager.isRegistered(shortcut.cmd)) {
     shortcutManager.unregister(shortcut.cmd);
     return true;
@@ -585,6 +594,29 @@ let edgeZoneArmed = false;           // 感应区武装标记：折叠后光标�
 let edgeTopmost = false;             // 隐藏态置顶标记：由吸附管理切换，不覆盖用户手动置顶
 let edgeUserDragging = false;        // 用户拖拽中标记（WM_ENTERSIZEMOVE/EXITSIZEMOVE 维护）：拖拽期间不做吸附判定
 let edgeImeComposing = false;        // 输入法组合态标记：输入中禁止自动折叠（IME 候选窗夺焦/光标在外均不收回）
+let doubleCtrlEnabled = false;       // 快捷键设置「双击 Ctrl 唤出吸附窗口」开关
+
+// 双击 Ctrl 仅在吸附折叠隐藏态生效：与滑边唤出共用 showEdgeWindow + focus，锁屏守卫复用既有函数
+const triggerEdgeDockDoubleCtrl = () => {
+  checkLockAndShowMain(() => {
+    if (!edgeDockedEdge || !edgeHidden || !mainWindow || mainWindow.isDestroyed()) return;
+    showEdgeWindow();
+    mainWindow.focus();
+  });
+};
+
+const syncDoubleCtrlMonitor = () => {
+  doubleCtrlMonitor.setActive(
+    doubleCtrlEnabled && !!edgeDockedEdge && edgeHidden,
+    triggerEdgeDockDoubleCtrl
+  );
+};
+
+const setDoubleCtrlEnabled = (enabled) => {
+  doubleCtrlEnabled = Boolean(enabled);
+  syncDoubleCtrlMonitor();
+  return true;
+};
 
 // 停靠状态落盘：吸附时记录「模式 + 边 + 位置尺寸」，退出吸附即清空，供下次启动还原。
 // 隐藏态窗口位于屏幕外，其坐标不作为还原依据（保留吸附时的展开位记录）；
@@ -671,6 +703,7 @@ const clearEdgeDock = () => {
   edgeDockedEdge = null;
   edgeImeComposing = false; // 退出停靠重置组合态，防止渲染层重载后残留 true 导致重停靠后永不折叠
   stopEdgePoll();
+  syncDoubleCtrlMonitor();
   if (snapTimer) {
     clearTimeout(snapTimer);
     snapTimer = null;
@@ -736,12 +769,16 @@ const hideEdgeWindow = () => {
   // 「移出 workArea」仍落在屏幕范围内，而折叠态窗口位于置顶层，会压在任务栏之上，
   // 在桌面顶部露出窗口本体与阴影构成的暗带。物理屏幕矩形（display.bounds）才是真正的屏幕边界。
   const screenBounds = getDisplayForBounds(bounds).bounds;
+  const onHidden = () => {
+    startEdgePoll();
+    syncDoubleCtrlMonitor();
+  };
   if (edgeDockedEdge === 'left') {
-    startEdgeAnimation(screenBounds.x - bounds.width - EDGE_HIDE_MARGIN, bounds.y, easeInCubic, startEdgePoll);
+    startEdgeAnimation(screenBounds.x - bounds.width - EDGE_HIDE_MARGIN, bounds.y, easeInCubic, onHidden);
   } else if (edgeDockedEdge === 'right') {
-    startEdgeAnimation(screenBounds.x + screenBounds.width + EDGE_HIDE_MARGIN, bounds.y, easeInCubic, startEdgePoll);
+    startEdgeAnimation(screenBounds.x + screenBounds.width + EDGE_HIDE_MARGIN, bounds.y, easeInCubic, onHidden);
   } else {
-    startEdgeAnimation(bounds.x, screenBounds.y - bounds.height - EDGE_HIDE_MARGIN, easeInCubic, startEdgePoll);
+    startEdgeAnimation(bounds.x, screenBounds.y - bounds.height - EDGE_HIDE_MARGIN, easeInCubic, onHidden);
   }
 };
 
@@ -751,6 +788,7 @@ const showEdgeWindow = () => {
   stopEdgePoll();
   edgeHidden = false;
   edgeTriggerAt = 0;
+  syncDoubleCtrlMonitor();
   if (edgeTopmost) {
     mainWindow.setAlwaysOnTop(false); // 还原隐藏态置顶（用户手动置顶不受影响）
     edgeTopmost = false;

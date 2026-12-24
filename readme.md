@@ -1,8 +1,8 @@
 # ToolBox
 
-[![Version](https://img.shields.io/badge/version-3.1.7-blue.svg)](./docs/CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-3.1.8-blue.svg)](./docs/CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](#许可证)
-[![文档核对](https://img.shields.io/badge/文档核对-2026--12--23-orange.svg)](#项目状态)
+[![文档核对](https://img.shields.io/badge/文档核对-2026--12--24-orange.svg)](#项目状态)
 
 一个基于 Electron + React + TypeScript 构建的现代化桌面工具应用，集成多种实用工具和服务，支持插件扩展。
 
@@ -10,11 +10,11 @@
 
 ## 项目状态
 
-> 最后核对时间：2026-12-23
+> 最后核对时间：2026-12-24
 
-- **当前版本**：v3.1.7（`package.json` 与更新日志一致）
-- **最近版本提交**：2026-12-23（v3.1.7，工具中心新增「色彩搭配」）
-- **开发状态**：持续迭代中；本版本新增色彩搭配工具并统一相关页面样式，详见 [更新日志](./docs/CHANGELOG.md)
+- **当前版本**：v3.1.8（`package.json` 与更新日志一致）
+- **最近版本提交**：2026-12-24（v3.1.8，AI 模型自适应与 Auto 失败轮换）
+- **开发状态**：持续迭代中；本版本完善 AI 模型 Auto 轮换、排序与能力自适应匹配，详见 [更新日志](./docs/CHANGELOG.md)
 - **文档口径**：本 README 按上述时间点整理；更细粒度的历史变更以 [更新日志](./docs/CHANGELOG.md) 为准
 
 ---

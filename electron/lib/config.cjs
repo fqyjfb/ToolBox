@@ -123,6 +123,10 @@ const defaultSettings = {
   // 上次退出时的边缘吸附状态 { mode, edge, bounds } | null：null 表示未吸附，下次按默认方式启动
   windowDockState: null,
   isFloatWindowEnabled: 0,
+  // 小橘面板标题栏手动选择的模型 id（null 表示跟随 AI 设置）
+  panelSelectedModelId: null,
+  // AI 模型能力缓存（键 model_id@base_url，24h TTL；不写入 ai.json）
+  modelCapabilities: {},
   isLockEnabled: 0,
   lockPassword: '',
   lockedAt: null,
@@ -224,6 +228,8 @@ const defaultShortcuts = [
   { id: 15, tag: '悬浮球快速捕捉', cmd: 'Alt+Shift+C', isOpen: 1, isGlobal: 1, name: 'floatQuickCapture' },
   { id: 16, tag: '悬浮球命令面板', cmd: 'Alt+P', isOpen: 1, isGlobal: 1, name: 'floatPalette' },
   { id: 17, tag: '悬浮球截图问答', cmd: 'Alt+Shift+A', isOpen: 1, isGlobal: 1, name: 'floatScreenshotQA' },
+  // 双击 Ctrl 为全局固定手势，cmd 仅作哨兵值，不走 Electron 加速器注册
+  { id: 18, tag: '双击 Ctrl 唤出吸附窗口', cmd: 'DoubleCtrl', isOpen: 1, isGlobal: 1, name: 'edgeDockDoubleCtrl' },
 ];
 
 // 旧版单选形象（floatBallAppearance）迁移为分槽位装扮，幂等：已有 floatBallOutfit 时只做合法化

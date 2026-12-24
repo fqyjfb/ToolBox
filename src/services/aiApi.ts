@@ -1,6 +1,6 @@
-import type { AIChatMessage, AIChatOptions, AIModelPublic } from '../types/ai';
-import { resolveActiveModel, useAIConfigStore } from '../store/aiConfigStore';
-import { requestChat } from './aiClient';
+import type { AIChatMessage, AIChatOptions, AIModel, AIModelPublic } from '../types/ai';
+import { getRotationCandidates, resolveActiveModel, useAIConfigStore } from '../store/aiConfigStore';
+import { isModelConfigured, requestChat } from './aiClient';
 
 export interface ToolboxAI {
   /** 是否已有可用模型（地址与 model_id 均非空） */
@@ -32,15 +32,26 @@ export const toolboxAI: ToolboxAI = {
 
   async chat(messages, options = {}) {
     const { config } = useAIConfigStore.getState();
-    const model = options.modelId
+    const pinned = options.modelId
       ? config.models.find((item) => item.id === options.modelId) ?? resolveActiveModel(config)
-      : resolveActiveModel(config);
+      : null;
+    const candidates = (pinned ? [pinned] : getRotationCandidates(config))
+      .filter((model): model is AIModel => isModelConfigured(model));
 
-    if (!model) {
+    if (candidates.length === 0) {
       throw new Error('尚未配置 AI 模型，请前往 设置 → AI 设置 添加模型');
     }
 
-    return requestChat(model, messages, options);
+    let lastError: unknown;
+    for (const model of candidates) {
+      try {
+        return await requestChat(model, messages, options);
+      } catch (error) {
+        lastError = error;
+        if (!pinned) useAIConfigStore.getState().rotateActiveModel(model.id);
+      }
+    }
+    throw lastError;
   },
 };
 
