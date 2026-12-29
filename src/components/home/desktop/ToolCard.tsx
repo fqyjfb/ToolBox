@@ -1,8 +1,8 @@
 import React from 'react';
 import { Plus } from 'lucide-react';
-import type { HomeToolItem } from '../../utils/homeTools';
-import KubaiIcon from '../ui/KubaiIcon';
-import { TOOL_KUBAI_MAP, FALLBACK_ICON } from '../../utils/kubaiIconMap';
+import type { HomeToolItem } from '../../../utils/homeTools';
+import KubaiIcon from '../../ui/KubaiIcon';
+import { TOOL_KUBAI_MAP, FALLBACK_ICON } from '../../../utils/kubaiIconMap';
 
 interface ToolCardProps {
   tool: HomeToolItem;

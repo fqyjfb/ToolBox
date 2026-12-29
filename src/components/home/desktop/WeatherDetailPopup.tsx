@@ -1,10 +1,10 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Droplets, Gauge, Sun, Cloud, Wind } from 'lucide-react';
-import type { WeatherInfo, DailyForecast } from '../../types/weather';
-import { getDayName } from '../../utils/format';
-import { getWeatherIcon } from '../../utils/weatherIcon';
-import { resolveAnchoredPosition } from '../../utils/anchoredPosition';
+import type { WeatherInfo, DailyForecast } from '../../../types/weather';
+import { getDayName } from '../../../utils/format';
+import { getWeatherIcon } from '../../../utils/weatherIcon';
+import { resolveAnchoredPosition } from '../../../utils/anchoredPosition';
 
 const POPUP_WIDTH = 208;
 // 与锚点的间距 / 与视口边缘的安全边距

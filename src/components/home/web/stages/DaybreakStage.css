@@ -1,0 +1,167 @@
+/* 晨曦主题舞台：按 doc/资料/晨曦/index.html 移植，类名与关键帧限定 .ld-* / ld-，令牌复用 --lf-* */
+
+.ld-stage { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: #0b0f22; pointer-events: none; }
+
+/* 天空：三段渐变之上叠加地平线暖光与顶部暮色 */
+.ld-sky {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(110% 62% at 62% 96%, rgba(255, 206, 148, .30), transparent 62%),
+    radial-gradient(72% 50% at 14% 6%, rgba(120, 116, 178, .16), transparent 70%),
+    linear-gradient(180deg, var(--lf-sky-1) 0%, var(--lf-sky-2) 52%, var(--lf-sky-3) 100%);
+}
+
+/* 晨星与序章流星：随日出渐隐（与雪境相反，光起星退） */
+.ld-stars { position: absolute; inset: 0; opacity: var(--lf-stars, .68); transition: opacity .5s linear; }
+.ld-stars i { position: absolute; left: 0; top: 0; width: 2px; height: 2px; border-radius: 50%; background: #fff7e8; animation: ld-twinkle 5s ease-in-out infinite alternate; }
+.ld-stars i:nth-child(2) { animation-duration: 7s; animation-delay: -2s; }
+.ld-stars i:nth-child(3) { animation-duration: 9s; animation-delay: -4s; }
+@keyframes ld-twinkle { from { opacity: .28; } to { opacity: 1; } }
+.ld-meteors { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: var(--lf-stars, .68); transition: opacity .5s linear; }
+
+/* 贯穿全程的太阳：radial bloom 光晕 + 光芒 + 日轮 */
+.ld-sun-wrap {
+  position: absolute;
+  left: 62%;
+  top: 66%;
+  width: min(34rem, 68vw);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  will-change: transform, opacity;
+}
+.ld-sun-halo {
+  position: absolute;
+  inset: -40%;
+  border-radius: 50%;
+  mix-blend-mode: screen;
+  background: radial-gradient(circle, rgba(255, 238, 196, .62) 0%, rgba(255, 190, 118, .34) 26%, rgba(244, 138, 102, .14) 52%, transparent 74%);
+  filter: blur(18px);
+  animation: ld-sunBreathe 9s ease-in-out infinite alternate;
+}
+@keyframes ld-sunBreathe { from { opacity: .78; transform: scale(1); } to { opacity: 1; transform: scale(1.07); } }
+.ld-sun-rays {
+  position: absolute;
+  inset: -70%;
+  border-radius: 50%;
+  mix-blend-mode: screen;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 226, 170, .17) 0deg 5deg, transparent 5deg 19deg);
+  -webkit-mask-image: radial-gradient(circle, #000 6%, transparent 60%);
+  mask-image: radial-gradient(circle, #000 6%, transparent 60%);
+  filter: blur(7px);
+  animation: ld-raySpin 110s linear infinite;
+  opacity: calc(.25 + .75 * var(--lf-warmth, 0));
+}
+@keyframes ld-raySpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+.ld-sun-disc {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 26%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle at 46% 44%, #fffdf4 0%, #fff1c8 46%, #ffc978 78%, #f39b62 100%);
+  box-shadow: 0 0 3rem rgba(255, 214, 150, .9), 0 0 7rem rgba(255, 168, 110, .55), 0 0 14rem rgba(244, 140, 104, .32);
+}
+
+/* 云隙斜射的丁达尔光束：随日出增强 */
+.ld-god-rays {
+  position: absolute;
+  left: -24%;
+  top: -32%;
+  width: 150%;
+  height: 132%;
+  pointer-events: none;
+  background: repeating-linear-gradient(103deg, transparent 0 7%, rgba(255, 226, 170, .055) 7% 11%, transparent 11% 20%);
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 26%, transparent 92%);
+  mask-image: linear-gradient(180deg, transparent, #000 26%, transparent 92%);
+  filter: blur(14px);
+  mix-blend-mode: screen;
+  opacity: calc(var(--lf-warmth, 0) * .9);
+  animation: ld-godShift 26s ease-in-out infinite alternate;
+}
+@keyframes ld-godShift { from { transform: translate3d(-2%, 0, 0) rotate(-1deg); } to { transform: translate3d(2%, 0, 0) rotate(1deg); } }
+
+/* 分层山峦：四个深度，随滚动视差 */
+.ld-layer { position: absolute; left: 0; top: 0; width: 100%; will-change: transform; transform-origin: 50% 60%; }
+.ld-layer svg { width: 100%; height: 100%; }
+#ld-ridge-far { filter: blur(1.6px); }
+#ld-ridge-fore { filter: blur(2.4px); }
+
+/* 分层雾带与浮雾：雾色跟随章节令牌 */
+.ld-haze { position: absolute; left: -10%; right: -10%; height: 60vh; pointer-events: none; }
+.ld-haze--1 { bottom: -6vh; background: radial-gradient(70% 100% at 62% 100%, rgba(var(--lf-haze), .26), transparent 70%); }
+.ld-haze--2 { bottom: -10vh; background: radial-gradient(80% 100% at 50% 100%, rgba(var(--lf-haze), .22), transparent 72%); }
+.ld-fogband { position: absolute; left: -12%; right: -12%; height: 28vh; pointer-events: none; background: linear-gradient(180deg, transparent, rgba(var(--lf-haze), .14) 48%, transparent); filter: blur(12px); animation: ld-fogdrift 38s ease-in-out infinite alternate; }
+.ld-fogband--1 { top: 24vh; }
+.ld-fogband--2 { top: 56vh; animation-duration: 52s; animation-direction: alternate-reverse; opacity: .8; }
+.ld-fogband--3 { bottom: -4vh; height: 36vh; background: linear-gradient(180deg, transparent, rgba(var(--lf-haze), .20) 55%, rgba(var(--lf-haze), .10)); animation-duration: 64s; }
+@keyframes ld-fogdrift { from { transform: translate3d(-4%, 0, 0); } to { transform: translate3d(5%, 1.5vh, 0); } }
+.ld-mist { position: absolute; left: -30%; width: 160%; height: 32vh; background: radial-gradient(closest-side, rgba(var(--lf-haze), .22), transparent); filter: blur(8px); animation: ld-mist 46s linear infinite alternate; }
+.ld-mist--1 { top: 40vh; }
+.ld-mist--2 { top: 66vh; animation-duration: 64s; animation-direction: alternate-reverse; opacity: .75; }
+@keyframes ld-mist { from { transform: translate3d(-8%, 0, 0); } to { transform: translate3d(8%, 0, 0); } }
+
+/* 实时体积云雾 / 序章前景云雾 / 飞鸟 / 光尘 */
+.ld-cloudfield,
+.ld-birds,
+.ld-motes { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ld-motes { mix-blend-mode: screen; }
+.ld-hero-fog { position: fixed; inset: 0; z-index: 4; width: 100%; height: 100%; pointer-events: none; }
+
+/* 景深暖光斑：山间浮动的金色微光 */
+.ld-orbs { position: absolute; inset: 0; pointer-events: none; }
+.ld-orb {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  width: var(--orb-size);
+  height: var(--orb-size);
+  left: var(--orb-x);
+  top: var(--orb-y);
+  background: radial-gradient(circle, var(--orb-core) 0%, var(--orb-edge) 46%, transparent 72%);
+  filter: blur(var(--orb-blur, 6px));
+  mix-blend-mode: screen;
+  animation: ld-floatOrb var(--orb-dur, 18s) ease-in-out infinite alternate;
+  animation-delay: var(--orb-delay, 0s);
+}
+@keyframes ld-floatOrb { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(14px, -24px, 0) scale(1.14); } }
+
+/* 章节氛围图案：按章节权重淡入淡出 */
+.ld-scenes { position: absolute; inset: 0; pointer-events: none; }
+.ld-scene { position: absolute; inset: 0; opacity: 0; will-change: opacity; animation: ld-scDrift var(--sc-dur, 36s) ease-in-out infinite alternate; }
+.ld-scene svg { width: 100%; height: 100%; }
+@keyframes ld-scDrift { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(0, -10px, 0) scale(1.012); } }
+
+/* 极细颗粒与暗角 */
+.ld-grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: .05;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+.ld-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background:
+    radial-gradient(70% 60% at 62% 46%, rgba(255, 222, 170, .05), transparent 72%),
+    radial-gradient(120% 90% at 50% 45%, transparent 50%, rgba(6, 6, 18, .58) 100%);
+}
+
+/* 终章山巅岩景：仅在终章屏随滚动视差升入 */
+.ld-summit { position: absolute; left: -10vw; right: -10vw; bottom: 0; width: 120vw; transform-origin: 50% 100%; z-index: 2; opacity: 0; will-change: transform, opacity; }
+.ld-summit svg { display: block; width: 100%; height: auto; }
+
+@media (max-width: 640px) {
+  .ld-sun-wrap { left: 56%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ld-stage *,
+  .ld-hero-fog { animation: none !important; transition: none !important; }
+}

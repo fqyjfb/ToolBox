@@ -4,6 +4,7 @@ import { Menu, X, LogOut, ClipboardList, User, Search } from 'lucide-react';
 import { useAuthStore } from '../../store/AuthStore';
 import { useNavSearch } from '../../contexts/NavSearchContext';
 import CheckInButton from './CheckInButton';
+import { useWebDrawer } from './WebDrawer';
 import './WebNavbar.css';
 
 const SEARCH_ENABLED_PATHS = ['/tools/todo', '/tools/memo', '/tools/quick-reply', '/tools/cloud-clipboard', '/tools/account', '/nav'];
@@ -18,6 +19,7 @@ const navItems = [
 
 const WebNavbar: React.FC = () => {
   const navigate = useNavigate();
+  const { open: openInDrawer, openLogin } = useWebDrawer();
   const location = useLocation();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
@@ -62,9 +64,9 @@ const WebNavbar: React.FC = () => {
 
   const handleUserButtonClick = () => {
     if (isAuthenticated) {
-      navigate('/tools/profile');
+      openInDrawer('/tools/profile');
     } else {
-      navigate('/login');
+      openLogin();
     }
   };
 
@@ -136,7 +138,7 @@ const WebNavbar: React.FC = () => {
             {navItems.map((item) => (
               <button
                 key={item.path}
-                onClick={() => navigate(item.path)}
+                onClick={() => openInDrawer(item.path)}
                 className={`web-navbar__link ${isActive(item.path) ? 'web-navbar__link--active' : ''}`}
               >
                 {item.label}
@@ -146,7 +148,7 @@ const WebNavbar: React.FC = () => {
             {isAuthenticated ? (
               <>
                 <button
-                  onClick={() => navigate('/tools/todo')}
+                  onClick={() => openInDrawer('/tools/todo')}
                   className="web-navbar__link"
                 >
                   <span className="web-navbar__link-icon"><ClipboardList className="w-3.5 h-3.5" /></span>
@@ -215,7 +217,7 @@ const WebNavbar: React.FC = () => {
           {navItems.map((item) => (
             <button
               key={item.path}
-              onClick={() => { navigate(item.path); setIsMenuOpen(false); }}
+              onClick={() => { openInDrawer(item.path); setIsMenuOpen(false); }}
               className={`web-navbar__mobile-item ${isActive(item.path) ? 'web-navbar__mobile-item--active' : ''}`}
             >
               {item.label}
@@ -224,14 +226,14 @@ const WebNavbar: React.FC = () => {
           {isAuthenticated ? (
             <>
               <button
-                onClick={() => { navigate('/tools/todo'); setIsMenuOpen(false); }}
+                onClick={() => { openInDrawer('/tools/todo'); setIsMenuOpen(false); }}
                 className="web-navbar__mobile-item"
               >
                 <ClipboardList className="w-4 h-4" />
                 待办
               </button>
               <button
-                onClick={() => { navigate('/tools/profile'); setIsMenuOpen(false); }}
+                onClick={() => { openInDrawer('/tools/profile'); setIsMenuOpen(false); }}
                 className="web-navbar__mobile-item"
               >
                 <User className="w-4 h-4" />
@@ -248,7 +250,7 @@ const WebNavbar: React.FC = () => {
             </>
           ) : (
             <button
-              onClick={() => { navigate('/login'); setIsMenuOpen(false); }}
+              onClick={() => { openLogin(); setIsMenuOpen(false); }}
               className="web-navbar__login"
               style={{ width: '100%', marginTop: 'var(--space-1)' }}
             >

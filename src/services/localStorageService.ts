@@ -8,6 +8,8 @@ export const STORAGE_KEYS = {
   LAST_LOGIN_TIME: 'toolbox_last_login_time',
 
   THEME: 'toolbox_theme',
+  // Web 首页场景主题（萤森 / 雪镜），独立于全站明暗与自定义主题
+  WEB_HOME_THEME: 'toolbox_web_home_theme',
   BROWSER_MODE: 'toolbox_browser_mode',
   WEATHER_CITY: 'weatherCity',
   NOTIFICATION_ERRORS: 'toolbox_notification_errors',

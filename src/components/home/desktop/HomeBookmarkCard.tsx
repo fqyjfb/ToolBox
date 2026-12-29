@@ -1,8 +1,8 @@
 import React from 'react';
 import { Globe } from 'lucide-react';
 import IconCard from './IconCard';
-import CachedIcon from '../ui/CachedIcon';
-import { getHomeBookmarkIcon, type HomeBookmark } from '../../utils/homeBookmarks';
+import CachedIcon from '../../ui/CachedIcon';
+import { getHomeBookmarkIcon, type HomeBookmark } from '../../../utils/homeBookmarks';
 
 interface HomeBookmarkCardProps {
   bookmark: HomeBookmark;

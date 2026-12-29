@@ -11,7 +11,7 @@ import type { WeatherInfo } from '../../types/weather';
 import { localStorageService, STORAGE_KEYS } from '../../services/localStorageService';
 import KubaiIcon from '../../components/ui/KubaiIcon';
 import { TOOL_KUBAI_MAP, FALLBACK_ICON } from '../../utils/kubaiIconMap';
-import FavoritesBar from '../../components/home/FavoritesBar';
+import FavoritesBar from '../../components/home/shared/FavoritesBar';
 import { useHomeFavorites } from '../../hooks/useHomeFavorites';
 import { DISPLAY_LIMITS } from '../../constants/timers';
 

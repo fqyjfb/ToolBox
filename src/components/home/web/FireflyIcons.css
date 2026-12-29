@@ -1,0 +1,107 @@
+/* 萤火虫图标群飞与标题交互层：作用域限定 .lf-ff-*，不影响其它页面 */
+.lf-ff-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.lf-ff-layer--far { z-index: 1; }
+.lf-ff-layer--mid { z-index: 2; }
+.lf-ff-layer--near { z-index: 4; }
+
+.lf-ff-group {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  visibility: hidden;
+}
+.lf-ff-group.lf-ff-tint--lake { filter: hue-rotate(-10deg) saturate(1.05); }
+.lf-ff-group.lf-ff-tint--star { filter: saturate(1.15) brightness(1.05); }
+
+.lf-ff-item {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  transform-origin: center;
+  pointer-events: none;
+}
+.lf-ff-group.is-active .lf-ff-item,
+.lf-hero__ff .lf-ff-item { will-change: transform, opacity; }
+.lf-ff-layer--far .lf-ff-item { filter: blur(.6px); }
+.lf-ff-layer--far .lf-ff-item--bokeh { filter: blur(1.4px); }
+.lf-ff-layer--mid .lf-ff-item,
+.lf-ff-layer--near .lf-ff-item { filter: drop-shadow(0 0 10px rgba(246, 210, 122, .45)); }
+
+.lf-hero__ff {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.lf-hero__ff .lf-ff-item.is-landed {
+  pointer-events: auto;
+  cursor: pointer;
+}
+/* 繁花浅色底：多色蝶影保留柔和中性投影以维持轮廓可读 */
+.lf-hero__ff .lf-ff-item--butterfly {
+  filter: drop-shadow(0 2px 6px rgba(90, 44, 68, .24));
+}
+
+/* 独立萤火虫图标加载动画：三只错时沿柔光弧线巡游，不做镜像翻转 */
+.lf-ff-loader {
+  display: grid;
+  place-items: center;
+  gap: .45rem;
+  color: var(--lf-glow, #f6d27a);
+}
+.lf-ff-loader__stage {
+  position: relative;
+  width: 96px;
+  height: 56px;
+}
+.lf-ff-loader--sm .lf-ff-loader__stage { width: 72px; height: 42px; }
+.lf-ff-loader__glow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(246, 210, 122, .35), rgba(246, 210, 122, 0) 70%);
+  animation: lf-ff-loader-glow 2.4s ease-in-out infinite;
+}
+.lf-ff-loader__fly {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--lf-ff-load-size, 30px);
+  height: var(--lf-ff-load-size, 30px);
+  margin: calc(var(--lf-ff-load-size, 30px) / -2) 0 0 calc(var(--lf-ff-load-size, 30px) / -2);
+  filter: drop-shadow(0 0 8px rgba(246, 210, 122, .45));
+  animation: lf-ff-loader-flight 2.8s ease-in-out infinite;
+  animation-delay: var(--lf-ff-load-delay, 0s);
+}
+.lf-ff-loader--sm .lf-ff-loader__fly { scale: .72; }
+.lf-ff-loader__text {
+  font-family: var(--lf-font-display, serif);
+  font-size: .875rem;
+  letter-spacing: .24em;
+  opacity: .82;
+}
+@keyframes lf-ff-loader-flight {
+  0%   { transform: translate(-24px, 5px) rotate(-10deg); opacity: .55; }
+  35%  { transform: translate(0, -11px) rotate(6deg); opacity: 1; }
+  70%  { transform: translate(24px, 5px) rotate(12deg); opacity: .8; }
+  100% { transform: translate(-24px, 5px) rotate(-10deg); opacity: .55; }
+}
+@keyframes lf-ff-loader-glow {
+  0%, 100% { opacity: .45; transform: scale(.86); }
+  50%      { opacity: 1; transform: scale(1.12); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lf-ff-loader__fly,
+  .lf-ff-loader__glow { animation: none; }
+  .lf-ff-loader__fly { opacity: .9; }
+}

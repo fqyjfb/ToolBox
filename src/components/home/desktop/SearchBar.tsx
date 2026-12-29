@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { ChevronDown, X } from 'lucide-react';
-import { openUrl } from '../../services/browserService';
+import { openUrl } from '../../../services/browserService';
 
 interface SearchBarProps {
   searchTypes: { id: string; name: string; url: string; placeholder: string }[];

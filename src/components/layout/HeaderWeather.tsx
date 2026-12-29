@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useWeather } from '../../hooks/useWeather';
 import { getWeatherIcon } from '../../utils/weatherIcon';
-import WeatherDetailPopup from '../home/WeatherDetailPopup';
+import WeatherDetailPopup from '../home/desktop/WeatherDetailPopup';
 
 // 头部天气入口：显示 天气图标 + 天气 + 温度，悬浮展示详情卡片，点击进入天气页面
 const HeaderWeather: React.FC = () => {

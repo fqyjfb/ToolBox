@@ -3,10 +3,10 @@ import { Trash2, ChevronUp, ChevronDown } from 'lucide-react';
 import { DndContext, closestCenter, DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, SortableContext, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { useDndSensors, SORT_TRANSITION } from '../../hooks/useDndSensors';
-import { useHoverTooltip } from '../../hooks/useHoverTooltip';
-import ContextMenu, { ContextMenuItem } from '../ui/ContextMenu';
-import type { QuickLaunchItem } from '../../utils/quickLaunch';
+import { useDndSensors, SORT_TRANSITION } from '../../../hooks/useDndSensors';
+import { useHoverTooltip } from '../../../hooks/useHoverTooltip';
+import ContextMenu, { ContextMenuItem } from '../../ui/ContextMenu';
+import type { QuickLaunchItem } from '../../../utils/quickLaunch';
 import './QuickLaunchBar.css';
 
 interface QuickLaunchBarProps {

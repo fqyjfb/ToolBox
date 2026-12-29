@@ -1,6 +1,6 @@
 import React from 'react';
 import { CheckSquare, Square } from 'lucide-react';
-import Modal from '../ui/Modal';
+import Modal from '../../ui/Modal';
 import type { PreviewItem } from './ExpandedToolCard';
 
 interface ExpandedToolPreviewModalProps {

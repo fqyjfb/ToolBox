@@ -1,0 +1,234 @@
+/* Right-side drawer: shares the forest deep-green / firefly-gold palette */
+.web-drawer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+
+.web-drawer__backdrop {
+  position: absolute;
+  inset: 0;
+  /* 仅右侧渐隐压暗以托住浅色文字，不做整屏模糊或容器底框 */
+  background: linear-gradient(90deg, transparent 28%, rgba(4, 18, 17, 0.38) 70%, rgba(4, 18, 17, 0.58) 100%);
+  /* 点击抽屉外部区域自动收回抽屉 */
+  pointer-events: auto;
+  cursor: pointer;
+  animation: web-drawer-fade-in 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.web-drawer__panel {
+  /* 抽屉容器透明、无边框，内容直接浮于萤森之上；仅局部覆写主题变量供功能页继承 */
+  color-scheme: dark;
+  --surface-0: #0b1c1b;
+  --surface-1: #102422;
+  --surface-2: #152d2a;
+  --surface-3: #1c3a35;
+  --color-bg-primary: var(--surface-0);
+  --color-bg-secondary: var(--surface-2);
+  --color-bg-tertiary: var(--surface-3);
+  --color-card: var(--surface-1);
+  --color-card-hover: var(--surface-3);
+  --color-text-primary: #eaf4ec;
+  --color-text-secondary: #b9cfc2;
+  --color-text-tertiary: #8fae9e;
+  --color-border: rgba(190, 255, 220, 0.18);
+  --color-border-light: rgba(190, 255, 220, 0.12);
+  --color-primary: #f6d27a;
+  --color-primary-hover: #ffe9b0;
+  --color-button-text: #1c1405;
+  --color-accent: #f6d27a;
+  --color-card-value: #eaf4ec;
+  --color-menu-hover: rgba(127, 240, 196, 0.12);
+
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(960px, 68vw);
+  display: flex;
+  flex-direction: column;
+  color: var(--color-text-primary);
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  pointer-events: auto;
+  outline: none;
+  overscroll-behavior: contain;
+  animation: web-drawer-slide-in 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* 无标题栏、无关闭按钮；点击抽屉外部区域或按 ESC 收回 */
+.web-drawer__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+/* ── 登录模态框（独立于右侧抽屉，居中展示） ── */
+.web-login-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.web-login-modal__mask {
+  position: absolute;
+  inset: 0;
+  /* 不做遮罩压暗 / 模糊，保留萤森夜色原貌；点击空白处可关闭 */
+  background: transparent;
+  backdrop-filter: none;
+  animation: web-drawer-fade-in 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.web-login-modal__dialog {
+  position: relative;
+  z-index: 1;
+  color-scheme: dark;
+  --color-bg-primary: #0d201e;
+  --color-bg-secondary: #122927;
+  --color-bg-tertiary: #173330;
+  --color-text-primary: #eaf4ec;
+  --color-text-secondary: #b9cfc2;
+  --color-text-tertiary: #8fae9e;
+  --color-accent: #f6d27a;
+  outline: none;
+  animation: web-login-modal-in 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.web-login-modal__close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  transition: color 0.25s ease, background-color 0.25s ease;
+}
+
+.web-login-modal__close:hover,
+.web-login-modal__close:focus-visible {
+  color: #f6d27a;
+  background: rgba(127, 240, 196, 0.12);
+}
+
+.web-login-modal--closing .web-login-modal__mask {
+  animation: web-drawer-fade-out 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.web-login-modal--closing .web-login-modal__dialog {
+  animation: web-login-modal-out 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes web-login-modal-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes web-login-modal-out {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(8px) scale(0.98); }
+}
+
+/* 登录窗口保留纯色深林背景，移除所有像阴影一样的半透明层 */
+.web-login-modal__dialog .login-card {
+  background: #102422;
+  border: none;
+  box-shadow: none;
+}
+
+.web-login-modal__dialog .shine {
+  color: #f6d27a;
+  background: none;
+  -webkit-text-fill-color: #f6d27a;
+}
+
+.web-login-modal__dialog .login-input {
+  background: #091715;
+  border: 1px solid rgba(190, 255, 220, 0.22);
+  box-shadow: none;
+  color: #eaf4ec;
+}
+
+.web-login-modal__dialog .login-input:focus {
+  border-color: rgba(246, 210, 122, 0.65);
+}
+
+.web-login-modal__dialog .login-button {
+  background: linear-gradient(135deg, #ffe9b0, #f6d27a);
+  color: #1c1405;
+  box-shadow: none;
+}
+
+.web-login-modal__dialog .login-forgot-link,
+.web-login-modal__dialog .login-tab-switch a,
+.web-login-modal__dialog .login-terms-label a,
+.web-login-modal__dialog .login-agreement a {
+  color: #f6d27a;
+}
+
+.web-login-modal__dialog .login-forgot-link:hover,
+.web-login-modal__dialog .login-tab-switch a:hover,
+.web-login-modal__dialog .login-terms-label a:hover,
+.web-login-modal__dialog .login-agreement a:hover {
+  color: #ffe9b0;
+}
+
+.web-drawer--closing .web-drawer__backdrop {
+  animation: web-drawer-fade-out 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.web-drawer--closing .web-drawer__panel {
+  animation: web-drawer-slide-out 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes web-drawer-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes web-drawer-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes web-drawer-slide-in {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes web-drawer-slide-out {
+  from { transform: translateX(0); }
+  to { transform: translateX(100%); }
+}
+
+@media (max-width: 1023px) {
+  .web-drawer__panel {
+    width: 100vw;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .web-drawer__backdrop,
+  .web-drawer__panel,
+  .web-drawer--closing .web-drawer__backdrop,
+  .web-drawer--closing .web-drawer__panel,
+  .web-login-modal__mask,
+  .web-login-modal__dialog,
+  .web-login-modal--closing .web-login-modal__mask,
+  .web-login-modal--closing .web-login-modal__dialog {
+    animation: none;
+  }
+}

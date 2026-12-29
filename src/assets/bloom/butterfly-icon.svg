@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"
+     role="img" aria-labelledby="bf-title bf-desc">
+  <title id="bf-title">蝴蝶</title>
+  <desc id="bf-desc">桃粉前翅与薰衣草紫后翅的蝴蝶，翼面点缀暖金斑点，双翼轻柔扇动。</desc>
+
+  <style>
+    svg{width:100%;height:100%}
+    .bf-float{transform-box:view-box;transform-origin:32px 32px;animation:bfFloat 4.2s ease-in-out infinite alternate}
+    .bf-wing-l{transform-box:view-box;transform-origin:31px 31px;animation:bfWingL .78s ease-in-out infinite alternate}
+    .bf-wing-r{transform-box:view-box;transform-origin:33px 31px;animation:bfWingR .78s ease-in-out infinite alternate}
+    .bf-halo{transform-box:view-box;transform-origin:32px 32px;animation:bfBreathe 3.4s ease-in-out infinite alternate}
+    @keyframes bfFloat{from{translate:0 1.2px}to{translate:0 -1.6px}}
+    @keyframes bfWingL{from{transform:rotate(-5deg) scaleX(1)}to{transform:rotate(10deg) scaleX(.46)}}
+    @keyframes bfWingR{from{transform:rotate(5deg) scaleX(1)}to{transform:rotate(-10deg) scaleX(.46)}}
+    @keyframes bfBreathe{from{opacity:.35;transform:scale(.9)}to{opacity:.75;transform:scale(1.08)}}
+
+    @media (prefers-reduced-motion:reduce){
+      .bf-float,.bf-wing-l,.bf-wing-r,.bf-halo{animation:none}
+      .bf-wing-l{transform:rotate(-2deg) scaleX(.94)}
+      .bf-wing-r{transform:rotate(2deg) scaleX(.94)}
+      .bf-halo{opacity:.6;transform:scale(1)}
+    }
+  </style>
+
+  <defs>
+    <radialGradient id="bfHalo">
+      <stop offset="0" stop-color="#ffd8e8" stop-opacity=".55"/>
+      <stop offset="100" stop-color="#ffd8e8" stop-opacity="0"/>
+    </radialGradient>
+    <!-- 以上及下方渐变/描边色为默认桃粉配色；FireflyIcons.tsx 按单份模板替换出多套蝶翼配色，斑点与蝶身保持恒定 -->
+    <linearGradient id="bfFore" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffb7d5"/>
+      <stop offset=".55" stop-color="#ff92b8"/>
+      <stop offset="1" stop-color="#d9488a"/>
+    </linearGradient>
+    <linearGradient id="bfHind" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e2c6f7"/>
+      <stop offset="1" stop-color="#be98f0"/>
+    </linearGradient>
+  </defs>
+
+  <circle class="bf-halo" cx="32" cy="32" r="26" fill="url(#bfHalo)"/>
+  <g class="bf-float">
+    <g class="bf-wing-l">
+      <path fill="url(#bfHind)" stroke="#a95eb0" stroke-opacity=".55" stroke-width="1" d="M30 32 C19 30 8 35 10 43 C12 51 24 49 31 37 Z"/>
+      <path fill="url(#bfFore)" stroke="#c93d78" stroke-opacity=".7" stroke-width="1" d="M31 31 C21 26 8 13 13 9 C19 5 29 15 31 29 Z"/>
+      <circle cx="18" cy="16" r="2" fill="#ffe6a8" opacity=".92"/>
+      <circle cx="16" cy="41" r="1.7" fill="#ffe6a8" opacity=".85"/>
+      <path d="M30 30 Q21 20 15 12" fill="none" stroke="#fff4f8" stroke-opacity=".55" stroke-width=".8" stroke-linecap="round"/>
+    </g>
+    <g class="bf-wing-r">
+      <path fill="url(#bfHind)" stroke="#a95eb0" stroke-opacity=".55" stroke-width="1" d="M34 32 C45 30 56 35 54 43 C52 51 40 49 33 37 Z"/>
+      <path fill="url(#bfFore)" stroke="#c93d78" stroke-opacity=".7" stroke-width="1" d="M33 31 C43 26 56 13 51 9 C45 5 35 15 33 29 Z"/>
+      <circle cx="46" cy="16" r="2" fill="#ffe6a8" opacity=".92"/>
+      <circle cx="48" cy="41" r="1.7" fill="#ffe6a8" opacity=".85"/>
+      <path d="M34 30 Q43 20 49 12" fill="none" stroke="#fff4f8" stroke-opacity=".55" stroke-width=".8" stroke-linecap="round"/>
+    </g>
+    <path d="M30 25 Q27 17 23 15 M34 25 Q37 17 41 15" fill="none" stroke="#7a3d5c" stroke-width="1" stroke-linecap="round"/>
+    <circle cx="23" cy="15" r="1.1" fill="#7a3d5c"/>
+    <circle cx="41" cy="15" r="1.1" fill="#7a3d5c"/>
+    <ellipse cx="32" cy="34" rx="2.6" ry="9" fill="#7a3d5c"/>
+    <circle cx="32" cy="24.5" r="3" fill="#7a3d5c"/>
+  </g>
+</svg>

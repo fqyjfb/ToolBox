@@ -3,11 +3,11 @@ import { Globe } from 'lucide-react';
 import { DndContext, closestCenter, DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { useDndSensors, SORT_TRANSITION } from '../../hooks/useDndSensors';
-import { openUrl } from '../../services/browserService';
-import { DISPLAY_LIMITS } from '../../constants/timers';
-import CachedIcon from '../ui/CachedIcon';
-import type { Bookmark } from '../../types/website';
+import { useDndSensors, SORT_TRANSITION } from '../../../hooks/useDndSensors';
+import { openUrl } from '../../../services/browserService';
+import { DISPLAY_LIMITS } from '../../../constants/timers';
+import CachedIcon from '../../ui/CachedIcon';
+import type { Bookmark } from '../../../types/website';
 import './FavoritesBar.css';
 
 interface FavoritesBarProps {

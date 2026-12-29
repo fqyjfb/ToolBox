@@ -1,8 +1,8 @@
 import React from 'react';
 import { Globe } from 'lucide-react';
 import IconCard from './IconCard';
-import CachedIcon from '../ui/CachedIcon';
-import type { Bookmark } from '../../types/website';
+import CachedIcon from '../../ui/CachedIcon';
+import type { Bookmark } from '../../../types/website';
 
 interface FavoriteCardProps {
   bookmark: Bookmark;

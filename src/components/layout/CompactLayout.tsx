@@ -12,7 +12,7 @@ import CompactSidebarToggle from './CompactSidebarToggle';
 import HeaderSearchBox from './HeaderSearchBox';
 import { isSearchRoute } from '../../constants/searchRoutes';
 import PageTransition from './PageTransition';
-import QuickLaunchBar from '../home/QuickLaunchBar';
+import QuickLaunchBar from '../home/desktop/QuickLaunchBar';
 import { useHomeQuickLaunch } from '../../hooks/useHomeQuickLaunch';
 
 // 小窗紧凑标题栏：左侧保留侧栏显隐开关，隐藏清单 = 面包屑、Logo、设置按钮、待办铃铛、最大化按钮

@@ -1,0 +1,69 @@
+/* 遨游 Voyage 舞台：按 doc/资料/遨游/index.html §2 移植，全部类名 / 关键帧限定 .vy- / vy- */
+
+.vy-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: #050813;
+}
+
+.vy-sky {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, var(--lf-sky-1) 0%, var(--lf-sky-2) 54%, var(--lf-sky-3) 100%);
+}
+
+.vy-nebula,
+.vy-starfield,
+.vy-worlds,
+.vy-meteors,
+.vy-motes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.vy-starfield,
+.vy-meteors,
+.vy-motes { mix-blend-mode: screen; }
+
+/* 星舰：程序化 SVG 探测器，随航程缓慢向深空移动、缩小、淡出 */
+.vy-ship {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: clamp(4.5rem, 8vw, 7.5rem);
+  transform: translate3d(-50%, -50%, 0);
+  will-change: transform, opacity;
+  opacity: .9;
+}
+.vy-ship svg { overflow: visible; }
+.vy-ship__flame { transform-box: fill-box; transform-origin: 100% 50%; animation: vy-flame 1.6s ease-in-out infinite alternate; }
+.vy-ship__wake { transform-box: fill-box; transform-origin: 100% 50%; animation: vy-wake 2.4s ease-in-out infinite alternate; }
+@keyframes vy-flame { from { opacity: .55; transform: scaleX(.78); } to { opacity: 1; transform: scaleX(1.18); } }
+@keyframes vy-wake { from { transform: scaleX(.72); } to { transform: scaleX(1.22); } }
+
+/* 极细颗粒打散渐变 + 暗角 */
+.vy-grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: .05;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+.vy-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(115% 95% at 50% 46%, transparent 52%, rgba(2, 4, 12, .62) 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vy-ship__flame,
+  .vy-ship__wake { animation: none; }
+}

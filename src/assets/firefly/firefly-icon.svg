@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"
+     role="img" aria-labelledby="ff-title ff-desc">
+  <title id="ff-title">萤火虫</title>
+  <desc id="ff-desc">一只发光腹部、半透明青色翅膀的萤火虫，周围有琥珀色光晕与飘浮的星尘光点，缓慢呼吸闪烁。</desc>
+
+  <!-- =========================================================
+       配色令牌：与 magic-forest-landing/index.html 的 :root 对齐
+       内联使用时可用 CSS 覆盖这些变量；作为 <img> 引入时用默认值。
+       ========================================================= -->
+  <style>
+    /* 根尺寸交给宿主容器：独立打开时铺满视口，作为图片引入时按设定尺寸显示 */
+    svg{width:100%;height:100%}
+    :root{
+      --ff-glow:#f6d27a;        /* --glow      萤火琥珀 */
+      --ff-glow-soft:#ffe9b0;   /* --glow-soft 暖光高光 */
+      --ff-spirit:#7ff0c4;      /* --spirit    灵光青 */
+      --ff-shell:#0b2220;       /* 深林墨绿 */
+      --ff-ink:#eaf4ec;         /* --ink       文字白 */
+      --ff-border:rgba(190,255,220,.34); /* --glass-border 增强版 */
+    }
+    .ff-glow-a{stop-color:var(--ff-glow);stop-opacity:.40}
+    .ff-glow-b{stop-color:var(--ff-glow);stop-opacity:.11}
+    .ff-glow-c{stop-color:var(--ff-glow);stop-opacity:0}
+    .ff-hot-a{stop-color:#fff8e2;stop-opacity:.95}
+    .ff-hot-b{stop-color:var(--ff-glow-soft);stop-opacity:.85}
+    .ff-hot-c{stop-color:var(--ff-glow);stop-opacity:.25}
+    .ff-wing-a{stop-color:#eaf4ec;stop-opacity:.46}
+    .ff-wing-b{stop-color:var(--ff-spirit);stop-opacity:.10}
+
+    .ff-shell{fill:var(--ff-shell);stroke:var(--ff-spirit);stroke-opacity:.55;stroke-width:1.1}
+    .ff-line{fill:none;stroke:var(--ff-spirit);stroke-opacity:.38;stroke-width:.9;stroke-linecap:round}
+    .ff-eye{fill:var(--ff-glow-soft)}
+    .ff-wing{stroke:var(--ff-border);stroke-width:1;stroke-linejoin:round}
+    .ff-vein{fill:none;stroke:#eaf4ec;stroke-opacity:.30;stroke-width:.8;stroke-linecap:round}
+    /* 金色轮廓让发光腹部在浅色底上也能保持形状 */
+    .ff-lantern-body{fill:url(#ffHot);stroke:var(--ff-glow);stroke-opacity:.65;stroke-width:1}
+    .ff-d{fill:var(--ff-glow-soft)}
+    .ff-d--cool{fill:var(--ff-spirit)}
+    .ff-ring{fill:none;stroke:var(--ff-spirit);stroke-opacity:.16;stroke-width:.8}
+
+    /* ---- 动效：只用 transform / opacity，节奏沿用页面的 2.8s pulse ---- */
+    .ff-halo{transform-box:view-box;transform-origin:32px 38px;animation:ffBreathe 3.4s ease-in-out infinite alternate}
+    .ff-ring{transform-box:view-box;transform-origin:32px 38px;animation:ffRing 3.4s ease-in-out infinite alternate}
+    .ff-float{transform-box:view-box;transform-origin:32px 32px;animation:ffFloat 4.6s ease-in-out infinite alternate}
+    .ff-body{transform-box:view-box;transform-origin:32px 32px;animation:ffSway 4.6s ease-in-out infinite alternate}
+    .ff-wing-l{transform-box:view-box;transform-origin:31px 26px;animation:ffWingL 1.05s ease-in-out infinite alternate}
+    .ff-wing-r{transform-box:view-box;transform-origin:33px 26px;animation:ffWingR 1.05s ease-in-out infinite alternate}
+    .ff-lantern{transform-box:view-box;transform-origin:32px 40px;animation:ffPulse 2.8s ease-in-out infinite}
+    .ff-core{transform-box:view-box;transform-origin:32px 40px;animation:ffCore 2.8s ease-in-out infinite}
+    .ff-dust{animation:ffDust 2.6s ease-in-out infinite alternate}
+    .ff-d2{animation-duration:3.2s;animation-delay:-1.1s}
+    .ff-d3{animation-duration:2.9s;animation-delay:-2s}
+    .ff-d4{animation-duration:3.6s;animation-delay:-.6s}
+    .ff-bokeh{animation:ffBreathe 5.2s ease-in-out infinite alternate;animation-delay:-2.4s}
+
+    @keyframes ffBreathe{from{opacity:.55;transform:scale(.90)}to{opacity:1;transform:scale(1.10)}}
+    @keyframes ffRing{from{opacity:.45;transform:scale(.97)}to{opacity:1;transform:scale(1.04)}}
+    @keyframes ffFloat{from{transform:translate(0,1.2px)}to{transform:translate(0,-1.6px)}}
+    @keyframes ffSway{from{transform:rotate(-7deg)}to{transform:rotate(-3deg)}}
+    @keyframes ffWingL{from{transform:rotate(-4deg) scaleX(1)}to{transform:rotate(9deg) scaleX(.52) scaleY(.94)}}
+    @keyframes ffWingR{from{transform:rotate(4deg) scaleX(1)}to{transform:rotate(-9deg) scaleX(.52) scaleY(.94)}}
+    @keyframes ffPulse{0%,100%{opacity:.70;transform:scale(.94)}50%{opacity:1;transform:scale(1.07)}}
+    @keyframes ffCore{0%,100%{opacity:.55;transform:scale(.85)}50%{opacity:1;transform:scale(1.12)}}
+    @keyframes ffDust{from{opacity:.12;transform:translateY(1.5px)}to{opacity:.95;transform:translateY(-1.5px)}}
+
+    /* 减弱动效：保留一个明亮、完整可读的静止终态 */
+    @media (prefers-reduced-motion:reduce){
+      .ff-halo,.ff-ring,.ff-float,.ff-body,.ff-wing-l,.ff-wing-r,
+      .ff-lantern,.ff-core,.ff-dust,.ff-bokeh{animation:none}
+      .ff-halo{opacity:.92;transform:scale(1)}
+      .ff-ring{opacity:.8;transform:scale(1)}
+      .ff-body{transform:rotate(-5deg)}
+      .ff-wing-l{transform:rotate(-1deg) scaleX(.92)}
+      .ff-wing-r{transform:rotate(1deg) scaleX(.92)}
+      .ff-lantern{opacity:1;transform:scale(1)}
+      .ff-core{opacity:1;transform:scale(1)}
+      .ff-dust,.ff-bokeh{opacity:.7}
+    }
+  </style>
+
+  <defs>
+    <radialGradient id="ffGlow">
+      <stop class="ff-glow-a" offset="0"/>
+      <stop class="ff-glow-b" offset="46%"/>
+      <stop class="ff-glow-c" offset="100%"/>
+    </radialGradient>
+    <radialGradient id="ffHot">
+      <stop class="ff-hot-a" offset="0"/>
+      <stop class="ff-hot-b" offset="42%"/>
+      <stop class="ff-hot-c" offset="100%"/>
+    </radialGradient>
+    <linearGradient id="ffWing" x1="0" y1="0" x2="1" y2="1">
+      <stop class="ff-wing-a" offset="0"/>
+      <stop class="ff-wing-b" offset="100%"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 层次 1/5：琥珀光晕 + 灵光青环绕（呼应页面极光与景深光斑） -->
+  <g class="ff-halo">
+    <circle cx="32" cy="38" r="27" fill="url(#ffGlow)"/>
+    <circle cx="32" cy="38" r="15" fill="url(#ffGlow)"/>
+  </g>
+  <circle class="ff-ring" cx="32" cy="38" r="30"/>
+
+  <!-- 层次 2/5：星尘与虚焦散景 -->
+  <g class="ff-dust">
+    <circle class="ff-d ff-d1" cx="12" cy="46" r="1.5"/>
+    <circle class="ff-d ff-d--cool ff-d2" cx="50" cy="48" r="1.2"/>
+    <circle class="ff-d ff-d3" cx="16" cy="19" r="1"/>
+    <circle class="ff-d ff-d--cool ff-d4" cx="51" cy="16" r="1.4"/>
+  </g>
+  <circle class="ff-bokeh" cx="47" cy="53" r="5" fill="url(#ffGlow)" opacity=".55"/>
+
+  <!-- 层次 3/5：飞行漂移 → 身体微摆 -->
+  <g class="ff-float">
+    <g class="ff-body">
+
+      <!-- 后翅：半透明青白，扇动时向身体收拢 -->
+      <g class="ff-wing-l">
+        <path class="ff-wing" fill="url(#ffWing)" d="M31 26 C25 13 12 9 9 17 C6 25 19 31 31 29 Z"/>
+        <path class="ff-vein" d="M30 27 Q20 20 11 18"/>
+      </g>
+      <g class="ff-wing-r">
+        <path class="ff-wing" fill="url(#ffWing)" d="M33 26 C39 13 52 9 55 17 C58 25 45 31 33 29 Z"/>
+        <path class="ff-vein" d="M34 27 Q44 20 53 18"/>
+      </g>
+
+      <!-- 层次 4/5：墨绿甲壳 + 触角 -->
+      <path class="ff-line" d="M29 19.5 Q25.5 13 21.5 11.5"/>
+      <path class="ff-line" d="M35 19.5 Q38.5 13 42.5 11.5"/>
+      <circle class="ff-eye" cx="21.5" cy="11.5" r="1"/>
+      <circle class="ff-eye" cx="42.5" cy="11.5" r="1"/>
+      <ellipse class="ff-shell" cx="32" cy="29" rx="5" ry="6.2"/>
+      <circle class="ff-shell" cx="32" cy="21.5" r="4.2"/>
+      <circle class="ff-eye" cx="30.5" cy="21" r=".85"/>
+      <circle class="ff-eye" cx="33.5" cy="21" r=".85"/>
+
+      <!-- 层次 5/5：发光腹部（琥珀核心）+ 分节纹 + 高光 -->
+      <g class="ff-lantern">
+        <path class="ff-lantern-body" d="M32 32 C36.6 32 38 36 38 40 C38 45 35 48 32 48 C29 48 26 45 26 40 C26 36 27.4 32 32 32 Z"/>
+        <path class="ff-line" d="M27.2 39.5 Q32 41.4 36.8 39.5"/>
+        <path class="ff-line" d="M28 44 Q32 45.6 36 44"/>
+      </g>
+      <ellipse class="ff-core" cx="32" cy="40.5" rx="2.5" ry="3.3" fill="url(#ffHot)"/>
+    </g>
+  </g>
+</svg>

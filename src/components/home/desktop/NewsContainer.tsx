@@ -1,9 +1,9 @@
 import React, { useState, useCallback } from 'react';
 import { RefreshCw } from 'lucide-react';
-import LoadingSpinner from '../ui/LoadingSpinner';
-import { openUrl } from '../../services/browserService';
-import { hotNewsApi } from '../../services/hotNews';
-import type { TodayInHistoryItem, ItNewsItem, AiNewsItem } from '../../types/hotNews';
+import LoadingSpinner from '../../ui/LoadingSpinner';
+import { openUrl } from '../../../services/browserService';
+import { hotNewsApi } from '../../../services/hotNews';
+import type { TodayInHistoryItem, ItNewsItem, AiNewsItem } from '../../../types/hotNews';
 
 interface NewsItem {
   title: string;

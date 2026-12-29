@@ -1,16 +1,16 @@
 import React, { useState, useMemo, lazy, Suspense } from 'react';
 import { CalendarClock, TrendingUp, Quote } from 'lucide-react';
-import LoadingSpinner from '../ui/LoadingSpinner';
-import { useAlmanacHover } from '../../hooks/useAlmanacHover';
-import { useHolidayRevision } from '../../hooks/useHolidayRevision';
-import { getUpcomingHolidays } from '../../utils/almanac';
+import LoadingSpinner from '../../ui/LoadingSpinner';
+import { useAlmanacHover } from '../../../hooks/useAlmanacHover';
+import { useHolidayRevision } from '../../../hooks/useHolidayRevision';
+import { getUpcomingHolidays } from '../../../utils/almanac';
 
 // 月历弹窗按需加载：弹窗 UI 与 201 项年份选项常量只在点击日历卡后才需要；
 // 法定假日数据（utils/almanac）已由假期提醒卡片在首页直接消费。
 // Modal 在 isOpen 为 false 时直接 return null（无关闭动画），
 // 因此改为条件渲染不会改变任何可见行为。
 const CalendarModal = lazy(() => import('./CalendarModal'));
-import type { MoyuData } from '../../types/hotNews';
+import type { MoyuData } from '../../../types/hotNews';
 
 // 摸鱼日报按区块拆成四张独立卡片，数据由首页统一拉取后传入
 export type MoyuVariant = 'calendar' | 'holiday' | 'quote' | 'progress' | 'countdown';

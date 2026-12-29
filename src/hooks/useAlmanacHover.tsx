@@ -1,13 +1,13 @@
 /* 本文件是 hook，内含按需加载的浮层组件定义，react-refresh 规则不适用 */
 /* eslint-disable react-refresh/only-export-components */
 import { type MouseEvent, useCallback, useEffect, useRef, useState, lazy, Suspense } from 'react';
-import type { AlmanacDate } from '../components/home/AlmanacPanel';
+import type { AlmanacDate } from '../components/home/desktop/AlmanacPanel';
 
 // 黄历浮层按需加载：AlmanacPanel -> utils/almanac -> tyme4ts。
 // 静态导入会把 tyme4ts 带进首屏包体，而浮层只在悬浮/打开日历时才需要，
 // 改为 lazy 后 tyme4ts 只在用户真正看到黄历时才加载。
 const AlmanacPopover = lazy(() =>
-  import('../components/home/AlmanacPanel').then((m) => ({ default: m.AlmanacPopover })),
+  import('../components/home/desktop/AlmanacPanel').then((m) => ({ default: m.AlmanacPopover })),
 );
 
 interface AlmanacHoverTarget {

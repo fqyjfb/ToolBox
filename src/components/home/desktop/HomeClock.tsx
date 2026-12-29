@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { formatMonthDayWeek, pad2 } from '../../utils/format';
+import { formatMonthDayWeek, pad2 } from '../../../utils/format';
 
 interface HomeClockProps {
   /** 农历文案（如「腊月十七」），取自摸鱼日报数据；未加载时该段自动隐藏 */

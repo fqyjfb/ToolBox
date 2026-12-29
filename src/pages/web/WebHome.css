@@ -1,427 +1,1568 @@
 /* ═══════════════════════════════════════════════════════════
-   Web Home — Content Styles
-   Background is set on the page wrapper (WebLayout).
+   Web Home — 萤森 Lumina Forest 风格多层视差魔法森林
+   深林青绿 / 萤火琥珀 / 灵光青；仅作用于 .web-home 作用域
    ═══════════════════════════════════════════════════════════ */
 
-/* ── Hero section ── */
-.web-home__hero {
+.web-home {
+  --lf-font-display: "Cormorant Garamond", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  --lf-font-body: "Inter", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --lf-sky-1: rgb(10, 26, 40);
+  --lf-sky-2: rgb(22, 62, 60);
+  --lf-sky-3: rgb(46, 96, 68);
+  --lf-stars: .35;
+  --lf-haze: 188, 236, 222;
+  --lf-moon-x: 0px;
+  --lf-moon-y: 0px;
+
+  --lf-ink: #eaf4ec;
+  --lf-ink-muted: #b9cfc2;
+  --lf-glow: #f6d27a;
+  --lf-glow-soft: #ffe9b0;
+  --lf-spirit: #7ff0c4;
+  --lf-glass: rgba(6, 18, 17, .58);
+  --lf-glass-strong: rgba(6, 18, 17, .82);
+  --lf-glass-border: rgba(190, 255, 220, .16);
+  --lf-focus: #ffe9b0;
+
+  --lf-space-1: .5rem;
+  --lf-space-2: 1rem;
+  --lf-space-3: 1.5rem;
+  --lf-space-4: 2rem;
+  --lf-space-5: 3rem;
+
+  --lf-ease-out: cubic-bezier(.22, .8, .28, 1);
+  --lf-dur-1: 180ms;
+  --lf-dur-2: 320ms;
+  --lf-dur-3: 700ms;
+  --lf-radius-lg: 1.5rem;
+  --lf-radius-md: .9rem;
+
   position: relative;
-  padding: var(--space-8) 0 var(--space-6);
+  width: 100%;
+  min-height: 100%;
+  color: var(--lf-ink);
+  font-family: var(--lf-font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+.web-home :focus-visible {
+  outline: 2px solid var(--lf-focus);
+  outline-offset: 3px;
+  border-radius: .4rem;
+}
+
+.web-home h1,
+.web-home h2,
+.web-home h3 {
+  font-family: var(--lf-font-display);
+  font-weight: 600;
+  line-height: 1.1;
+  margin: 0;
+  letter-spacing: .01em;
+  text-wrap: balance;
+}
+
+.web-home p {
+  margin: 0;
+}
+
+/* ── 固定视口舞台：多层视差森林 ── */
+.lf-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
   overflow: hidden;
-}
-
-.web-home__hero-content {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-4);
-}
-
-/* ── Search type pills ── */
-.web-home__search-pills {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
-}
-
-.web-home__pill {
-  display: flex;
-  align-items: center;
-  height: 28px;
-  padding: 0 var(--space-3);
-  font-size: var(--text-xs);
-  font-weight: var(--fw-medium);
-  border-radius: 999px;
-  border: 1px solid var(--color-border);
-  background: transparent;
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  transition: all var(--transition-fast) ease;
-}
-
-.web-home__pill:hover {
-  border-color: var(--color-text-tertiary);
-  color: var(--color-text-primary);
-  background-color: var(--color-bg-tertiary);
-}
-
-.web-home__pill--active {
-  background-color: var(--color-text-primary);
-  border-color: var(--color-text-primary);
-  color: var(--color-bg-primary);
-}
-
-/* ── Search section ── */
-.web-home__search-section {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  max-width: 560px;
-}
-
-/* ── Search input ── */
-.web-home__search-wrap {
-  position: relative;
-  width: 100%;
-}
-
-.web-home__search-input {
-  width: 100%;
-  height: 32px;
-  padding-left: 40px;
-  padding-right: var(--space-3);
-  font-size: var(--text-sm);
-  color: var(--color-text-primary);
-  background-color: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  outline: none;
-  box-shadow: var(--shadow-sm);
-  transition: border-color var(--transition-fast) ease,
-              box-shadow var(--transition-fast) ease,
-              background-color var(--transition-fast) ease;
-}
-
-.web-home__search-input:focus {
-  background-color: var(--color-bg-primary);
-}
-
-.web-home__search-icon {
-  position: absolute;
-  left: var(--space-3);
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--color-text-tertiary);
+  background: #06101a;
   pointer-events: none;
-  transition: color var(--transition-fast) ease;
 }
 
-/* ── Main grid ── */
-.web-home__main-grid {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
+.lf-sky {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(110% 62% at 50% 96%, rgba(188, 240, 214, .16), transparent 62%),
+    radial-gradient(72% 54% at 16% 8%, rgba(255, 232, 184, .13), transparent 70%),
+    linear-gradient(180deg, var(--lf-sky-1) 0%, var(--lf-sky-2) 52%, var(--lf-sky-3) 100%);
+  transition: background 120ms linear;
 }
 
-@media (min-width: 1024px) {
-  .web-home__main-grid {
-    display: grid;
-    grid-template-columns: 2fr 1fr;
-    gap: var(--space-5);
-  }
+.lf-aurora {
+  position: absolute;
+  left: -20%;
+  right: -20%;
+  top: -12%;
+  height: 86vh;
+  background:
+    radial-gradient(60% 46% at 22% 30%, rgba(127, 240, 196, .20), transparent 70%),
+    radial-gradient(58% 52% at 74% 40%, rgba(160, 140, 255, .20), transparent 70%),
+    radial-gradient(48% 36% at 48% 70%, rgba(255, 214, 150, .13), transparent 72%);
+  filter: blur(30px);
+  mix-blend-mode: screen;
+  opacity: .85;
+  animation: lf-aurora 28s ease-in-out infinite alternate;
 }
 
-.web-home__col {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
+.lf-stars {
+  position: absolute;
+  inset: 0;
+  opacity: var(--lf-stars);
+  transition: opacity .6s linear;
 }
 
-/* ── Section base ── */
-.web-home__section {
-  padding: var(--space-4) 0;
-  position: relative;
-}
-
-.web-home__section-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: var(--space-4);
-}
-
-.web-home__section-title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-base);
-  font-weight: var(--fw-semibold);
-  color: var(--color-text-primary);
-}
-
-.web-home__section-icon {
-  color: var(--color-text-secondary);
-  transition: color var(--transition-fast) ease, transform 0.3s ease;
-}
-
-.web-home__section:hover .web-home__section-icon {
-  color: var(--color-secondary);
-  transform: scale(1.1);
-}
-
-.web-home__section-title--accent .web-home__section-icon {
-  color: var(--color-accent);
-}
-
-.web-home__section-title--blue .web-home__section-icon {
-  color: var(--color-secondary);
-}
-
-/* ── Reveal animation ── */
-.web-home__reveal {
-  opacity: 0;
-  transform: translateY(24px);
-  transition: opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1),
-              transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: opacity, transform;
-}
-
-.web-home__reveal--visible {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-/* ── News list ── */
-.web-home__news-list {
-  display: flex;
-  flex-direction: column;
-}
-
-.web-home__news-item {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-2);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: background-color var(--transition-fast) ease;
-}
-
-.web-home__news-item:hover {
-  background-color: var(--color-bg-tertiary);
-}
-
-.web-home__news-index {
-  flex-shrink: 0;
-  width: var(--space-5);
-  height: var(--space-5);
+.lf-stars i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2px;
+  height: 2px;
   border-radius: 50%;
+  background: #fff;
+  animation: lf-twinkle 5s ease-in-out infinite alternate;
+}
+
+.lf-stars i:nth-child(2) { animation-duration: 7s; animation-delay: -2s; }
+.lf-stars i:nth-child(3) { animation-duration: 9s; animation-delay: -4s; }
+
+.lf-moon-glow {
+  position: absolute;
+  left: clamp(-6rem, 2vw, 4rem);
+  top: clamp(-8rem, -6vh, -2rem);
+  width: min(46rem, 80vw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, rgba(255, 236, 190, .34) 0%, rgba(255, 236, 190, .12) 34%, transparent 66%),
+    radial-gradient(circle at 62% 58%, rgba(170, 220, 255, .10), transparent 55%);
+  animation: lf-breathe 12s ease-in-out infinite alternate;
+}
+
+.lf-rays {
+  position: absolute;
+  inset: -20% -10%;
+  background: repeating-linear-gradient(100deg, transparent 0 8%, rgba(255, 244, 200, .055) 8% 10%, transparent 10% 18%);
+  mix-blend-mode: screen;
+  opacity: .7;
+  animation: lf-rays 18s ease-in-out infinite alternate;
+}
+
+.lf-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  will-change: transform;
+  transform-origin: 50% 60%;
+}
+
+.lf-layer svg { width: 100%; height: 100%; }
+#lf-trunks-far { filter: blur(3px); }
+#lf-trunks-mid { filter: blur(.6px); }
+#lf-trunks-fore { filter: blur(6px); }
+
+.lf-orbs { position: absolute; inset: 0; pointer-events: none; }
+.lf-orb {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  width: var(--orb-size);
+  height: var(--orb-size);
+  left: var(--orb-x);
+  top: var(--orb-y);
+  background: radial-gradient(circle, var(--orb-core) 0%, var(--orb-edge) 46%, transparent 72%);
+  filter: blur(var(--orb-blur, 6px));
+  mix-blend-mode: screen;
+  animation: lf-float-orb var(--orb-dur, 18s) ease-in-out infinite alternate;
+  animation-delay: var(--orb-delay, 0s);
+}
+
+.lf-orbs--far { opacity: .75; }
+.lf-orbs--mid { opacity: .9; }
+
+.lf-haze { position: absolute; left: -10%; right: -10%; height: 60vh; pointer-events: none; }
+.lf-haze--1 { bottom: -6vh; background: radial-gradient(70% 100% at 50% 100%, rgba(var(--lf-haze), .24), transparent 70%); }
+.lf-haze--2 { bottom: -10vh; background: radial-gradient(80% 100% at 50% 100%, rgba(var(--lf-haze), .20), transparent 72%); }
+
+.lf-fogband {
+  position: absolute;
+  left: -12%;
+  right: -12%;
+  height: 30vh;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(var(--lf-haze), .12) 48%, transparent);
+  filter: blur(12px);
+  animation: lf-fogdrift 38s ease-in-out infinite alternate;
+}
+
+.lf-fogband--1 { top: 24vh; }
+.lf-fogband--2 { top: 58vh; animation-duration: 52s; animation-direction: alternate-reverse; opacity: .8; }
+.lf-fogband--3 {
+  bottom: -4vh;
+  height: 38vh;
+  background: linear-gradient(180deg, transparent, rgba(var(--lf-haze), .18) 55%, rgba(var(--lf-haze), .10));
+  animation-duration: 64s;
+}
+
+.lf-groundglow {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: -12vh;
+  height: 44vh;
+  pointer-events: none;
+  background: radial-gradient(72% 100% at 50% 100%, rgba(var(--lf-haze), .18), transparent 70%);
+}
+
+.lf-mist {
+  position: absolute;
+  left: -30%;
+  width: 160%;
+  height: 34vh;
+  background: radial-gradient(closest-side, rgba(var(--lf-haze), .20), transparent);
+  animation: lf-mist 46s linear infinite alternate;
+}
+
+.lf-mist--1 { top: 38vh; }
+.lf-mist--2 { top: 66vh; animation-duration: 64s; animation-direction: alternate-reverse; opacity: .75; }
+
+/* 章节道具 */
+.lf-prop { position: absolute; will-change: transform, opacity; opacity: 0; }
+.lf-prop--mushrooms { left: clamp(-2rem, 4vw, 6rem); bottom: 8vh; width: min(24rem, 46vw); }
+.lf-prop--tree { right: -6vw; top: 8vh; width: min(40rem, 58vw); }
+.lf-prop--lake { left: 0; right: 0; bottom: 0; height: 34vh; }
+.lf-lake__water {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 0%, rgba(18, 56, 74, .48) 32%, rgba(8, 26, 40, .84) 100%);
+}
+.lf-lake__reflection {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  animation: lf-lake-refl 15s ease-in-out infinite alternate;
+}
+.lf-lake__moon {
+  position: absolute;
+  left: 50%;
+  bottom: 6%;
+  width: min(18rem, 40vw);
+  height: 26vh;
+  transform: translateX(-50%);
+  background: radial-gradient(closest-side, rgba(255, 240, 200, .42), transparent);
+  filter: blur(6px);
+}
+
+.lf-prop--altar { left: 0; right: 0; bottom: 0; margin-inline: auto; width: min(76rem, 100vw); transform-origin: 50% 100%; }
+.lf-prop--altar svg { display: block; width: 100%; height: auto; }
+.lf-altar__beam {
+  position: absolute;
+  left: 50%;
+  bottom: 16%;
+  width: min(9rem, 22vw);
+  height: 86vh;
+  transform: translateX(-50%);
+  background: linear-gradient(180deg, transparent, rgba(255, 232, 170, .34) 45%, rgba(255, 232, 170, .55) 78%, transparent);
+  filter: blur(14px);
+}
+.lf-altar__stars {
+  position: absolute;
+  left: 50%;
+  bottom: 36%;
+  width: min(34rem, 90vw);
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  background: radial-gradient(circle, rgba(255, 236, 190, .28), transparent 62%);
+}
+
+/* 章节氛围图案：五屏各一套，随章节权重淡入淡出 */
+.lf-scenes { position: absolute; inset: 0; pointer-events: none; }
+.lf-scene {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  will-change: opacity;
+  animation: lf-sc-drift var(--sc-dur, 36s) ease-in-out infinite alternate;
+}
+.lf-scene svg { width: 100%; height: 100%; }
+
+/* 序章：底部四分之一高度的随风草丛 */
+.lf-scene--grass { animation: none; }
+.lf-grass { position: absolute; left: -2%; right: -2%; bottom: 0; height: 26vh; overflow: hidden; }
+.lf-grass__layer { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; }
+.lf-grass__layer--far { filter: blur(1.6px); opacity: .66; }
+.lf-grass__layer--mid { filter: blur(.4px); opacity: .92; }
+.lf-grass__layer--near { opacity: 1; }
+.lf-grass__clump {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: lf-wind-sway var(--sw, 5.4s) ease-in-out infinite alternate;
+}
+.lf-grass__clump:nth-child(2) { animation-delay: -2.1s; animation-duration: calc(var(--sw, 5.4s) * 1.14); }
+.lf-grass__clump:nth-child(3) { animation-delay: -3.6s; animation-duration: calc(var(--sw, 5.4s) * .9); }
+
+/* 迷雾湖畔：贴水柔光漫射与低垂雾气（纯面状光影，无描边线条） */
+.lf-scene--lake { animation: none; }
+.lf-lake-glow,
+.lf-lake-fog { position: absolute; pointer-events: none; }
+.lf-lake-glow { border-radius: 50%; mix-blend-mode: screen; }
+.lf-lake-glow--1 {
+  left: 50%;
+  bottom: -8vh;
+  width: min(56rem, 96vw);
+  height: 26vh;
+  transform: translateX(-50%);
+  background: radial-gradient(closest-side, rgba(224, 244, 255, .34), rgba(150, 214, 232, .14) 55%, transparent 78%);
+  filter: blur(18px);
+  animation: lf-lake-breathe 11s ease-in-out infinite alternate;
+}
+.lf-lake-glow--2 {
+  left: 22%;
+  bottom: -4vh;
+  width: min(30rem, 58vw);
+  height: 16vh;
+  background: radial-gradient(closest-side, rgba(150, 240, 214, .22), transparent 76%);
+  filter: blur(22px);
+  animation: lf-lake-breathe-side 14s ease-in-out infinite alternate-reverse;
+}
+.lf-lake-glow--3 {
+  right: 16%;
+  bottom: -2vh;
+  width: min(28rem, 54vw);
+  height: 15vh;
+  background: radial-gradient(closest-side, rgba(180, 220, 255, .20), transparent 76%);
+  filter: blur(22px);
+  animation: lf-lake-breathe-side 13s ease-in-out infinite alternate;
+  animation-delay: -4s;
+}
+.lf-lake-fog { left: -12%; right: -12%; height: 22vh; filter: blur(20px); }
+.lf-lake-fog--1 {
+  bottom: 8vh;
+  background: linear-gradient(180deg, transparent, rgba(198, 236, 240, .16) 62%, rgba(198, 236, 240, .05));
+  animation: lf-lake-drift 34s ease-in-out infinite alternate;
+}
+.lf-lake-fog--2 {
+  bottom: -2vh;
+  height: 26vh;
+  opacity: .8;
+  background: linear-gradient(180deg, transparent, rgba(176, 226, 238, .14) 55%, transparent);
+  animation: lf-lake-drift 44s ease-in-out infinite alternate-reverse;
+}
+
+/* 极细颗粒：打散大面积渐变的色带，让空气有质感 */
+.lf-grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: .055;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+
+.lf-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(70% 60% at 50% 48%, rgba(120, 200, 180, .06), transparent 72%),
+    radial-gradient(120% 90% at 50% 45%, transparent 52%, rgba(2, 8, 10, .60) 100%);
+}
+
+/* ── 隐藏式导航 A：萤火灯 ── */
+.lf-lanterns {
+  position: fixed;
+  z-index: 6;
+  top: 0;
+  right: 0;
   display: flex;
+  gap: clamp(.15rem, .9vw, .6rem);
+  padding: 0 clamp(.4rem, 2.2vw, 1.75rem) 0 0;
+  transform-origin: top right;
+  animation: lf-sway 9s ease-in-out infinite alternate;
+  transition: opacity var(--lf-dur-2) var(--lf-ease-out), visibility var(--lf-dur-2);
+}
+
+.lf-lanterns__branch { position: absolute; top: 0; left: -3rem; width: calc(100% + 3rem); height: 2.6rem; pointer-events: none; }
+
+.lf-lantern {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 4.5rem;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #1d3d38;
+  cursor: pointer;
+  transition: transform var(--lf-dur-1) var(--lf-ease-out);
+}
+
+/* 萤火灵光：仅填充与柔光晕成形，无描边、无边框；与 nav-wisp.svg / index.html 一致 */
+.lf-lantern svg { width: 100%; height: 100%; overflow: visible; }
+.wisp__halo {
+  fill: var(--lf-glow);
+  filter: blur(9px);
+  opacity: .10;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: opacity var(--lf-dur-2);
+  animation: wIdle 3.6s ease-in-out infinite alternate;
+}
+.wisp__body {
+  fill: rgba(127, 240, 196, .30);
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: fill var(--lf-dur-2);
+}
+.wisp__inner { fill: #fff8e2; opacity: 0; transition: opacity var(--lf-dur-2); }
+.wisp__dust { fill: var(--lf-glow-soft); opacity: 0; transition: opacity var(--lf-dur-2); }
+.wisp__num {
+  font-family: var(--lf-font-display);
+  font-size: 11px;
+  font-weight: 600;
+  fill: rgba(234, 244, 236, .72);
+  text-anchor: middle;
+  transition: fill var(--lf-dur-2);
+}
+
+.lf-lantern:hover,
+.lf-lantern:focus-visible { transform: translateY(3px); }
+.lf-lantern:hover .wisp__body,
+.lf-lantern:focus-visible .wisp__body { fill: var(--lf-glow-soft); }
+.lf-lantern:hover .wisp__halo,
+.lf-lantern:focus-visible .wisp__halo { opacity: .55; }
+.lf-lantern[aria-current="true"] .wisp__body {
+  fill: var(--lf-glow);
+  animation: wPulse 2.8s ease-in-out infinite;
+}
+.lf-lantern[aria-current="true"] .wisp__halo { animation: wGlow 2.8s ease-in-out infinite; }
+.lf-lantern[aria-current="true"] .wisp__inner { opacity: .55; }
+.lf-lantern[aria-current="true"] .wisp__dust { animation: wTwinkle 2.8s ease-in-out infinite alternate; }
+.lf-lantern[aria-current="true"] .wisp__num { fill: #12302b; }
+@keyframes wIdle { from { opacity: .10; } to { opacity: .28; } }
+@keyframes wPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.16); } }
+@keyframes wGlow { 0%, 100% { opacity: .55; transform: scale(.9); } 50% { opacity: 1; transform: scale(1.18); } }
+@keyframes wTwinkle { from { opacity: .35; } to { opacity: .95; } }
+
+.lf-lantern__label {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + .35rem);
+  transform: translate(-.5rem, -50%);
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  padding: .4rem .75rem;
+  border-radius: .6rem;
+  font-size: .8125rem;
+  letter-spacing: .04em;
+  background: var(--lf-glass-strong);
+  color: var(--lf-ink);
+  transition: opacity var(--lf-dur-1) var(--lf-ease-out), transform var(--lf-dur-1) var(--lf-ease-out);
+}
+
+.lf-lantern:hover .lf-lantern__label,
+.lf-lantern:focus-visible .lf-lantern__label { opacity: 1; transform: translate(0, -50%); }
+
+/* ── 隐藏式导航 B：月亮 → 星图面板 ── */
+.lf-moon {
+  position: fixed;
+  z-index: 6;
+  left: clamp(.75rem, 3.5vw, 3rem);
+  top: clamp(.75rem, 3vh, 2rem);
+  width: clamp(3.75rem, 6vw, 5.25rem);
+  aspect-ratio: 1;
+  border: 0;
+  padding: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  background: radial-gradient(circle at 34% 32%, rgba(255, 255, 255, .95), rgba(255, 240, 205, .9) 38%, rgba(226, 200, 150, .82) 72%, rgba(190, 160, 110, .7) 100%);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .12), 0 0 2.5rem rgba(255, 232, 170, .45), 0 0 7rem rgba(255, 232, 170, .22);
+  transform: translate3d(var(--lf-moon-x), var(--lf-moon-y), 0);
+  transition: transform var(--lf-dur-2) var(--lf-ease-out), box-shadow var(--lf-dur-2) var(--lf-ease-out), opacity var(--lf-dur-2);
+}
+
+.lf-moon::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 62% 40%, rgba(160, 130, 90, .28) 0 9%, transparent 10%),
+    radial-gradient(circle at 40% 66%, rgba(160, 130, 90, .22) 0 13%, transparent 14%),
+    radial-gradient(circle at 70% 70%, rgba(160, 130, 90, .18) 0 6%, transparent 7%);
+}
+
+.lf-moon:hover,
+.lf-moon:focus-visible {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .2), 0 0 3.5rem rgba(255, 232, 170, .65), 0 0 9rem rgba(255, 232, 170, .3);
+}
+
+.lf-moon__hint {
+  position: absolute;
+  left: calc(100% + .6rem);
+  top: 50%;
+  transform: translate(-.5rem, -50%);
+  white-space: nowrap;
+  font-size: .8125rem;
+  letter-spacing: .04em;
+  color: var(--lf-ink);
+  padding: .35rem .7rem;
+  border-radius: .6rem;
+  background: var(--lf-glass-strong);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--lf-dur-1), transform var(--lf-dur-1);
+}
+
+.lf-moon:hover .lf-moon__hint,
+.lf-moon:focus-visible .lf-moon__hint { opacity: 1; transform: translate(0, -50%); }
+
+/* 抽屉 / 登录模态框打开时隐藏首页悬浮导航，避免星图 dialog 压过抽屉 */
+.lf-home--overlay-open .lf-lanterns,
+.lf-home--overlay-open .lf-moon,
+.lf-home--overlay-open .lf-theme-toggle {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.lf-starmap {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--lf-ink);
+  max-width: min(36rem, 92vw);
+  width: 100%;
+}
+
+.lf-starmap::backdrop { background: rgba(3, 8, 10, .72); backdrop-filter: blur(8px); }
+
+.lf-starmap__panel {
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+  border-radius: var(--lf-radius-lg);
+  background: var(--lf-glass-strong);
+  box-shadow: 0 40px 100px -30px #000;
+}
+
+.lf-starmap__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--lf-space-3); margin-bottom: var(--lf-space-3); }
+.lf-starmap__title { font-size: clamp(1.5rem, 3vw, 2rem); }
+.lf-starmap__close {
+  width: 2.75rem;
+  height: 2.75rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  cursor: pointer;
+  background: rgba(255, 255, 255, .06);
+  color: var(--lf-ink);
+  transition: background var(--lf-dur-1);
+}
+.lf-starmap__close:hover { background: rgba(255, 255, 255, .14); }
+
+.lf-starmap ol { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.lf-starmap li button {
+  display: grid;
+  grid-template-columns: 3rem 1fr;
+  align-items: center;
+  gap: var(--lf-space-2);
+  width: 100%;
+  padding: .85rem 1rem;
+  border-radius: var(--lf-radius-md);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  color: var(--lf-ink);
+  background: transparent;
+  transition: background var(--lf-dur-1);
+}
+.lf-starmap li button:hover,
+.lf-starmap li button:focus-visible { background: rgba(255, 255, 255, .07); }
+.lf-num { font-family: var(--lf-font-display); font-size: 1.5rem; color: var(--lf-glow); }
+.lf-name { display: block; font-family: var(--lf-font-display); font-size: 1.25rem; }
+.lf-desc { display: block; font-size: .875rem; color: var(--lf-ink-muted); }
+
+/* ── 内容层 ── */
+.lf-main { position: relative; z-index: 3; }
+
+.lf-chapter {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: clamp(6rem, 14vh, 9rem) clamp(1.25rem, 5vw, 4rem) clamp(4rem, 10vh, 7rem);
+}
+
+/* 内容章包装层占满可用宽度，卡片统一宽度并居中，避免随内容自适应 */
+.lf-chapter:not(.lf-hero) > [data-reveal] { width: 100%; }
+.lf-chapter > [data-reveal] > .lf-card { margin-inline: auto; }
+
+.lf-card {
+  width: min(76rem, 100%);
+  padding: clamp(1.5rem, 4vw, 3rem);
+  border-radius: var(--lf-radius-lg);
+  background: var(--lf-glass);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: 0 30px 80px -24px rgba(0, 0, 0, .7);
+}
+
+.lf-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: .6rem;
+  font-size: .8125rem;
+  letter-spacing: .28em;
+  text-transform: uppercase;
+  color: var(--lf-glow);
+}
+.lf-chapter h2 { font-size: clamp(2rem, 5vw, 3.5rem); margin: var(--lf-space-2) 0 var(--lf-space-3); }
+.lf-lead { color: var(--lf-ink-muted); max-width: 38rem; }
+
+/* 按钮 */
+.lf-btn {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: var(--text-xs);
-  font-weight: var(--fw-medium);
-  background-color: var(--color-bg-tertiary);
-  color: var(--color-text-secondary);
-  transition: background-color var(--transition-fast) ease,
-              color var(--transition-fast) ease;
+  gap: .6rem;
+  min-height: 3rem;
+  padding: .8rem 1.6rem;
+  border-radius: 999px;
+  cursor: pointer;
+  font: 500 1rem/1 var(--lf-font-body);
+  letter-spacing: .04em;
+  text-decoration: none;
+  transition: transform var(--lf-dur-1) var(--lf-ease-out), box-shadow var(--lf-dur-2) var(--lf-ease-out), background var(--lf-dur-2);
 }
-
-.web-home__news-item:hover .web-home__news-index {
-  background-color: var(--color-text-primary);
-  color: #fff;
+.lf-btn--primary {
+  color: #1c1405;
+  border: 1px solid rgba(255, 255, 255, .35);
+  background: linear-gradient(180deg, #ffe9b0, #f6d27a 55%, #e0a94a);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .2), 0 12px 40px -10px rgba(246, 210, 122, .65);
 }
+.lf-btn--primary:hover,
+.lf-btn--primary:focus-visible { transform: translateY(-2px); box-shadow: 0 0 0 1px rgba(0, 0, 0, .2), 0 18px 50px -8px rgba(246, 210, 122, .85); }
+.lf-btn--ghost { color: var(--lf-ink); background: rgba(255, 255, 255, .06); border: 1px solid var(--lf-glass-border); }
+.lf-btn--ghost:hover,
+.lf-btn--ghost:focus-visible { background: rgba(255, 255, 255, .14); }
+.lf-actions { display: flex; flex-wrap: wrap; gap: var(--lf-space-2); margin-top: var(--lf-space-4); }
 
-.web-home__news-text {
-  font-size: var(--text-sm);
-  color: var(--color-text-secondary);
-  line-height: 1.5;
-  transition: color var(--transition-fast) ease;
+/* 序章 Hero */
+.lf-hero { text-align: center; position: relative; }
+.lf-hero__inner { position: relative; max-width: 56rem; }
+/* 标题上方眉标：两主题共用，仅拉开与下方标题的间距（字号保持原有 .lf-eyebrow 基准） */
+.lf-hero .lf-eyebrow { margin-bottom: var(--lf-space-4); }
+.lf-hero__scrim {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin-inline: auto;
+  width: min(60rem, 100%);
+  height: 60vh;
+  background: radial-gradient(closest-side, rgba(4, 14, 14, .55), transparent);
+  pointer-events: none;
 }
-
-.web-home__news-item:hover .web-home__news-text {
-  color: var(--color-text-primary);
+.lf-hero__title-wrap {
+  position: relative;
+  text-align: center;
+  translate: 0 calc(var(--lf-par, 0px) * .5);
 }
+.lf-hero__title {
+  display: inline-block;
+  cursor: pointer;
+  font-size: clamp(4.5rem, 18vw, 12rem);
+  line-height: .95;
+  letter-spacing: .06em;
+  background: linear-gradient(180deg, #fff8e2 10%, var(--lf-glow) 55%, #bfe9d6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: var(--lf-title-shadow, drop-shadow(0 8px 30px rgba(0, 0, 0, .55)));
+}
+.lf-hero__latin { font-family: var(--lf-font-display); font-size: clamp(1rem, 2.2vw, 1.5rem); letter-spacing: .5em; text-indent: .5em; color: var(--lf-glow-soft); margin-top: var(--lf-space-2); }
+.lf-hero__tagline { margin: var(--lf-space-3) auto 0; max-width: 34rem; font-size: clamp(1rem, 1.6vw, 1.25rem); color: var(--lf-ink); }
 
-/* ── News cards (2-col) ── */
-.web-home__news-grid {
+.lf-hero__search { display: grid; justify-items: center; gap: .75rem; margin: 0 auto var(--lf-space-4); width: min(34rem, 100%); }
+.lf-search-pills { display: flex; gap: .5rem; }
+.lf-search-pill {
+  padding: .35rem .9rem;
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: .8125rem;
+  color: var(--lf-ink-muted);
+  background: rgba(255, 255, 255, .05);
+  border: 1px solid var(--lf-glass-border);
+  transition: color var(--lf-dur-1), border-color var(--lf-dur-1), background var(--lf-dur-1);
+}
+.lf-search-pill--active,
+.lf-search-pill:hover { color: var(--lf-glow-soft); border-color: var(--lf-glow); background: rgba(246, 210, 122, .10); }
+.lf-search-wrap {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--lf-glass-strong);
+  border: 1px solid var(--lf-glass-border);
+  padding: .3rem .4rem .3rem 1.2rem;
+}
+.lf-search-input {
+  flex: 1;
+  min-width: 0;
+  padding: .6rem 0;
+  color: var(--lf-ink);
+  background: transparent;
+  border: none;
+  outline: none;
+  font: inherit;
+}
+.lf-search-input::placeholder { color: var(--lf-ink-muted); }
+/* 搜索区聚焦时不产生额外边框线、轮廓与阴影（覆盖全局输入框焦点样式） */
+.lf-search-wrap:focus-within { border-color: var(--lf-glass-border); box-shadow: none; }
+.lf-search-input:is(:focus, :focus-visible),
+.lf-search-pill:is(:focus, :focus-visible),
+.lf-search-btn:is(:focus, :focus-visible) { outline: none; border-color: transparent; box-shadow: none; }
+.lf-search-pill--active:is(:focus, :focus-visible) { border-color: var(--lf-glow); }
+.lf-search-btn {
+  width: 2.4rem;
+  height: 2.4rem;
   display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-3);
-}
-
-@media (min-width: 768px) {
-  .web-home__news-grid--2 {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-.web-home__news-card {
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  place-items: center;
+  border: none;
+  border-radius: 50%;
   cursor: pointer;
-  transition: border-color var(--transition-fast) ease,
-              background-color var(--transition-fast) ease,
-              transform var(--transition-fast) ease;
+  color: #1c1405;
+  background: linear-gradient(180deg, #ffe9b0, #f6d27a);
 }
+.lf-hero .lf-actions { justify-content: center; }
 
-.web-home__news-card:hover {
-  border-color: var(--color-text-tertiary);
-  background-color: var(--color-bg-tertiary);
-  transform: translateY(-2px);
-}
-
-.web-home__news-card-title {
-  font-size: var(--text-sm);
-  font-weight: var(--fw-medium);
-  color: var(--color-text-primary);
-  line-height: 1.4;
-  transition: color var(--transition-fast) ease;
-}
-
-.web-home__news-card:hover .web-home__news-card-title {
-  color: var(--color-text-primary);
-}
-
-.web-home__news-card-meta {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--text-xs);
-  color: var(--color-text-tertiary);
-  margin-top: var(--space-1);
-}
-
-/* ── Tool buttons ── */
-.web-home__tools-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: var(--space-2);
-}
-
-.web-home__tool-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-1-5);
-  padding: var(--space-3);
-  background-color: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: border-color var(--transition-fast) ease,
-              background-color var(--transition-fast) ease,
-              transform var(--transition-fast) ease,
-              box-shadow var(--transition-fast) ease;
-}
-
-.web-home__tool-btn:hover {
-  border-color: var(--color-text-tertiary);
-  background-color: var(--color-bg-tertiary);
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-sm);
-}
-
-.web-home__tool-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.web-home__tool-name {
-  font-size: var(--text-xs);
-  font-weight: var(--fw-medium);
-  color: var(--color-text-secondary);
-  transition: color var(--transition-fast) ease;
-}
-
-.web-home__tool-btn:hover .web-home__tool-name {
-  color: var(--color-text-primary);
-}
-
-/* ── Newsletter / AI news ── */
-.web-home__newsletter-item {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-3) var(--space-2);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: background-color var(--transition-fast) ease;
-}
-
-.web-home__newsletter-item:hover {
-  background-color: var(--color-bg-tertiary);
-}
-
-.web-home__newsletter-title {
-  font-size: var(--text-sm);
-  font-weight: var(--fw-medium);
-  color: var(--color-text-primary);
-  line-height: 1.4;
-  transition: color var(--transition-fast) ease;
-}
-
-.web-home__newsletter-item:hover .web-home__newsletter-title {
-  color: var(--color-text-primary);
-}
-
-.web-home__newsletter-source {
-  font-size: var(--text-xs);
-  color: var(--color-text-tertiary);
-}
-
-/* ── Weather inline ── */
-.web-home__weather-inline {
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  cursor: pointer;
-  transition: transform 0.3s ease;
-}
-
-.web-home__weather-inline:hover {
-  transform: scale(1.02);
-}
-
-/* ── Expand button ── */
-.web-home__expand-btn {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--text-xs);
-  color: var(--color-text-secondary);
-  cursor: pointer;
+.lf-scroll-hint {
+  margin-top: var(--lf-space-5);
+  display: inline-grid;
+  justify-items: center;
+  gap: .6rem;
+  font-size: .8125rem;
+  letter-spacing: .2em;
+  color: var(--lf-ink-muted);
   background: none;
   border: none;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  transition: color var(--transition-fast) ease,
-              background-color var(--transition-fast) ease;
+  cursor: pointer;
 }
+.lf-scroll-hint i { width: 2px; height: 2.5rem; background: linear-gradient(180deg, var(--lf-glow), transparent); transform-origin: top; animation: lf-drip 2.4s var(--lf-ease-out) infinite; }
 
-.web-home__expand-btn:hover {
-  color: var(--color-text-primary);
-  background-color: var(--color-bg-tertiary);
-}
-
-.web-home__expand-icon {
-  width: 16px;
-  height: 16px;
-  transition: transform 0.2s ease;
-}
-
-.web-home__expand-icon--rotated {
-  transform: rotate(90deg);
-}
-
-/* ── Loading & empty ── */
-.web-home__loading-dots {
+/* 隐藏式导航 C：符文石 */
+.lf-rune {
   display: flex;
-  justify-content: center;
-  gap: var(--space-2);
-  padding: var(--space-5);
+  width: fit-content;
+  align-items: center;
+  gap: .75rem;
+  margin: var(--lf-space-4) auto 0;
+  min-height: 3rem;
+  padding: .35rem 1rem .35rem .35rem;
+  border-radius: 999px;
+  cursor: pointer;
+  background: rgba(255, 255, 255, .04);
+  border: none;
+  transition: background var(--lf-dur-1);
 }
+.lf-rune svg { width: 2.75rem; height: 2.75rem; flex: none; }
+.lf-rune__glyph { fill: none; stroke: var(--lf-glow); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: stroke var(--lf-dur-1); }
+.lf-rune__stone { fill: rgba(255, 255, 255, .06); stroke: rgba(190, 255, 220, .3); }
+.lf-rune__label { font-size: .9375rem; letter-spacing: .06em; color: var(--lf-ink); }
+.lf-rune:hover,
+.lf-rune:focus-visible { background: rgba(255, 255, 255, .1); }
+.lf-rune:hover .lf-rune__glyph,
+.lf-rune:focus-visible .lf-rune__glyph { stroke: #fff3cf; }
 
-.web-home__empty {
+/* 资讯 */
+.lf-news-grid { display: grid; gap: var(--lf-space-3); margin-top: var(--lf-space-4); }
+@media (min-width: 960px) {
+  .lf-news-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.lf-news-section { padding-top: var(--lf-space-3); }
+.lf-news-section__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--lf-space-2); margin-bottom: var(--lf-space-2); }
+.lf-news-section__head h3 { font-size: 1.25rem; color: var(--lf-glow-soft); }
+.lf-news-section__toggle {
+  padding: .3rem .7rem;
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: .8125rem;
+  color: var(--lf-spirit);
+  background: rgba(127, 240, 196, .08);
+  border: 1px solid var(--lf-glass-border);
+}
+.lf-news-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; font-size: .9375rem; color: var(--lf-ink-muted); }
+.lf-news-list li { display: flex; gap: .75rem; align-items: flex-start; }
+.lf-news-index { font-family: var(--lf-font-display); font-size: 1.1rem; color: var(--lf-glow); flex: none; min-width: 1.2rem; }
+.lf-news-link { display: grid; gap: .2rem; text-align: left; padding: 0; background: none; border: none; cursor: pointer; color: var(--lf-ink); font: inherit; }
+.lf-news-link:hover { color: var(--lf-glow-soft); }
+.lf-news-link small { color: var(--lf-ink-muted); font-size: .75rem; }
+.lf-quotes { display: grid; gap: .6rem; }
+.lf-quote {
+  padding: .75rem 1rem;
+  border-radius: var(--lf-radius-md);
+  text-align: left;
+  cursor: pointer;
+  color: var(--lf-ink);
+  background: rgba(255, 255, 255, .05);
+  transition: background var(--lf-dur-1);
+}
+.lf-quote:hover { background: rgba(255, 255, 255, .09); }
+.lf-quote p { font-size: .9375rem; }
+.lf-quote footer { margin-top: .4rem; font-size: .75rem; color: var(--lf-ink-muted); }
+.lf-empty { font-size: .9375rem; color: var(--lf-ink-muted); }
+.lf-empty--bordered { margin-top: var(--lf-space-4); padding: var(--lf-space-3); border-radius: var(--lf-radius-md); background: rgba(255, 255, 255, .04); }
+
+/* 快捷工具 */
+.lf-features { list-style: none; margin: var(--lf-space-4) 0 0; padding: 0; display: grid; gap: var(--lf-space-3); }
+@media (min-width: 820px) {
+  .lf-features--3 { display: flex; flex-wrap: nowrap; gap: var(--lf-space-2); }
+  .lf-features--3 > li { flex: 1 1 0; min-width: 0; }
+}
+.lf-feature { display: grid; justify-items: center; gap: .5rem; padding-top: var(--lf-space-3); }
+.lf-feature--btn { width: 100%; text-align: center; color: var(--lf-ink); background: none; border: none; cursor: pointer; }
+.lf-feature__icon { display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; border-radius: .75rem; background: rgba(127, 240, 196, .09); }
+.lf-feature h3 { font-size: 1.25rem; }
+
+/* 收藏栏局部适配（不改共享 FavoritesBar.css）：第三章收藏图标无背景，仅留图标与描边 */
+.lf-favorites {
+  margin-top: var(--lf-space-4);
+  padding: var(--lf-space-2);
+  border-radius: var(--lf-radius-md);
+}
+.lf-favorites .favorite-item {
+  color: var(--lf-ink);
+  border: none;
+}
+.lf-favorites .favorite-title { color: var(--lf-ink); }
+
+.lf-cta { text-align: center; }
+.lf-cta h2 { font-size: clamp(2.25rem, 6vw, 4.25rem); }
+.lf-cta .lf-lead { margin-inline: auto; }
+.lf-cta .lf-actions { justify-content: center; }
+
+.lf-site-footer {
+  position: relative;
+  z-index: 2;
+  padding: var(--lf-space-4) clamp(1.25rem, 5vw, 4rem) var(--lf-space-5);
   text-align: center;
-  padding: var(--space-4);
-  color: var(--color-text-tertiary);
-  font-size: var(--text-sm);
+  font-size: .8125rem;
+  color: var(--lf-ink-muted);
+  line-height: 1.8;
 }
 
-/* ── Responsive ── */
-@media (max-width: 1023px) {
-  .web-home__main-grid {
-    flex-direction: column;
+/* 滚入显现 */
+[data-reveal] {
+  opacity: 0;
+  transform: translate3d(0, 26px, 0);
+  transition: opacity var(--lf-dur-3) var(--lf-ease-out), transform var(--lf-dur-3) var(--lf-ease-out);
+}
+[data-reveal].is-in { opacity: 1; transform: none; }
+
+/* ── 文字滚动视差与差异化入场 ── */
+.lf-eyebrow,
+.lf-chapter h2,
+.lf-news-section__head h3,
+.lf-feature h3 { translate: 0 var(--lf-par, 0px); }
+.lf-hero__latin,
+.lf-lead,
+.lf-news-list li,
+.lf-quote,
+.lf-site-footer p { translate: 0 var(--lf-par-rev, 0px); }
+
+/* 序章：搜索组件置顶先入场，萤森模糊聚焦 + 其余文字依次入场 */
+.lf-hero__inner.is-in .lf-hero__search { animation: lf-rise-in .9s var(--lf-ease-out) .05s both; }
+.lf-hero__inner.is-in .lf-eyebrow { animation: lf-rise-in .9s var(--lf-ease-out) .2s both; }
+.lf-hero__inner.is-in .lf-hero__title { animation: lf-focus-in 1.9s var(--lf-ease-out) .28s both; }
+.lf-hero__inner.is-in .lf-hero__latin { animation: lf-expand-in 1.2s var(--lf-ease-out) .62s both; }
+.lf-hero__inner.is-in .lf-hero__tagline { animation: lf-blur-in 1s var(--lf-ease-out) .8s both; }
+.lf-hero__inner.is-in .lf-actions { animation: lf-rise-in .9s var(--lf-ease-out) .96s both; }
+.lf-hero__inner.is-in .lf-scroll-hint { animation: lf-rise-in .9s var(--lf-ease-out) 1.15s both; }
+
+/* 各章：眉标、标题、导语、资讯与工具依次错落入场 */
+[data-reveal].is-in .lf-eyebrow { animation: lf-slide-left .8s var(--lf-ease-out) .08s both; }
+[data-reveal].is-in h2 { animation: lf-unfold-in .95s var(--lf-ease-out) .18s both; }
+[data-reveal].is-in .lf-lead { animation: lf-slide-right .9s var(--lf-ease-out) .3s both; }
+[data-reveal].is-in .lf-news-section__head h3 { animation: lf-blur-in .85s var(--lf-ease-out) .36s both; }
+[data-reveal].is-in .lf-news-list li,
+[data-reveal].is-in .lf-quote,
+[data-reveal].is-in .lf-feature h3 { animation: lf-rise-in .75s var(--lf-ease-out) both; }
+[data-reveal].is-in .lf-news-list li:nth-child(2),
+[data-reveal].is-in .lf-quote:nth-child(2),
+[data-reveal].is-in .lf-feature h3:nth-child(2) { animation-delay: .44s; }
+[data-reveal].is-in .lf-news-list li:nth-child(3),
+[data-reveal].is-in .lf-quote:nth-child(3),
+[data-reveal].is-in .lf-feature h3:nth-child(3) { animation-delay: .52s; }
+[data-reveal].is-in .lf-news-list li:nth-child(4),
+[data-reveal].is-in .lf-quote:nth-child(4) { animation-delay: .6s; }
+[data-reveal].is-in .lf-news-list li:nth-child(5),
+[data-reveal].is-in .lf-quote:nth-child(5) { animation-delay: .68s; }
+[data-reveal].is-in .lf-news-list li:nth-child(6),
+[data-reveal].is-in .lf-quote:nth-child(6) { animation-delay: .76s; }
+[data-reveal].is-in .lf-rune { animation: lf-rise-in .85s var(--lf-ease-out) .55s both; }
+
+/* ── 第一 / 二 / 三章与终章 UI 组件动画（独立 translate / scale，不干扰 hover 与拖拽） ── */
+/* 第一章：三栏资讯卡错落浮现 */
+[data-reveal].is-in .lf-news-grid > .lf-news-section {
+  animation: lf-ui-rise .85s var(--lf-ease-out) backwards;
+}
+[data-reveal].is-in .lf-news-grid > .lf-news-section:nth-child(2) { animation-delay: .42s; }
+[data-reveal].is-in .lf-news-grid > .lf-news-section:nth-child(3) { animation-delay: .54s; }
+[data-reveal].is-in .lf-news-section__toggle { animation: lf-ui-rise .7s var(--lf-ease-out) .6s backwards; }
+[data-reveal].is-in .lf-news-index { animation: lf-ui-glow 3s ease-in-out infinite alternate; }
+.lf-news-link,
+.lf-quote { transition: translate var(--lf-dur-1) var(--lf-ease-out), background var(--lf-dur-1); }
+.lf-news-link:hover,
+.lf-quote:hover { translate: 3px 0; }
+
+/* 第二章：快捷工具卡依次入场 + 图标呼吸与悬停轻抬 */
+[data-reveal].is-in .lf-features > li {
+  animation: lf-ui-rise .8s var(--lf-ease-out) backwards;
+}
+[data-reveal].is-in .lf-features > li:nth-child(2) { animation-delay: .46s; }
+[data-reveal].is-in .lf-features > li:nth-child(3) { animation-delay: .58s; }
+.lf-feature__icon { animation: lf-icon-breathe 3.2s ease-in-out infinite; }
+.lf-features > li:nth-child(2) .lf-feature__icon { animation-delay: -.9s; }
+.lf-features > li:nth-child(3) .lf-feature__icon { animation-delay: -1.8s; }
+.lf-feature--btn { transition: translate var(--lf-dur-1) var(--lf-ease-out); }
+.lf-feature--btn:hover,
+.lf-feature--btn:focus-visible { translate: 0 -4px; }
+.lf-feature--btn:hover .lf-feature__icon { animation-play-state: paused; scale: 1.12; }
+
+/* 第三章：收藏栏与收藏项渐次浮现 + 悬停微抬 */
+[data-reveal].is-in .lf-favorites,
+[data-reveal].is-in .lf-empty--bordered { animation: lf-ui-rise .8s var(--lf-ease-out) .38s backwards; }
+[data-reveal].is-in .lf-favorites .favorite-item {
+  animation: lf-ui-rise .65s var(--lf-ease-out) backwards;
+}
+[data-reveal].is-in .lf-favorites .favorite-item:nth-child(2) { animation-delay: .5s; }
+[data-reveal].is-in .lf-favorites .favorite-item:nth-child(3) { animation-delay: .58s; }
+[data-reveal].is-in .lf-favorites .favorite-item:nth-child(4) { animation-delay: .66s; }
+[data-reveal].is-in .lf-favorites .favorite-item:nth-child(n+5) { animation-delay: .74s; }
+.lf-favorites .favorite-item { transition: translate var(--lf-dur-1) var(--lf-ease-out); }
+.lf-favorites .favorite-item:hover { translate: 0 -2px; }
+
+/* 终章：按钮组错落展开 + 主按钮柔光呼吸 */
+[data-reveal].is-in .lf-cta .lf-actions { animation: lf-ui-rise .8s var(--lf-ease-out) .42s backwards; }
+[data-reveal].is-in .lf-cta .lf-btn { animation: lf-ui-rise .75s var(--lf-ease-out) backwards; }
+[data-reveal].is-in .lf-cta .lf-btn:nth-child(1) {
+  animation: lf-ui-rise .75s var(--lf-ease-out) .5s backwards, lf-cta-glow 3.6s ease-in-out .6s infinite;
+}
+[data-reveal].is-in .lf-cta .lf-btn:nth-child(2) { animation-delay: .62s; }
+
+/* 探索按钮：轻抬与微光反馈，无边框、不受文字视差影响 */
+.lf-rune { transition: translate var(--lf-dur-1) var(--lf-ease-out), filter var(--lf-dur-1); }
+.lf-rune:hover,
+.lf-rune:focus-visible { translate: 0 -3px; filter: drop-shadow(0 0 10px rgba(246, 210, 122, .5)); }
+
+.lf-site-footer p { animation: lf-rise-in 1s var(--lf-ease-out) both; }
+.lf-site-footer p + p { animation-delay: .15s; }
+
+/* ── 关键帧 ── */
+@keyframes lf-aurora { from { transform: translate3d(-2%, 0, 0) scale(1); } to { transform: translate3d(3%, 2vh, 0) scale(1.08); } }
+@keyframes lf-twinkle { from { opacity: .35; } to { opacity: 1; } }
+@keyframes lf-breathe { from { opacity: .75; transform: scale(1); } to { opacity: 1; transform: scale(1.08); } }
+@keyframes lf-rays { from { transform: rotate(-8deg) translateX(-2%); } to { transform: rotate(-6deg) translateX(2%); } }
+@keyframes lf-float-orb { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(14px, -26px, 0) scale(1.14); } }
+@keyframes lf-fogdrift { from { transform: translate3d(-4%, 0, 0); } to { transform: translate3d(5%, 1.5vh, 0); } }
+@keyframes lf-mist { from { transform: translate3d(-8%, 0, 0); } to { transform: translate3d(8%, 0, 0); } }
+@keyframes lf-lake-refl { from { transform: translateY(-2px) scaleY(1); } to { transform: translateY(3px) scaleY(1.018); } }
+@keyframes lf-sc-drift { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(0, -12px, 0) scale(1.012); } }
+@keyframes lf-wind-sway { from { transform: skewX(-3.6deg) translateX(-2px); } to { transform: skewX(4.6deg) translateX(3px); } }
+@keyframes lf-lake-breathe { from { opacity: .62; transform: translateX(-50%) scale(1); } to { opacity: 1; transform: translateX(-50%) scale(1.08); } }
+@keyframes lf-lake-breathe-side { from { opacity: .55; transform: scale(1); } to { opacity: .95; transform: scale(1.1); } }
+@keyframes lf-lake-drift { from { transform: translate3d(-3%, 0, 0); } to { transform: translate3d(4%, -1vh, 0); } }
+@keyframes lf-sway { from { rotate: -.7deg; } to { rotate: .7deg; } }
+@keyframes lf-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.28); } }
+@keyframes lf-drip { 0% { transform: scaleY(0); opacity: 0; } 40% { opacity: 1; } 100% { transform: scaleY(1); opacity: 0; } }
+@keyframes lf-focus-in {
+  0% { opacity: 0; filter: blur(22px) var(--lf-title-shadow, drop-shadow(0 8px 30px rgba(0, 0, 0, .55))); transform: scale(1.1); letter-spacing: .16em; }
+  55% { opacity: 1; filter: blur(3px) var(--lf-title-shadow, drop-shadow(0 8px 30px rgba(0, 0, 0, .55))); }
+  100% { opacity: 1; filter: blur(0) var(--lf-title-shadow, drop-shadow(0 8px 30px rgba(0, 0, 0, .55))); transform: scale(1); letter-spacing: .06em; }
+}
+@keyframes lf-rise-in { from { opacity: 0; transform: translate3d(0, 16px, 0); } to { opacity: 1; transform: none; } }
+@keyframes lf-unfold-in { from { opacity: 0; transform: translate3d(0, 22px, 0) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes lf-slide-left { from { opacity: 0; transform: translate3d(-20px, 0, 0); } to { opacity: 1; transform: none; } }
+@keyframes lf-slide-right { from { opacity: 0; transform: translate3d(20px, 0, 0); } to { opacity: 1; transform: none; } }
+@keyframes lf-blur-in { from { opacity: 0; filter: blur(8px); transform: translate3d(0, 10px, 0); } to { opacity: 1; filter: blur(0); transform: none; } }
+@keyframes lf-expand-in { from { opacity: 0; letter-spacing: .8em; } to { opacity: 1; letter-spacing: .5em; } }
+@keyframes lf-ui-rise { from { opacity: 0; translate: 0 18px; scale: .98; } to { opacity: 1; translate: 0 0; scale: 1; } }
+@keyframes lf-ui-glow { from { opacity: .55; } to { opacity: 1; } }
+@keyframes lf-icon-breathe { 0%, 100% { scale: 1; opacity: .82; } 50% { scale: 1.1; opacity: 1; } }
+@keyframes lf-cta-glow { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.12); } }
+
+/* ── 响应式 ── */
+@media (max-width: 640px) {
+  .lf-lantern { width: 2.75rem; height: 4.25rem; }
+  .lf-lantern__label { font-size: .75rem; }
+  .lf-moon__hint { display: none; }
+  .lf-prop--tree { right: -22vw; top: 14vh; width: 78vw; }
+  .lf-prop--mushrooms { bottom: 4vh; }
+}
+
+@media (hover: none) {
+  .lf-lantern__label,
+  .lf-moon__hint { display: none; }
+}
+
+@media (min-width: 1600px) {
+  .lf-chapter { padding-inline: clamp(4rem, 10vw, 12rem); }
+}
+
+/* ── 减弱动态效果 ── */
+@media (prefers-reduced-motion: reduce) {
+  .web-home *,
+  .web-home *::before,
+  .web-home *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+    translate: none !important;
   }
+  [data-reveal] { opacity: 1 !important; transform: none !important; }
+  .lf-layer,
+  .lf-prop,
+  .lf-scene,
+  .lf-grass__clump { transform: none !important; }
+}
+
+/* ── 雪镜主题：仅覆写色板令牌与局部意象，内容与布局完全沿用萤森 ── */
+.web-home[data-scene-theme="snowmirror"] {
+  --lf-sky-1: rgb(14, 26, 52);
+  --lf-sky-2: rgb(38, 64, 98);
+  --lf-sky-3: rgb(96, 126, 158);
+  --lf-stars: .42;
+  --lf-haze: 206, 228, 248;
+  --lf-ink: #eef6ff;
+  --lf-ink-muted: #bdd0e6;
+  --lf-glow: #ffd08a;
+  --lf-glow-soft: #fff0d4;
+  --lf-spirit: #a8e4ff;
+  --lf-glass: rgba(9, 20, 38, .58);
+  --lf-glass-strong: rgba(9, 20, 38, .84);
+  --lf-glass-border: rgba(198, 232, 255, .16);
+  --lf-focus: #d8f2ff;
+}
+
+/* 仅覆盖 background-image，保留基础规则的 background-clip: text 与 color: transparent，避免大标题出现实心色块 */
+.web-home[data-scene-theme="snowmirror"] .lf-hero__title {
+  background-image: linear-gradient(180deg, #ffffff 10%, #e2f2ff 48%, #a8d8ff 100%);
+}
+.web-home[data-scene-theme="snowmirror"] .lf-hero__latin { color: #d6ecff; }
+.web-home[data-scene-theme="snowmirror"] .lf-hero__scrim {
+  background: radial-gradient(closest-side, rgba(5, 14, 28, .55), transparent);
+}
+.web-home[data-scene-theme="snowmirror"] .lf-btn--primary {
+  color: #241704;
+  background: linear-gradient(180deg, #fff0d4, #ffd08a 55%, #e8a756);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .2), 0 12px 40px -10px rgba(255, 208, 138, .6);
+}
+.web-home[data-scene-theme="snowmirror"] .lf-btn--primary:hover,
+.web-home[data-scene-theme="snowmirror"] .lf-btn--primary:focus-visible {
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .2), 0 18px 50px -8px rgba(255, 208, 138, .82);
+}
+.web-home[data-scene-theme="snowmirror"] .lf-moon {
+  background: radial-gradient(circle at 34% 32%, rgba(255, 255, 255, .96), rgba(232, 244, 255, .9) 38%, rgba(196, 220, 246, .82) 72%, rgba(160, 192, 228, .7) 100%);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .12), 0 0 2.5rem rgba(210, 236, 255, .45), 0 0 7rem rgba(180, 218, 255, .22);
+}
+.web-home[data-scene-theme="snowmirror"] .lf-moon::after {
+  background:
+    radial-gradient(circle at 62% 40%, rgba(120, 150, 190, .26) 0 9%, transparent 10%),
+    radial-gradient(circle at 40% 66%, rgba(120, 150, 190, .20) 0 13%, transparent 14%),
+    radial-gradient(circle at 70% 70%, rgba(120, 150, 190, .16) 0 6%, transparent 7%);
+}
+.web-home[data-scene-theme="snowmirror"] .lf-moon:hover,
+.web-home[data-scene-theme="snowmirror"] .lf-moon:focus-visible {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .2), 0 0 3.5rem rgba(210, 236, 255, .65), 0 0 9rem rgba(180, 218, 255, .3);
+}
+.web-home[data-scene-theme="snowmirror"] .lf-starmap::backdrop {
+  background: rgba(3, 8, 18, .72);
+}
+.web-home[data-scene-theme="snowmirror"] .lf-scroll-hint i {
+  background: linear-gradient(180deg, var(--lf-spirit), transparent);
+}
+.web-home[data-scene-theme="snowmirror"] .lf-feature__icon { background: rgba(168, 228, 255, .09); }
+.web-home[data-scene-theme="snowmirror"] .lf-news-section__toggle {
+  color: var(--lf-spirit);
+  background: rgba(168, 228, 255, .08);
+}
+.web-home[data-scene-theme="snowmirror"] .lf-rune:hover,
+.web-home[data-scene-theme="snowmirror"] .lf-rune:focus-visible {
+  filter: drop-shadow(0 0 10px rgba(255, 208, 138, .5));
+}
+
+/* ── 晨曦主题：仅覆写色板令牌与局部意象，内容与布局完全沿用萤森 ── */
+.web-home[data-scene-theme="daybreak"] {
+  --lf-sky-1: rgb(12, 16, 38);
+  --lf-sky-2: rgb(34, 36, 68);
+  --lf-sky-3: rgb(96, 70, 82);
+  --lf-stars: .68;
+  --lf-haze: 196, 186, 216;
+  --lf-warmth: 0;
+  --lf-ink: #fff6ea;
+  --lf-ink-muted: #e2d0c2;
+  --lf-glow: #ffc978;
+  --lf-glow-soft: #fff0d0;
+  --lf-spirit: #f4a998;
+  --lf-glass: rgba(20, 16, 26, .56);
+  --lf-glass-strong: rgba(16, 13, 22, .86);
+  --lf-glass-border: rgba(255, 226, 186, .17);
+  --lf-focus: #ffe2ad;
+}
+
+/* 仅覆盖 background-image，保留基础规则的 background-clip: text 与 color: transparent */
+.web-home[data-scene-theme="daybreak"] .lf-hero__title {
+  background-image: linear-gradient(180deg, #fffaf0 10%, #ffe2ae 48%, #f3a868 100%);
+}
+.web-home[data-scene-theme="daybreak"] .lf-hero__latin { color: #ffe6c2; }
+.web-home[data-scene-theme="daybreak"] .lf-hero__scrim {
+  background: radial-gradient(closest-side, rgba(12, 8, 22, .52), transparent);
+}
+.web-home[data-scene-theme="daybreak"] .lf-btn--primary {
+  color: #2b1a0c;
+  background: linear-gradient(180deg, #fff3d6, #ffc978 55%, #e89858);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .2), 0 12px 40px -10px rgba(255, 201, 120, .6);
+}
+.web-home[data-scene-theme="daybreak"] .lf-btn--primary:hover,
+.web-home[data-scene-theme="daybreak"] .lf-btn--primary:focus-visible {
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .2), 0 18px 50px -8px rgba(255, 201, 120, .82);
+}
+/* 星图开关在晨曦下呈日晷质感 */
+.web-home[data-scene-theme="daybreak"] .lf-moon {
+  background: radial-gradient(circle at 34% 32%, rgba(255, 250, 232, .98), rgba(255, 224, 166, .92) 38%, rgba(244, 170, 120, .82) 72%, rgba(206, 124, 102, .72) 100%);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .14), 0 0 2.5rem rgba(255, 202, 136, .45), 0 0 7rem rgba(244, 150, 112, .22);
+}
+.web-home[data-scene-theme="daybreak"] .lf-moon:hover,
+.web-home[data-scene-theme="daybreak"] .lf-moon:focus-visible {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .22), 0 0 3.5rem rgba(255, 202, 136, .68), 0 0 9rem rgba(244, 150, 112, .30);
+}
+.web-home[data-scene-theme="daybreak"] .lf-lanterns__branch { fill: #1a1220; }
+.web-home[data-scene-theme="daybreak"] .lf-starmap::backdrop { background: rgba(8, 6, 16, .72); }
+.web-home[data-scene-theme="daybreak"] .lf-scroll-hint i {
+  background: linear-gradient(180deg, var(--lf-glow), transparent);
+}
+.web-home[data-scene-theme="daybreak"] .lf-feature__icon { background: rgba(255, 201, 120, .09); }
+.web-home[data-scene-theme="daybreak"] .lf-news-section__toggle {
+  color: var(--lf-glow);
+  background: rgba(255, 201, 120, .08);
+}
+.web-home[data-scene-theme="daybreak"] .lf-rune:hover,
+.web-home[data-scene-theme="daybreak"] .lf-rune:focus-visible {
+  filter: drop-shadow(0 0 10px rgba(255, 201, 120, .5));
+}
+
+/* ── 听海主题：仅覆写色板令牌与局部意象，内容与布局完全沿用萤森 ── */
+.web-home[data-scene-theme="seawatch"] {
+  --lf-sky-1: rgb(26, 42, 60);
+  --lf-sky-2: rgb(64, 90, 108);
+  --lf-sky-3: rgb(148, 166, 168);
+  --lf-sea-1: rgb(52, 84, 102);
+  --lf-sea-2: rgb(32, 64, 84);
+  --lf-sea-3: rgb(16, 40, 58);
+  --lf-stars: 0;
+  --lf-haze: 188, 204, 208;
+  --lf-sunlit: .35;
+  --lf-gold: .30;
+  --lf-night: 0;
+  --lf-ink: #f4f8f8;
+  --lf-ink-muted: #cbdce0;
+  --lf-glow: #ffd08a;
+  --lf-glow-soft: #fff0d2;
+  --lf-spirit: #9fe0e0;
+  --lf-glass: rgba(12, 26, 38, .56);
+  --lf-glass-strong: rgba(9, 20, 30, .86);
+  --lf-glass-border: rgba(196, 228, 232, .17);
+  --lf-focus: #ffe2ad;
+}
+
+/* 仅覆盖 background-image，保留基础规则的 background-clip: text 与 color: transparent */
+.web-home[data-scene-theme="seawatch"] .lf-hero__title {
+  background-image: linear-gradient(180deg, #fffaf2 10%, #f2e7da 52%, #cfe3e4 100%);
+}
+.web-home[data-scene-theme="seawatch"] .lf-hero__latin { color: rgba(232, 248, 248, .78); }
+.web-home[data-scene-theme="seawatch"] .lf-hero__scrim {
+  background: radial-gradient(60% 50% at 50% 44%, rgba(6, 16, 26, .34), transparent 72%);
+}
+.web-home[data-scene-theme="seawatch"] .lf-btn--primary {
+  color: #241a12;
+  background: linear-gradient(135deg, #ffd79a, #f2ab6c);
+  box-shadow: 0 .5rem 1.8rem rgba(242, 171, 108, .28);
+}
+.web-home[data-scene-theme="seawatch"] .lf-btn--primary:hover,
+.web-home[data-scene-theme="seawatch"] .lf-btn--primary:focus-visible {
+  box-shadow: 0 .7rem 2.2rem rgba(242, 171, 108, .42);
+}
+/* 星图开关在听海下呈罗盘质感 */
+.web-home[data-scene-theme="seawatch"] .lf-moon {
+  background: radial-gradient(circle at 38% 34%, rgba(236, 248, 248, .95), rgba(168, 206, 212, .80) 42%, rgba(90, 140, 158, .78) 78%, rgba(44, 86, 106, .82) 100%);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .16), 0 0 2.5rem rgba(140, 206, 214, .42), 0 0 7rem rgba(90, 160, 180, .20);
+}
+.web-home[data-scene-theme="seawatch"] .lf-moon::after {
+  background:
+    linear-gradient(0deg, transparent 48%, rgba(30, 60, 74, .55) 48% 52%, transparent 52%),
+    linear-gradient(90deg, transparent 48%, rgba(30, 60, 74, .35) 48% 52%, transparent 52%),
+    radial-gradient(circle at 50% 50%, rgba(32, 64, 78, .9) 0 6%, transparent 7%);
+}
+.web-home[data-scene-theme="seawatch"] .lf-moon:hover,
+.web-home[data-scene-theme="seawatch"] .lf-moon:focus-visible {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .24), 0 0 3.5rem rgba(159, 224, 224, .62);
+}
+.web-home[data-scene-theme="seawatch"] .lf-lanterns__branch { fill: #0b1622; }
+.web-home[data-scene-theme="seawatch"] .lf-starmap::backdrop { background: rgba(4, 12, 22, .74); }
+.web-home[data-scene-theme="seawatch"] .lf-scroll-hint i {
+  background: linear-gradient(180deg, var(--lf-spirit), transparent);
+}
+.web-home[data-scene-theme="seawatch"] .lf-feature__icon { background: rgba(159, 224, 224, .09); }
+.web-home[data-scene-theme="seawatch"] .lf-news-section__toggle {
+  color: var(--lf-spirit);
+  background: rgba(159, 224, 224, .08);
+}
+.web-home[data-scene-theme="seawatch"] .lf-rune:hover,
+.web-home[data-scene-theme="seawatch"] .lf-rune:focus-visible {
+  filter: drop-shadow(0 0 10px rgba(255, 208, 138, .5));
+}
+
+/* ── 遨游主题：仅覆写色板令牌与局部意象，内容与布局完全沿用萤森 ── */
+.web-home[data-scene-theme="voyage"] {
+  --lf-sky-1: rgb(7, 11, 22);
+  --lf-sky-2: rgb(14, 24, 46);
+  --lf-sky-3: rgb(28, 44, 78);
+  --lf-stars: 0;
+  --lf-warp: 0;
+  --lf-ink: #f8fafc;
+  --lf-ink-muted: #c3d2e8;
+  --lf-glow: #ffd49a;
+  --lf-glow-soft: #fff2d8;
+  --lf-spirit: #7ab8ff;
+  --lf-glass: rgba(9, 15, 32, .56);
+  --lf-glass-strong: rgba(6, 10, 24, .88);
+  --lf-glass-border: rgba(150, 190, 240, .18);
+  --lf-focus: #a9d2ff;
+  --lf-font-hud: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+
+/* 仅覆盖 background-image，保留基础规则的 background-clip: text 与 color: transparent */
+.web-home[data-scene-theme="voyage"] .lf-hero__title {
+  background-image: linear-gradient(180deg, #fffaf2 10%, #f4e9dc 52%, #c8dcf8 100%);
+}
+.web-home[data-scene-theme="voyage"] .lf-hero__latin { color: rgba(216, 234, 255, .78); }
+.web-home[data-scene-theme="voyage"] .lf-hero__scrim {
+  background: radial-gradient(60% 50% at 50% 44%, rgba(3, 6, 18, .34), transparent 72%);
+}
+.web-home[data-scene-theme="voyage"] .lf-btn--primary {
+  color: #241a12;
+  background: linear-gradient(135deg, #ffe0ad, #f2b26c);
+  box-shadow: 0 .5rem 1.8rem rgba(242, 178, 108, .28);
+}
+.web-home[data-scene-theme="voyage"] .lf-btn--primary:hover,
+.web-home[data-scene-theme="voyage"] .lf-btn--primary:focus-visible {
+  box-shadow: 0 .7rem 2.2rem rgba(242, 178, 108, .42);
+}
+/* 星图开关在遨游下呈星盘质感 */
+.web-home[data-scene-theme="voyage"] .lf-moon {
+  background: radial-gradient(circle at 38% 34%, rgba(232, 242, 255, .92), rgba(122, 168, 224, .72) 44%, rgba(52, 84, 138, .72) 80%, rgba(20, 38, 74, .84) 100%);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .16), 0 0 2.5rem rgba(122, 184, 255, .38), 0 0 7rem rgba(96, 132, 224, .20);
+}
+.web-home[data-scene-theme="voyage"] .lf-moon::after {
+  background:
+    linear-gradient(0deg, transparent 48%, rgba(18, 36, 68, .55) 48% 52%, transparent 52%),
+    linear-gradient(90deg, transparent 48%, rgba(18, 36, 68, .35) 48% 52%, transparent 52%),
+    radial-gradient(circle at 50% 50%, rgba(20, 42, 80, .9) 0 6%, transparent 7%);
+}
+.web-home[data-scene-theme="voyage"] .lf-moon:hover,
+.web-home[data-scene-theme="voyage"] .lf-moon:focus-visible {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .24), 0 0 3.5rem rgba(122, 184, 255, .62);
+}
+.web-home[data-scene-theme="voyage"] .lf-lanterns__branch { fill: #050813; }
+.web-home[data-scene-theme="voyage"] .lf-starmap::backdrop { background: rgba(3, 6, 18, .76); }
+.web-home[data-scene-theme="voyage"] .lf-scroll-hint i {
+  background: linear-gradient(180deg, var(--lf-spirit), transparent);
+}
+.web-home[data-scene-theme="voyage"] .lf-feature__icon { background: rgba(122, 184, 255, .09); }
+.web-home[data-scene-theme="voyage"] .lf-news-section__toggle {
+  color: var(--lf-spirit);
+  background: rgba(122, 184, 255, .08);
+}
+.web-home[data-scene-theme="voyage"] .lf-rune:hover,
+.web-home[data-scene-theme="voyage"] .lf-rune:focus-visible {
+  filter: drop-shadow(0 0 10px rgba(255, 212, 154, .5));
+}
+
+/* ── 风暴主题：雷青 + 雨银；仅覆写色板令牌与局部意象，内容与布局完全沿用萤森 ── */
+.web-home[data-scene-theme="storm"] {
+  --lf-sky-1: rgb(9, 16, 26);
+  --lf-sky-2: rgb(17, 29, 42);
+  --lf-sky-3: rgb(30, 45, 58);
+  --lf-storm: 0;
+  --lf-clear: 0;
+  --lf-flash: 0;
+  --lf-stars: 0;
+  --lf-ink: #f2f7fb;
+  --lf-ink-muted: #bed0de;
+  --lf-glow: #a8e4ff;
+  --lf-glow-soft: #e2f5ff;
+  --lf-spirit: #8fc4e8;
+  --lf-glass: rgba(10, 18, 28, .58);
+  --lf-glass-strong: rgba(6, 12, 20, .88);
+  --lf-glass-border: rgba(150, 196, 224, .20);
+  --lf-focus: #bfe6ff;
+  --lf-font-hud: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+
+/* 仅覆盖 background-image，保留基础规则的 background-clip: text 与 color: transparent */
+.web-home[data-scene-theme="storm"] .lf-hero__title {
+  background-image: linear-gradient(180deg, #f6fbff 10%, #e2f5ff 48%, #a8d8ff 100%);
+}
+.web-home[data-scene-theme="storm"] .lf-hero__latin { color: rgba(206, 232, 248, .78); }
+.web-home[data-scene-theme="storm"] .lf-hero__scrim {
+  background: radial-gradient(60% 50% at 50% 44%, rgba(3, 8, 16, .34), transparent 72%);
+}
+.web-home[data-scene-theme="storm"] .lf-btn--primary {
+  color: #0b1c28;
+  background: linear-gradient(135deg, #c8eeff, #8fcbe8);
+  box-shadow: 0 .5rem 1.8rem rgba(143, 203, 232, .26);
+}
+.web-home[data-scene-theme="storm"] .lf-btn--primary:hover,
+.web-home[data-scene-theme="storm"] .lf-btn--primary:focus-visible {
+  box-shadow: 0 .7rem 2.2rem rgba(143, 203, 232, .40);
+}
+/* 星图开关在风暴下呈风信罗盘质感 */
+.web-home[data-scene-theme="storm"] .lf-moon {
+  background: radial-gradient(circle at 38% 34%, rgba(226, 240, 250, .90), rgba(130, 176, 210, .72) 44%, rgba(48, 78, 104, .74) 80%, rgba(18, 34, 50, .86) 100%);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .16), 0 0 2.5rem rgba(143, 196, 232, .34), 0 0 7rem rgba(96, 142, 180, .18);
+}
+.web-home[data-scene-theme="storm"] .lf-moon::after {
+  background:
+    linear-gradient(0deg, transparent 48%, rgba(16, 34, 50, .55) 48% 52%, transparent 52%),
+    linear-gradient(90deg, transparent 48%, rgba(16, 34, 50, .35) 48% 52%, transparent 52%),
+    radial-gradient(circle at 50% 50%, rgba(18, 40, 58, .9) 0 6%, transparent 7%);
+}
+.web-home[data-scene-theme="storm"] .lf-moon:hover,
+.web-home[data-scene-theme="storm"] .lf-moon:focus-visible {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .24), 0 0 3.5rem rgba(143, 196, 232, .56);
+}
+.web-home[data-scene-theme="storm"] .lf-lanterns__branch { fill: #070d15; }
+.web-home[data-scene-theme="storm"] .lf-starmap::backdrop { background: rgba(3, 8, 16, .76); }
+.web-home[data-scene-theme="storm"] .lf-scroll-hint i {
+  background: linear-gradient(180deg, var(--lf-spirit), transparent);
+}
+.web-home[data-scene-theme="storm"] .lf-feature__icon { background: rgba(143, 196, 232, .09); }
+.web-home[data-scene-theme="storm"] .lf-news-section__toggle {
+  color: var(--lf-spirit);
+  background: rgba(143, 196, 232, .08);
+}
+.web-home[data-scene-theme="storm"] .lf-rune:hover,
+.web-home[data-scene-theme="storm"] .lf-rune:focus-visible {
+  filter: drop-shadow(0 0 10px rgba(168, 228, 255, .5));
+}
+/* 雨幕随风暴强度递进：序章轻雨、雷暴倾盆、雨霁渐收 */
+.web-home[data-scene-theme="storm"] .snowpile-canvas {
+  opacity: calc(.34 + var(--lf-storm, 0) * .66);
+}
+
+/* ── 繁花主题：春日晴空 + 嫩绿 + 繁花；浅色底高对比，内容与布局完全沿用萤森 ── */
+.web-home[data-scene-theme="bloom"] {
+  --lf-sky-1: rgb(104, 184, 238);
+  --lf-sky-2: rgb(176, 222, 248);
+  --lf-sky-3: rgb(244, 244, 232);
+  --lf-bloom: 0;
+  --lf-warm: 0;
+  --lf-stars: 0;
+  --lf-ink: #2b2230;
+  --lf-ink-muted: #5a4b5a;
+  --lf-glow: #c93d78;
+  --lf-glow-soft: #fff0f6;
+  --lf-spirit: #d9488a;
+  --lf-glass: rgba(255, 252, 250, .72);
+  --lf-glass-strong: rgba(255, 250, 248, .92);
+  --lf-glass-border: rgba(196, 142, 168, .28);
+  --lf-focus: #b8326e;
+  --lf-title-shadow: drop-shadow(0 1px 1px rgba(255, 250, 246, .80)) drop-shadow(0 .25rem .75rem rgba(201, 61, 120, .14));
+  --lf-font-hud: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+
+/* 仅覆盖 background-image，保留基础规则的 background-clip: text 与 color: transparent */
+.web-home[data-scene-theme="bloom"] .lf-hero__title {
+  background-image: linear-gradient(180deg, #f79ac4 4%, #ec639f 38%, #c93d78 72%, #9b2b61 100%);
+}
+.web-home[data-scene-theme="bloom"] .lf-hero__latin { color: rgba(110, 52, 84, .78); }
+.web-home[data-scene-theme="bloom"] .lf-hero__scrim {
+  background: radial-gradient(60% 50% at 50% 44%, rgba(255, 252, 248, .46), transparent 72%);
+}
+.web-home[data-scene-theme="bloom"] .lf-card {
+  box-shadow: 0 28px 80px -30px rgba(96, 44, 74, .24);
+}
+.web-home[data-scene-theme="bloom"] .lf-chapter h2 { color: #3a1d33; }
+.web-home[data-scene-theme="bloom"] .lf-btn--primary {
+  color: #fff;
+  border-color: transparent;
+  background: linear-gradient(135deg, #e85c96, #c93d78);
+  box-shadow: 0 .5rem 1.8rem rgba(201, 61, 120, .30);
+}
+.web-home[data-scene-theme="bloom"] .lf-btn--primary:hover,
+.web-home[data-scene-theme="bloom"] .lf-btn--primary:focus-visible {
+  box-shadow: 0 .7rem 2.2rem rgba(201, 61, 120, .44);
+}
+.web-home[data-scene-theme="bloom"] .lf-btn--ghost { background: rgba(255, 255, 255, .55); }
+.web-home[data-scene-theme="bloom"] .lf-btn--ghost:hover,
+.web-home[data-scene-theme="bloom"] .lf-btn--ghost:focus-visible { background: rgba(255, 255, 255, .85); }
+.web-home[data-scene-theme="bloom"] .lf-search-pill--active,
+.web-home[data-scene-theme="bloom"] .lf-search-pill:hover {
+  color: #c93d78;
+  background: rgba(217, 72, 138, .10);
+}
+.web-home[data-scene-theme="bloom"] .lf-search-btn {
+  color: #fff;
+  background: linear-gradient(135deg, #e85c96, #c93d78);
+}
+/* 星图开关在繁花下呈花信罗盘质感 */
+.web-home[data-scene-theme="bloom"] .lf-moon {
+  background: radial-gradient(circle at 38% 34%, rgba(255, 250, 252, .96), rgba(255, 204, 224, .92) 44%, rgba(233, 118, 166, .86) 80%, rgba(190, 62, 118, .90) 100%);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .72), 0 0 2.5rem rgba(233, 118, 166, .32), 0 0 7rem rgba(244, 168, 200, .22);
+}
+.web-home[data-scene-theme="bloom"] .lf-moon::after {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(168, 74, 120, .9) 0 7%, rgba(255, 236, 166, .95) 7% 12%, transparent 14%),
+    repeating-conic-gradient(from 0deg, rgba(255, 255, 255, .34) 0 22deg, rgba(140, 58, 102, .22) 22deg 72deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 13%, #000 14% 82%, transparent 83%);
+  mask: radial-gradient(circle, transparent 0 13%, #000 14% 82%, transparent 83%);
+  opacity: .82;
+}
+.web-home[data-scene-theme="bloom"] .lf-moon:hover,
+.web-home[data-scene-theme="bloom"] .lf-moon:focus-visible {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .9), 0 0 3.5rem rgba(233, 118, 166, .50);
+}
+.web-home[data-scene-theme="bloom"] .lf-lanterns__branch { fill: #e6f4fb; }
+.web-home[data-scene-theme="bloom"] .lf-starmap::backdrop { background: rgba(226, 210, 222, .58); }
+.web-home[data-scene-theme="bloom"] .lf-starmap__panel { box-shadow: 0 40px 100px -30px rgba(90, 40, 70, .28); }
+.web-home[data-scene-theme="bloom"] .lf-rune:hover,
+.web-home[data-scene-theme="bloom"] .lf-rune:focus-visible { color: #c93d78; }
+.web-home[data-scene-theme="bloom"] .lf-rune:hover .lf-rune__glyph,
+.web-home[data-scene-theme="bloom"] .lf-rune:focus-visible .lf-rune__glyph { stroke: #a82b63; }
+.web-home[data-scene-theme="bloom"] .lf-scroll-hint i {
+  background: linear-gradient(180deg, var(--lf-glow), transparent);
+}
+.web-home[data-scene-theme="bloom"] .lf-news-section__head h3 { color: #c93d78; }
+.web-home[data-scene-theme="bloom"] .lf-quote { background: rgba(217, 72, 138, .06); }
+.web-home[data-scene-theme="bloom"] .lf-quote:hover { background: rgba(217, 72, 138, .12); }
+.web-home[data-scene-theme="bloom"] .lf-empty--bordered { background: rgba(217, 72, 138, .05); }
+.web-home[data-scene-theme="bloom"] .lf-feature__icon { background: rgba(217, 72, 138, .09); }
+.web-home[data-scene-theme="bloom"] .lf-news-section__toggle {
+  color: #c93d78;
+  background: rgba(217, 72, 138, .08);
+}
+.web-home[data-scene-theme="bloom"] .lf-theme-toggle__ball,
+.web-home[data-scene-theme="bloom"] .lf-theme-toggle__option.is-active {
+  box-shadow: 0 10px 30px -10px rgba(90, 40, 70, .18), 0 0 1.6rem rgba(217, 72, 138, .24);
+}
+/* 浅色玻璃按钮上 active 标签需深色文字，避免 --lf-glow-soft 近白不可视 */
+.web-home[data-scene-theme="bloom"] .lf-theme-toggle__option.is-active .lf-theme-toggle__option-label {
+  color: var(--lf-glow);
+}
+/* 花瓣随繁盛度渐浓：序章轻瓣、盛放漫天、花信渐疏 */
+.web-home[data-scene-theme="bloom"] .snowpile-canvas {
+  opacity: calc(.72 + var(--lf-bloom, 0) * .28);
+}
+
+/* ── 江南主题：宣纸烟雨 + 青黛 + 朱砂印红；浅色底高对比，内容与布局完全沿用萤森 ── */
+.web-home[data-scene-theme="jiangnan"] {
+  --lf-sky-1: rgb(184, 204, 204);
+  --lf-sky-2: rgb(214, 226, 222);
+  --lf-sky-3: rgb(241, 238, 228);
+  --lf-rain: 1;
+  --lf-dusk: 0;
+  --lf-stars: 0;
+  --lf-ink: #25383c;
+  --lf-ink-muted: #546a6e;
+  --lf-glow: #a63a2e;
+  --lf-glow-soft: #fbf1ea;
+  --lf-spirit: #4e7a76;
+  --lf-glass: rgba(252, 249, 241, .76);
+  --lf-glass-strong: rgba(252, 249, 242, .94);
+  --lf-glass-border: rgba(92, 124, 122, .28);
+  --lf-focus: #a63a2e;
+  --lf-title-shadow: drop-shadow(0 1px 1px rgba(252, 249, 240, .82)) drop-shadow(0 .25rem .75rem rgba(40, 67, 72, .16));
+  --lf-font-hud: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+
+/* 仅覆盖 background-image，保留基础规则的 background-clip: text 与 color: transparent */
+.web-home[data-scene-theme="jiangnan"] .lf-hero__title {
+  background-image: linear-gradient(180deg, #5c7d80 4%, #3d5c60 38%, #284348 72%, #1c3237 100%);
+}
+.web-home[data-scene-theme="jiangnan"] .lf-hero__latin { color: rgba(74, 96, 98, .78); }
+.web-home[data-scene-theme="jiangnan"] .lf-hero__scrim {
+  background: radial-gradient(60% 50% at 50% 44%, rgba(250, 248, 240, .48), transparent 72%);
+}
+.web-home[data-scene-theme="jiangnan"] .lf-card {
+  box-shadow: 0 28px 80px -30px rgba(40, 64, 66, .24);
+}
+.web-home[data-scene-theme="jiangnan"] .lf-chapter h2 { color: #233c40; }
+.web-home[data-scene-theme="jiangnan"] .lf-btn--primary {
+  color: #fff;
+  border-color: transparent;
+  background: linear-gradient(135deg, #b84436, #963025);
+  box-shadow: 0 .5rem 1.8rem rgba(150, 48, 37, .28);
+}
+.web-home[data-scene-theme="jiangnan"] .lf-btn--primary:hover,
+.web-home[data-scene-theme="jiangnan"] .lf-btn--primary:focus-visible {
+  box-shadow: 0 .7rem 2.2rem rgba(150, 48, 37, .40);
+}
+.web-home[data-scene-theme="jiangnan"] .lf-btn--ghost { background: rgba(252, 249, 241, .58); }
+.web-home[data-scene-theme="jiangnan"] .lf-btn--ghost:hover,
+.web-home[data-scene-theme="jiangnan"] .lf-btn--ghost:focus-visible { background: rgba(252, 249, 241, .88); }
+.web-home[data-scene-theme="jiangnan"] .lf-search-pill--active,
+.web-home[data-scene-theme="jiangnan"] .lf-search-pill:hover {
+  color: #a63a2e;
+  background: rgba(166, 58, 46, .09);
+}
+.web-home[data-scene-theme="jiangnan"] .lf-search-btn {
+  color: #fff;
+  background: linear-gradient(135deg, #b84436, #963025);
+}
+/* 星图开关在江南下呈油纸伞罗盘质感 */
+.web-home[data-scene-theme="jiangnan"] .lf-moon {
+  background: radial-gradient(circle at 40% 34%, rgba(253, 249, 240, .96), rgba(226, 214, 196, .92) 44%, rgba(166, 58, 46, .84) 80%, rgba(122, 42, 34, .90) 100%);
+  box-shadow: 0 0 0 1px rgba(255, 252, 244, .72), 0 0 2.5rem rgba(166, 58, 46, .26), 0 0 7rem rgba(78, 122, 118, .18);
+}
+.web-home[data-scene-theme="jiangnan"] .lf-moon::after {
+  background: repeating-conic-gradient(from 0deg, rgba(255, 248, 236, .34) 0 18deg, rgba(122, 42, 34, .20) 18deg 36deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 8%, #000 9% 82%, transparent 83%);
+  mask: radial-gradient(circle, transparent 0 8%, #000 9% 82%, transparent 83%);
+  opacity: .82;
+}
+.web-home[data-scene-theme="jiangnan"] .lf-moon:hover,
+.web-home[data-scene-theme="jiangnan"] .lf-moon:focus-visible {
+  box-shadow: 0 0 0 1px rgba(255, 252, 244, .9), 0 0 3.5rem rgba(166, 58, 46, .44);
+}
+.web-home[data-scene-theme="jiangnan"] .lf-lanterns__branch { fill: #b8c8c6; }
+.web-home[data-scene-theme="jiangnan"] .lf-starmap::backdrop { background: rgba(178, 196, 194, .58); }
+.web-home[data-scene-theme="jiangnan"] .lf-starmap__panel { box-shadow: 0 40px 100px -30px rgba(40, 64, 66, .28); }
+.web-home[data-scene-theme="jiangnan"] .lf-rune:hover,
+.web-home[data-scene-theme="jiangnan"] .lf-rune:focus-visible { color: #a63a2e; }
+.web-home[data-scene-theme="jiangnan"] .lf-scroll-hint i {
+  background: linear-gradient(180deg, var(--lf-glow), transparent);
+}
+.web-home[data-scene-theme="jiangnan"] .lf-news-section__head h3 { color: #a63a2e; }
+.web-home[data-scene-theme="jiangnan"] .lf-quote { background: rgba(166, 58, 46, .07); }
+.web-home[data-scene-theme="jiangnan"] .lf-quote:hover { background: rgba(166, 58, 46, .13); }
+.web-home[data-scene-theme="jiangnan"] .lf-empty--bordered { background: rgba(166, 58, 46, .05); }
+.web-home[data-scene-theme="jiangnan"] .lf-feature__icon { background: rgba(78, 122, 118, .09); }
+.web-home[data-scene-theme="jiangnan"] .lf-news-section__toggle {
+  color: #a63a2e;
+  background: rgba(166, 58, 46, .08);
+}
+.web-home[data-scene-theme="jiangnan"] .lf-theme-toggle__ball,
+.web-home[data-scene-theme="jiangnan"] .lf-theme-toggle__option.is-active {
+  box-shadow: 0 10px 30px -10px rgba(40, 64, 66, .18), 0 0 1.6rem rgba(166, 58, 46, .24);
+}
+/* 浅色玻璃按钮上 active 标签需深色文字，避免 --lf-glow-soft 近白不可视 */
+.web-home[data-scene-theme="jiangnan"] .lf-theme-toggle__option.is-active .lf-theme-toggle__option-label {
+  color: var(--lf-glow);
+}
+/* 烟雨随章节浓度递进：清润初起到暮色渐收 */
+.web-home[data-scene-theme="jiangnan"] .snowpile-canvas {
+  opacity: calc(.55 + var(--lf-rain, 0) * .45);
 }

@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { getAlmanac } from '../../utils/almanac';
-import { resolveAnchoredPosition } from '../../utils/anchoredPosition';
+import { getAlmanac } from '../../../utils/almanac';
+import { resolveAnchoredPosition } from '../../../utils/anchoredPosition';
 
 export interface AlmanacDate {
   year: number;

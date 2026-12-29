@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
@@ -13,7 +14,7 @@ interface BreadcrumbProps {
   customItems?: BreadcrumbItem[];
 }
 
-const routeLabelMap: Record<string, string> = {
+export const routeLabelMap: Record<string, string> = {
   '/': '首页',
   '/launch': '快启动',
   '/news': '热点新闻',

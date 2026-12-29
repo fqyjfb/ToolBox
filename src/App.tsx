@@ -1,13 +1,19 @@
-import React, { useEffect, useState, Suspense } from 'react';
-import { HashRouter as Router, Routes, Route, Navigate, useNavigate as useRouterNavigate } from 'react-router-dom';
+import React, { useCallback, useEffect, useMemo, useRef, useState, Suspense } from 'react';
+import { HashRouter as Router, Routes, Route, Navigate, useLocation, useNavigationType, useNavigate as useRouterNavigate, type Location } from 'react-router-dom';
 import { useShallow } from 'zustand/shallow';
 import Layout from './components/layout/Layout';
+import WebDrawer, { WebLoginModal, DrawerContext, type DrawerContextValue } from './components/layout/WebDrawer';
 import WebLayout from './components/layout/WebLayout';
 import MobileLayout from './components/layout/MobileLayout';
 import CompactLayout from './components/layout/CompactLayout';
 import Toast from './components/ui/Toast';
 import SelectionToolbar from './components/SelectionToolbar';
 import LoadingSpinner from './components/ui/LoadingSpinner';
+import { SceneLoader } from './components/home/web/ThemeToggleButton';
+import { readWebHomeTheme, WEB_LOADER_BACKGROUND } from './components/home/web/webHomeTheme';
+
+/** 模块加载时读取一次：刷新页面的加载动画与底色对应当前 Web 首页场景主题 */
+const webLoaderBackground = WEB_LOADER_BACKGROUND[readWebHomeTheme()];
 import ErrorBoundary from './components/ui/ErrorBoundary';
 import PluginPanels from './components/plugins/PluginPanels';
 import { useThemeStore } from './store/themeStore';
@@ -42,7 +48,11 @@ const ProtectedRoute: React.FC<{
 }> = ({ children, isAuthenticated, requiresAdmin, isAdmin, isAuthLoading }) => {
   // 鉴权结果未决时先局部等待，避免「已登录但会话尚未恢复」被误判为未登录而跳登录页
   if (isAuthLoading && !isAuthenticated) {
-    return <div className="flex items-center justify-center h-full"><LoadingSpinner size="md" /></div>;
+    return (
+      <div className="flex items-center justify-center h-full">
+        {!isElectron() ? <SceneLoader size="lg" /> : <LoadingSpinner size="md" />}
+      </div>
+    );
   }
   if (!isAuthenticated) return <Navigate to="/login" replace />;
   if (requiresAdmin && !isAdmin) return <Navigate to="/" replace />;
@@ -55,12 +65,11 @@ const RouteBoundary: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   <ErrorBoundary showGoHome>{children}</ErrorBoundary>
 );
 
-// 渲染路由列表
-const renderRoutes = (
+// 构造路由元素：抽屉背景层与抽屉内容层共用同一份路由表，避免重复定义
+const buildRouteElements = (
   routes: RouteConfig[],
   isAuthenticated: boolean,
   isAdmin: boolean,
-  LayoutComponent: React.ComponentType<{ children: React.ReactNode }> | null,
   isAuthLoading?: boolean
 ) => {
   const routeElements = routes.map((route) => (
@@ -127,7 +136,7 @@ const renderRoutes = (
     </>
   );
 
-  const content = (
+  return (
     <>
       {routeElements}
       {isAuthenticated ? (
@@ -141,18 +150,33 @@ const renderRoutes = (
       )}
     </>
   );
+};
 
-  return LayoutComponent ? (
-    <LayoutComponent>
-      <Suspense fallback={<div className="flex items-center justify-center h-full"><LoadingSpinner size="md" /></div>}>
-        <Routes>{content}</Routes>
-      </Suspense>
-    </LayoutComponent>
-  ) : (
-    <Suspense fallback={<div className="flex items-center justify-center h-full"><LoadingSpinner size="md" /></div>}>
-      <Routes>{content}</Routes>
+// 渲染路由列表
+const renderRoutes = (
+  routes: RouteConfig[],
+  isAuthenticated: boolean,
+  isAdmin: boolean,
+  LayoutComponent: React.ComponentType<{ children: React.ReactNode }> | null,
+  isAuthLoading?: boolean,
+  locationOverride?: Location
+) => {
+  const content = buildRouteElements(routes, isAuthenticated, isAdmin, isAuthLoading);
+  const isWebRoutes = routes === webRoutes;
+  const renderedRoutes = (
+    <Suspense fallback={
+      <div
+        className="flex items-center justify-center h-full"
+        style={isWebRoutes ? { minHeight: '100vh', background: webLoaderBackground } : undefined}
+      >
+        {isWebRoutes ? <SceneLoader size="lg" /> : <LoadingSpinner size="md" />}
+      </div>
+    }>
+      <Routes location={locationOverride}>{content}</Routes>
     </Suspense>
   );
+
+  return LayoutComponent ? <LayoutComponent>{renderedRoutes}</LayoutComponent> : renderedRoutes;
 };
 
 const TrayNavigationHandler: React.FC = () => {
@@ -206,8 +230,11 @@ const isStandaloneStickyWall = (): boolean => getStandaloneMode() === 'sticky-wa
 const isStandaloneWindow = (): boolean =>
   isStandaloneLogWindow() || isStandaloneReminderPopup() || isStandaloneStickyWall();
 
-function App() {
+function AppContent() {
   const queryClient = useQueryClient();
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  const navigate = useRouterNavigate();
   const { setBaseTheme } = useThemeStore(useShallow((s) => ({ setBaseTheme: s.setBaseTheme })));
   const { setLastSyncTime, setStorageLocation, setSyncEnabled, setSyncModules, setSyncOnStartupEnabled } = useSyncStore(useShallow((s) => ({
     setLastSyncTime: s.setLastSyncTime,
@@ -226,7 +253,107 @@ function App() {
   const [isMobileDevice, setIsMobileDevice] = useState(false);
   // 划词工具条开关：初始化读设置（未落库默认开启），onSettingChanged 实时同步
   const [isSelectionToolbarEnabled, setIsSelectionToolbarEnabled] = useState(true);
+  // Web 端右侧抽屉：点击首页入口只切换抽屉内容，不改变地址栏，所有入口始终可再点击
+  const [drawerBackground, setDrawerBackground] = useState<Location | null>(null);
+  const [drawerPath, setDrawerPath] = useState<string | null>(null);
+  // Web 端登录独立使用居中模态框，不走右侧抽屉
+  const [loginOpen, setLoginOpen] = useState(false);
+  const [loginBackground, setLoginBackground] = useState<Location | null>(null);
+  const drawerHasNavigatedRef = useRef(false);
   const { setVisible, setPosition } = useSidebarStore(useShallow((s) => ({ setVisible: s.setVisible, setPosition: s.setPosition })));
+
+  const openDrawer = useCallback((path: string) => {
+    setDrawerBackground(location);
+    setDrawerPath(path);
+  }, [location]);
+
+  const closeDrawer = useCallback(() => {
+    const bg = drawerBackground;
+    drawerHasNavigatedRef.current = false;
+    setDrawerPath(null);
+    if (bg && location.pathname !== bg.pathname) {
+      // 先恢复背景地址；drawerBackground 保留到地址栏同步后再释放，
+      // 避免中间帧背景层落到抽屉内工具页造成可见跳转
+      navigate(bg.pathname, { replace: true });
+    } else {
+      setDrawerBackground(null);
+    }
+  }, [drawerBackground, location.pathname, navigate]);
+
+  const openLogin = useCallback(() => {
+    setLoginBackground(location.pathname === '/login' ? null : location);
+    setLoginOpen(true);
+  }, [location]);
+
+  const closeLogin = useCallback(() => {
+    setLoginOpen(false);
+    setLoginBackground(null);
+    if (location.pathname === '/login') {
+      navigate('/', { replace: true });
+    }
+  }, [location.pathname, navigate]);
+
+  const drawerContextValue = useMemo<DrawerContextValue>(
+    () => ({
+      open: openDrawer,
+      close: closeDrawer,
+      openLogin,
+      closeLogin,
+      // 直接访问 /login 时背景仍按首页全屏动画呈现，登录以模态框浮于其上
+      background: drawerBackground ?? loginBackground ?? (
+        location.pathname === '/login'
+          ? { ...location, pathname: '/', search: '', hash: '', state: null, key: 'login-home' }
+          : null
+      ),
+      isOverlayOpen: !isElectron() && !isMobileDevice && !isStandaloneWindow()
+        && (loginOpen || location.pathname === '/login' || drawerPath !== null),
+    }),
+    [openDrawer, closeDrawer, openLogin, closeLogin, drawerBackground, loginBackground, location, drawerPath, isMobileDevice, loginOpen]
+  );
+
+  // 登录成功后收起登录模态框（受保护入口重定向 /login 时同样由该分支承接）
+  useEffect(() => {
+    if (!isAuthenticated || (!loginOpen && location.pathname !== '/login')) return;
+    setLoginOpen(false);
+    setLoginBackground(null);
+    setDrawerPath(null);
+    setDrawerBackground(null);
+    drawerHasNavigatedRef.current = false;
+  }, [isAuthenticated, loginOpen, location.pathname]);
+
+  // 抽屉内受保护路由未登录时被重定向到 /login：清理抽屉态，避免关闭登录模态框后再次触发重定向
+  useEffect(() => {
+    if (!drawerPath || location.pathname !== '/login' || loginOpen) return;
+    setDrawerPath(null);
+    setDrawerBackground(null);
+    drawerHasNavigatedRef.current = false;
+  }, [location.pathname, drawerPath, loginOpen]);
+
+  // 抽屉内功能页自行 navigate 时同步抽屉内容并保持背景页；登录由模态框承接
+  useEffect(() => {
+    if (!drawerPath || location.pathname === '/login') return;
+    if (location.pathname !== drawerBackground?.pathname && location.pathname !== drawerPath) {
+      drawerHasNavigatedRef.current = true;
+      setDrawerPath(location.pathname);
+    }
+  }, [location.pathname, drawerPath, drawerBackground]);
+
+  // 抽屉内跳转后按浏览器后退回到首页时收起抽屉
+  useEffect(() => {
+    if (!drawerHasNavigatedRef.current || !drawerBackground) return;
+    if (navigationType === 'POP' && location.pathname === drawerBackground.pathname) {
+      drawerHasNavigatedRef.current = false;
+      setDrawerPath(null);
+      setDrawerBackground(null);
+    }
+  }, [location.pathname, navigationType, drawerBackground]);
+
+  // 关闭抽屉后地址栏已回到背景页，释放背景快照
+  useEffect(() => {
+    if (drawerPath === null && drawerBackground && location.pathname === drawerBackground.pathname) {
+      setDrawerBackground(null);
+    }
+  }, [drawerPath, drawerBackground, location.pathname]);
 
   usePreloadTools();
   useFloatAiActions();
@@ -433,9 +560,13 @@ function App() {
 
   // 只等本地初始化完成；鉴权是网络请求，不能阻塞首屏（首页是公开路由，不依赖登录态）
   if (!isInitialized) {
+    const webInit = !isElectron() && !isMobileDevice;
     return (
-      <div className="min-h-screen flex items-center justify-center bg-surface">
-        <LoadingSpinner size="lg" />
+      <div
+        className="min-h-screen flex items-center justify-center bg-surface"
+        style={webInit ? { background: webLoaderBackground } : undefined}
+      >
+        {webInit ? <SceneLoader size="lg" /> : <LoadingSpinner size="lg" />}
       </div>
     );
   }
@@ -457,11 +588,22 @@ function App() {
   };
 
   const LayoutComponent = getLayoutComponent();
+  const isLoginRoute = isWebApp && location.pathname === '/login';
+  const isLoginModalOpen = isWebApp && !isStandaloneWindow() && (loginOpen || isLoginRoute);
+  const isDrawerOpen = isWebApp && !isStandaloneWindow() && drawerPath !== null && !isLoginModalOpen;
+  const drawerLocation: Location = drawerPath
+    ? { ...location, pathname: drawerPath }
+    : location;
+  const loginLocation: Location = { ...location, pathname: '/login' };
+  const backgroundLocation: Location = drawerBackground ?? loginBackground ?? (
+    isLoginModalOpen
+      ? { ...location, pathname: '/', search: '', hash: '', state: null, key: 'login-home' }
+      : location
+  );
 
   return (
-    <ErrorBoundary>
-      <Router>
-        <NavSearchProvider>
+    <DrawerContext.Provider value={drawerContextValue}>
+      <NavSearchProvider>
           {startupIssue && (
             <div className="flex items-center justify-center gap-3 px-4 py-2 bg-toast-warning-bg text-toast-warning-text text-xs border-b border-toast-warning-border">
               <span>{startupIssue}</span>
@@ -495,7 +637,21 @@ function App() {
                       </Routes>
                     </Suspense>
                   ) : (
-                    renderRoutes(currentRoutes, isAuthenticated, isAdmin || false, LayoutComponent, isLoading)
+                    renderRoutes(currentRoutes, isAuthenticated, isAdmin || false, LayoutComponent, isLoading, backgroundLocation)
+                  )}
+                  {isLoginModalOpen && (
+                    <WebLoginModal onClose={closeLogin}>
+                      <Suspense fallback={<div className="flex items-center justify-center h-full"><LoadingSpinner size="md" /></div>}>
+                        <Routes location={loginLocation}>{buildRouteElements(currentRoutes, isAuthenticated, isAdmin || false, isLoading)}</Routes>
+                      </Suspense>
+                    </WebLoginModal>
+                  )}
+                  {isDrawerOpen && (
+                    <WebDrawer>
+                      <Suspense fallback={<div className="flex items-center justify-center h-full"><LoadingSpinner size="md" /></div>}>
+                        <Routes location={drawerLocation}>{buildRouteElements(currentRoutes, isAuthenticated, isAdmin || false, isLoading)}</Routes>
+                      </Suspense>
+                    </WebDrawer>
                   )}
                   <Toast />
                   {isDesktopApp && !isStandaloneWindow() && (
@@ -506,7 +662,16 @@ function App() {
               }
             />
           </Routes>
-        </NavSearchProvider>
+      </NavSearchProvider>
+    </DrawerContext.Provider>
+  );
+}
+
+function App() {
+  return (
+    <ErrorBoundary>
+      <Router>
+        <AppContent />
       </Router>
     </ErrorBoundary>
   );

@@ -1,0 +1,177 @@
+/* 听海 Seawatch 舞台：按 doc/资料/听海/index.html §2 移植，全部类名 / 关键帧限定 .sw- / sw- */
+
+.sw-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: #0a1420;
+}
+
+.sw-sky {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, var(--lf-sky-1) 0%, var(--lf-sky-2) 52%, var(--lf-sky-3) 82%);
+}
+
+.sw-stars { position: absolute; inset: 0; opacity: var(--lf-night, 0); transition: opacity .6s linear; }
+.sw-stars i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: #fff7e8;
+  animation: sw-twinkle 5s ease-in-out infinite alternate;
+}
+.sw-stars i:nth-child(2) { animation-duration: 7s; animation-delay: -2s; }
+.sw-stars i:nth-child(3) { animation-duration: 9s; animation-delay: -4s; }
+@keyframes sw-twinkle { from { opacity: .25; } to { opacity: 1; } }
+
+/* 贯穿全程的太阳：自海面升起、过中天、落回海面 */
+.sw-sun-wrap {
+  position: absolute;
+  left: 44%;
+  top: 48%;
+  width: min(30rem, 60vw);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  will-change: transform, opacity;
+}
+.sw-sun-halo {
+  position: absolute;
+  inset: -42%;
+  border-radius: 50%;
+  mix-blend-mode: screen;
+  background: radial-gradient(circle, rgba(255, 236, 196, .56) 0%, rgba(255, 188, 124, .30) 26%, rgba(244, 140, 102, .12) 52%, transparent 74%);
+  filter: blur(18px);
+  animation: sw-sunBreathe 9s ease-in-out infinite alternate;
+}
+@keyframes sw-sunBreathe { from { opacity: .78; transform: scale(1); } to { opacity: 1; transform: scale(1.07); } }
+.sw-sun-rays {
+  position: absolute;
+  inset: -72%;
+  border-radius: 50%;
+  mix-blend-mode: screen;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 224, 168, .15) 0deg 5deg, transparent 5deg 19deg);
+  -webkit-mask-image: radial-gradient(circle, #000 6%, transparent 60%);
+  mask-image: radial-gradient(circle, #000 6%, transparent 60%);
+  filter: blur(7px);
+  animation: sw-raySpin 120s linear infinite;
+  opacity: calc(.25 + .75 * var(--lf-sunlit, .35));
+}
+@keyframes sw-raySpin { to { transform: rotate(360deg); } }
+.sw-sun-disc {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 24%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle at 46% 44%, #fffdf4 0%, #fff0c6 46%, #ffc474 78%, #f0985c 100%);
+  box-shadow: 0 0 3rem rgba(255, 214, 150, .9), 0 0 7rem rgba(255, 168, 110, .55), 0 0 14rem rgba(244, 140, 104, .30);
+}
+
+.sw-god-rays {
+  position: absolute;
+  left: -24%;
+  top: -32%;
+  width: 150%;
+  height: 132%;
+  pointer-events: none;
+  background: conic-gradient(from 200deg at 44% 42%, transparent 0 18deg, rgba(255, 232, 186, .09) 22deg, transparent 30deg, transparent 48deg, rgba(255, 232, 186, .07) 52deg, transparent 60deg);
+  filter: blur(10px);
+  mix-blend-mode: screen;
+  opacity: calc(.15 + .7 * var(--lf-sunlit, .35));
+}
+
+/* 远景岛屿与中景岛礁：随滚动视差 */
+.sw-layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; will-change: transform; transform-origin: 50% 60%; }
+.sw-layer svg { display: block; width: 100%; height: 100%; }
+#sw-isle-far { filter: blur(1.4px); }
+#sw-reef-fore { filter: blur(1.2px); }
+
+/* 分层海雾带：雾色跟随章节令牌 */
+.sw-haze { position: absolute; left: -10%; right: -10%; bottom: 38vh; height: 48vh; pointer-events: none; background: radial-gradient(75% 100% at 50% 100%, rgba(var(--lf-haze), .24), transparent 72%); }
+.sw-fogband {
+  position: absolute;
+  left: -12%;
+  right: -12%;
+  height: 22vh;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(var(--lf-haze), .13) 48%, transparent);
+  filter: blur(12px);
+  animation: sw-fogdrift 40s ease-in-out infinite alternate;
+}
+.sw-fogband--1 { bottom: 40vh; }
+.sw-fogband--2 { bottom: 26vh; animation-duration: 56s; animation-direction: alternate-reverse; opacity: .75; }
+@keyframes sw-fogdrift { from { transform: translate3d(-4%, 0, 0); } to { transform: translate3d(5%, 1.2vh, 0); } }
+
+/* 海面主引擎与浮光斑 */
+.sw-sea,
+.sw-boats,
+.sw-surf,
+.sw-birds,
+.sw-motes { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sw-motes { mix-blend-mode: screen; }
+.sw-orbs { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; }
+.sw-orb {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  width: var(--orb-size);
+  height: var(--orb-size);
+  left: var(--orb-x);
+  top: var(--orb-y);
+  background: radial-gradient(circle, var(--orb-core) 0%, var(--orb-edge) 46%, transparent 72%);
+  filter: blur(6px);
+  animation: sw-floatOrb var(--orb-dur, 18s) ease-in-out infinite alternate;
+  animation-delay: var(--orb-delay, 0s);
+}
+@keyframes sw-floatOrb { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(var(--orb-dx, 14px), -14px, 0) scale(1.14); } }
+
+/* 入夜灯塔光：顶点锚定灯室，体积光锥斜射海面 */
+.sw-beacon { position: absolute; inset: 0; pointer-events: none; opacity: var(--lf-night, 0); transition: opacity .6s linear; }
+.sw-beacon__canvas { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: screen; }
+
+/* 章节氛围图案 */
+.sw-scenes { position: absolute; inset: 0; pointer-events: none; }
+.sw-scene {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  will-change: opacity;
+  animation: sw-scDrift var(--sc-dur, 36s) ease-in-out infinite alternate;
+}
+.sw-scene svg { width: 100%; height: 100%; }
+@keyframes sw-scDrift { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(0, -10px, 0) scale(1.012); } }
+
+/* 极细颗粒打散渐变 + 暗角 */
+.sw-grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: .05;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+.sw-vignette { position: absolute; inset: 0; z-index: 4; background: radial-gradient(120% 90% at 50% 44%, transparent 50%, rgba(4, 10, 20, .58) 100%); }
+
+@media (max-width: 760px) {
+  .sw-beacon { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sw-layer,
+  .sw-scene,
+  .sw-fogband,
+  .sw-orb,
+  .sw-stars i { animation: none !important; transform: none !important; }
+  .sw-sun-wrap { transform: translate(-50%, -50%) !important; }
+  .sw-sun-halo,
+  .sw-sun-rays { animation: none !important; }
+}
