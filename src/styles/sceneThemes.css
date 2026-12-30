@@ -1,0 +1,208 @@
+/* ═══════════════════════════════════════════════════════════
+   八套场景主题的唯一色板真源（Web 首页 .web-home / 手机端 .mobile-shell 共用）
+   仅声明 --lf-* 令牌；Web 专属组件覆写留在 WebHome.css，手机端映射留在 mobileSceneTokens.css
+   ═══════════════════════════════════════════════════════════ */
+
+:is(.web-home, .mobile-shell) {
+  --lf-font-display: "Cormorant Garamond", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  --lf-font-body: "Inter", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --lf-sky-1: rgb(10, 26, 40);
+  --lf-sky-2: rgb(22, 62, 60);
+  --lf-sky-3: rgb(46, 96, 68);
+  --lf-stars: .35;
+  --lf-haze: 188, 236, 222;
+  --lf-moon-x: 0px;
+  --lf-moon-y: 0px;
+
+  --lf-ink: #eaf4ec;
+  --lf-ink-muted: #b9cfc2;
+  --lf-glow: #f6d27a;
+  --lf-glow-soft: #ffe9b0;
+  --lf-spirit: #7ff0c4;
+  --lf-glass: rgba(6, 18, 17, .58);
+  --lf-glass-strong: rgba(6, 18, 17, .82);
+  --lf-glass-border: rgba(190, 255, 220, .16);
+  --lf-focus: #ffe9b0;
+
+  --lf-title-bg: linear-gradient(180deg, #fff8e2 10%, var(--lf-glow) 55%, #bfe9d6 100%);
+  --lf-btn-primary-bg: linear-gradient(180deg, #ffe9b0, #f6d27a 55%, #e0a94a);
+  --lf-btn-primary-text: #1c1405;
+
+  --lf-space-1: .5rem;
+  --lf-space-2: 1rem;
+  --lf-space-3: 1.5rem;
+  --lf-space-4: 2rem;
+  --lf-space-5: 3rem;
+
+  --lf-ease-out: cubic-bezier(.22, .8, .28, 1);
+  --lf-dur-1: 180ms;
+  --lf-dur-2: 320ms;
+  --lf-dur-3: 700ms;
+  --lf-radius-lg: 1.5rem;
+  --lf-radius-md: .9rem;
+}
+
+/* ── 雪境 ── */
+:is(.web-home, .mobile-shell)[data-scene-theme="snowmirror"] {
+  --lf-sky-1: rgb(14, 26, 52);
+  --lf-sky-2: rgb(38, 64, 98);
+  --lf-sky-3: rgb(96, 126, 158);
+  --lf-stars: .42;
+  --lf-haze: 206, 228, 248;
+  --lf-ink: #eef6ff;
+  --lf-ink-muted: #bdd0e6;
+  --lf-glow: #ffd08a;
+  --lf-glow-soft: #fff0d4;
+  --lf-spirit: #a8e4ff;
+  --lf-glass: rgba(9, 20, 38, .58);
+  --lf-glass-strong: rgba(9, 20, 38, .84);
+  --lf-glass-border: rgba(198, 232, 255, .16);
+  --lf-focus: #d8f2ff;
+  --lf-title-bg: linear-gradient(180deg, #ffffff 10%, #e2f2ff 48%, #a8d8ff 100%);
+  --lf-btn-primary-bg: linear-gradient(180deg, #fff0d4, #ffd08a 55%, #e8a756);
+  --lf-btn-primary-text: #241704;
+}
+
+/* ── 晨曦 ── */
+:is(.web-home, .mobile-shell)[data-scene-theme="daybreak"] {
+  --lf-sky-1: rgb(12, 16, 38);
+  --lf-sky-2: rgb(34, 36, 68);
+  --lf-sky-3: rgb(96, 70, 82);
+  --lf-stars: .68;
+  --lf-haze: 196, 186, 216;
+  --lf-warmth: 0;
+  --lf-ink: #fff6ea;
+  --lf-ink-muted: #e2d0c2;
+  --lf-glow: #ffc978;
+  --lf-glow-soft: #fff0d0;
+  --lf-spirit: #f4a998;
+  --lf-glass: rgba(20, 16, 26, .56);
+  --lf-glass-strong: rgba(16, 13, 22, .86);
+  --lf-glass-border: rgba(255, 226, 186, .17);
+  --lf-focus: #ffe2ad;
+  --lf-title-bg: linear-gradient(180deg, #fffaf0 10%, #ffe2ae 48%, #f3a868 100%);
+  --lf-btn-primary-bg: linear-gradient(180deg, #fff3d6, #ffc978 55%, #e89858);
+  --lf-btn-primary-text: #2b1a0c;
+}
+
+/* ── 听海 ── */
+:is(.web-home, .mobile-shell)[data-scene-theme="seawatch"] {
+  --lf-sky-1: rgb(26, 42, 60);
+  --lf-sky-2: rgb(64, 90, 108);
+  --lf-sky-3: rgb(148, 166, 168);
+  --lf-sea-1: rgb(52, 84, 102);
+  --lf-sea-2: rgb(32, 64, 84);
+  --lf-sea-3: rgb(16, 40, 58);
+  --lf-stars: 0;
+  --lf-haze: 188, 204, 208;
+  --lf-sunlit: .35;
+  --lf-gold: .30;
+  --lf-night: 0;
+  --lf-ink: #f4f8f8;
+  --lf-ink-muted: #cbdce0;
+  --lf-glow: #ffd08a;
+  --lf-glow-soft: #fff0d2;
+  --lf-spirit: #9fe0e0;
+  --lf-glass: rgba(12, 26, 38, .56);
+  --lf-glass-strong: rgba(9, 20, 30, .86);
+  --lf-glass-border: rgba(196, 228, 232, .17);
+  --lf-focus: #ffe2ad;
+  --lf-title-bg: linear-gradient(180deg, #fffaf2 10%, #f2e7da 52%, #cfe3e4 100%);
+  --lf-btn-primary-bg: linear-gradient(135deg, #ffd79a, #f2ab6c);
+  --lf-btn-primary-text: #241a12;
+}
+
+/* ── 遨游 ── */
+:is(.web-home, .mobile-shell)[data-scene-theme="voyage"] {
+  --lf-sky-1: rgb(7, 11, 22);
+  --lf-sky-2: rgb(14, 24, 46);
+  --lf-sky-3: rgb(28, 44, 78);
+  --lf-stars: 0;
+  --lf-warp: 0;
+  --lf-ink: #f8fafc;
+  --lf-ink-muted: #c3d2e8;
+  --lf-glow: #ffd49a;
+  --lf-glow-soft: #fff2d8;
+  --lf-spirit: #7ab8ff;
+  --lf-glass: rgba(9, 15, 32, .56);
+  --lf-glass-strong: rgba(6, 10, 24, .88);
+  --lf-glass-border: rgba(150, 190, 240, .18);
+  --lf-focus: #a9d2ff;
+  --lf-font-hud: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --lf-title-bg: linear-gradient(180deg, #fffaf2 10%, #f4e9dc 52%, #c8dcf8 100%);
+  --lf-btn-primary-bg: linear-gradient(135deg, #ffe0ad, #f2b26c);
+  --lf-btn-primary-text: #241a12;
+}
+
+/* ── 风暴 ── */
+:is(.web-home, .mobile-shell)[data-scene-theme="storm"] {
+  --lf-sky-1: rgb(9, 16, 26);
+  --lf-sky-2: rgb(17, 29, 42);
+  --lf-sky-3: rgb(30, 45, 58);
+  --lf-storm: 0;
+  --lf-clear: 0;
+  --lf-flash: 0;
+  --lf-stars: 0;
+  --lf-ink: #f2f7fb;
+  --lf-ink-muted: #bed0de;
+  --lf-glow: #a8e4ff;
+  --lf-glow-soft: #e2f5ff;
+  --lf-spirit: #8fc4e8;
+  --lf-glass: rgba(10, 18, 28, .58);
+  --lf-glass-strong: rgba(6, 12, 20, .88);
+  --lf-glass-border: rgba(150, 196, 224, .20);
+  --lf-focus: #bfe6ff;
+  --lf-font-hud: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --lf-title-bg: linear-gradient(180deg, #f6fbff 10%, #e2f5ff 48%, #a8d8ff 100%);
+  --lf-btn-primary-bg: linear-gradient(135deg, #c8eeff, #8fcbe8);
+  --lf-btn-primary-text: #0b1c28;
+}
+
+/* ── 繁花 ── */
+:is(.web-home, .mobile-shell)[data-scene-theme="bloom"] {
+  --lf-sky-1: rgb(104, 184, 238);
+  --lf-sky-2: rgb(176, 222, 248);
+  --lf-sky-3: rgb(244, 244, 232);
+  --lf-bloom: 0;
+  --lf-warm: 0;
+  --lf-stars: 0;
+  --lf-ink: #2b2230;
+  --lf-ink-muted: #5a4b5a;
+  --lf-glow: #c93d78;
+  --lf-glow-soft: #fff0f6;
+  --lf-spirit: #d9488a;
+  --lf-glass: rgba(255, 252, 250, .72);
+  --lf-glass-strong: rgba(255, 250, 248, .92);
+  --lf-glass-border: rgba(196, 142, 168, .28);
+  --lf-focus: #b8326e;
+  --lf-title-shadow: drop-shadow(0 1px 1px rgba(255, 250, 246, .80)) drop-shadow(0 .25rem .75rem rgba(201, 61, 120, .14));
+  --lf-font-hud: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --lf-title-bg: linear-gradient(180deg, #f79ac4 4%, #ec639f 38%, #c93d78 72%, #9b2b61 100%);
+  --lf-btn-primary-bg: linear-gradient(135deg, #e85c96, #c93d78);
+  --lf-btn-primary-text: #fff;
+}
+
+/* ── 江南 ── */
+:is(.web-home, .mobile-shell)[data-scene-theme="jiangnan"] {
+  --lf-sky-1: rgb(184, 204, 204);
+  --lf-sky-2: rgb(214, 226, 222);
+  --lf-sky-3: rgb(241, 238, 228);
+  --lf-rain: 1;
+  --lf-dusk: 0;
+  --lf-stars: 0;
+  --lf-ink: #25383c;
+  --lf-ink-muted: #546a6e;
+  --lf-glow: #a63a2e;
+  --lf-glow-soft: #fbf1ea;
+  --lf-spirit: #4e7a76;
+  --lf-glass: rgba(252, 249, 241, .76);
+  --lf-glass-strong: rgba(252, 249, 242, .94);
+  --lf-glass-border: rgba(92, 124, 122, .28);
+  --lf-focus: #a63a2e;
+  --lf-title-shadow: drop-shadow(0 1px 1px rgba(252, 249, 240, .82)) drop-shadow(0 .25rem .75rem rgba(40, 67, 72, .16));
+  --lf-font-hud: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --lf-title-bg: linear-gradient(180deg, #5c7d80 4%, #3d5c60 38%, #284348 72%, #1c3237 100%);
+  --lf-btn-primary-bg: linear-gradient(135deg, #b84436, #963025);
+  --lf-btn-primary-text: #fff;
+}

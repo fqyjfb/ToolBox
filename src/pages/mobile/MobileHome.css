@@ -1,0 +1,73 @@
+/* 手机端首页：仅保留窄屏自适应覆写，序章/分章动画与舞台样式全部复用 WebHome.css 的 .lf-* 体系 */
+
+.mh-home {
+  display: grid;
+  color: var(--lf-ink);
+}
+
+/* ── 窄屏自适应：仅收紧留白与字号，不改变 Web 端动画时序 ── */
+.mobile-shell .lf-chapter {
+  min-height: 0;
+  padding: var(--space-4) var(--space-3);
+}
+.mobile-shell .lf-hero {
+  min-height: calc(100dvh - var(--mobile-bottom-nav-height) - 56px);
+  display: grid;
+  place-items: center;
+  padding: var(--space-4) var(--space-3) var(--space-5);
+}
+.mobile-shell .lf-hero__scrim { height: 42vh; }
+.mobile-shell .lf-hero__inner { width: 100%; }
+.mobile-shell .lf-hero__title { font-size: clamp(3.25rem, 18vw, 5rem); }
+.mobile-shell .lf-hero__latin {
+  font-size: .8rem;
+  letter-spacing: .45em;
+  text-indent: .45em;
+}
+.mobile-shell .lf-hero__tagline { font-size: .875rem; line-height: 1.7; }
+.mobile-shell .lf-hero__search {
+  width: min(86%, 18rem);
+  margin-bottom: var(--space-3);
+}
+.mobile-shell .lf-search-pills { flex-wrap: wrap; justify-content: center; }
+.mobile-shell .lf-search-pill { padding: .3rem .8rem; font-size: .75rem; }
+.mobile-shell .lf-search-wrap { padding: .25rem .4rem .25rem .9rem; }
+.mobile-shell .lf-search-input { padding: .55rem .4rem; font-size: .8125rem; }
+.mobile-shell .lf-search-btn { width: 2.25rem; height: 2.25rem; }
+.mobile-shell .lf-btn { min-height: 2.75rem; padding: .6rem 1.25rem; font-size: .875rem; }
+.mobile-shell .lf-hero .lf-actions { gap: var(--space-2); }
+.mobile-shell .lf-scroll-hint { margin-top: var(--space-4); }
+
+.mobile-shell .lf-card { width: 100%; padding: var(--space-3); }
+.mobile-shell .lf-eyebrow { font-size: .75rem; letter-spacing: .2em; }
+.mobile-shell .lf-chapter h2 {
+  font-size: clamp(1.5rem, 6vw, 2rem);
+  margin: var(--space-1) 0 var(--space-2);
+}
+.mobile-shell .lf-lead { font-size: .8125rem; line-height: 1.7; }
+
+.mobile-shell .lf-news-grid { gap: var(--space-3); margin-top: var(--space-3); }
+.mobile-shell .lf-news-section {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--lf-glass-border);
+}
+.mobile-shell .lf-news-section__head h3 { font-size: 1rem; }
+.mobile-shell .lf-news-list { font-size: .8125rem; }
+.mobile-shell .lf-quote p { font-size: .8125rem; }
+.mobile-shell .lf-quote footer {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: .7rem;
+}
+.mobile-shell .lf-features {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.mobile-shell .lf-feature h3 { font-size: .75rem; }
+.mobile-shell .lf-favorites {
+  margin-top: var(--space-2);
+  padding: var(--space-1);
+}
+.mobile-shell .lf-empty--bordered { margin-top: 0; }

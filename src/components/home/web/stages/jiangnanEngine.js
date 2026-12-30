@@ -5,6 +5,7 @@ export function createJiangnanStage(options) {
   const { root, scroller, onActiveChapterChange } = options;
   const scrollTop = () => (scroller ? scroller.scrollTop : window.scrollY);
   const scrollHeight = () => (scroller ? scroller.scrollHeight : document.documentElement.scrollHeight);
+  const viewHeight = () => (scroller ? scroller.clientHeight : window.innerHeight);
   let lastActive = -1;
   let tickingRaf = 0;
   var lerp = function (a, b, t) { return a + (b - a) * t; };
@@ -2009,11 +2010,12 @@ export function createJiangnanStage(options) {
   /* =========================================================
      9. 滚动驱动：色带 / 烟雨浓度 / 暮色灯火 / 导航高亮
      ========================================================= */
-  var sections = $$('.lf-chapter');
   function update() {
-    var c = chapterFloat(sections, scrollTop(), window.innerHeight);
+    var sections = $$('.lf-chapter');
+    var vh = viewHeight();
+    var c = chapterFloat(sections, scrollTop(), vh);
     setPalette(c);
-    var maxScroll = Math.max(1, scrollHeight() - window.innerHeight);
+    var maxScroll = Math.max(1, scrollHeight() - vh);
     scrollP = clamp(scrollTop() / maxScroll, 0, 1);
     if (reduced) { sp = scrollP; drawStatic(); }
     var active = clamp(Math.round(c), 0, Math.max(0, sections.length - 1));

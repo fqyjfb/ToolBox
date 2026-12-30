@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 
 export type SnowVariant = 'snowmirror' | 'storm' | 'bloom' | 'jiangnan';
 
@@ -149,12 +149,23 @@ const SNOW_OPTIONS: Record<SnowVariant, SnowOptions> = {
 interface SnowfallControllerProps {
   /** 默认雪镜；风暴 / 繁花 / 江南传入对应 variant 复用同一动态导入与生命周期 */
   variant?: SnowVariant;
+  /** 粒子密度倍率：手机端传 0.5 降低 GPU / DOM 开销，Web 端保持默认 1 */
+  densityScale?: number;
 }
 
 /** 雪镜 / 风暴 / 繁花 / 江南飘雪、暴雨、飞瓣与细雨生命周期：卸载时 destroy 清理全部 DOM 与监听 */
-const SnowfallController: React.FC<SnowfallControllerProps> = ({ variant = 'snowmirror' }) => {
+const SnowfallController: React.FC<SnowfallControllerProps> = ({ variant = 'snowmirror', densityScale = 1 }) => {
+  const options = useMemo(() => {
+    const base = SNOW_OPTIONS[variant];
+    if (densityScale === 1) return base;
+    return {
+      ...base,
+      density: base.density !== undefined ? base.density * densityScale : undefined,
+      maxFlakes: base.maxFlakes !== undefined ? Math.round(base.maxFlakes * densityScale) : undefined,
+    };
+  }, [variant, densityScale]);
+
   useEffect(() => {
-    const options = SNOW_OPTIONS[variant];
     const reducedMQ = window.matchMedia('(prefers-reduced-motion: reduce)');
     let cancelled = false;
     let started = false;
@@ -216,7 +227,7 @@ const SnowfallController: React.FC<SnowfallControllerProps> = ({ variant = 'snow
       reducedMQ.removeEventListener?.('change', startOrStop);
       if (started) window.Snow?.destroy();
     };
-  }, [variant]);
+  }, [options, variant]);
 
   return null;
 };

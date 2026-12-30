@@ -1,30 +1,38 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useLayoutEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, Zap, Sun, Cloud, CloudRain, CloudSnow, Clock, ChevronRight } from 'lucide-react';
+import { Clock } from 'lucide-react';
 import { hotNewsApi } from '../../services/hotNews';
 import { loadHomeTools, type HomeToolItem } from '../../utils/homeTools';
 import type { ItNewsItem, AiNewsItem, TodayInHistoryItem } from '../../types/hotNews';
-import { apiService } from '../../services/api';
-import { isWeb } from '../../utils/environment';
-import { getWeatherCity } from '../../utils/weatherLocation';
-import type { WeatherInfo } from '../../types/weather';
-import { localStorageService, STORAGE_KEYS } from '../../services/localStorageService';
 import KubaiIcon from '../../components/ui/KubaiIcon';
 import { TOOL_KUBAI_MAP, FALLBACK_ICON } from '../../utils/kubaiIconMap';
 import FavoritesBar from '../../components/home/shared/FavoritesBar';
+import RevealSection from '../../components/home/shared/RevealSection';
+import NewsSection from '../../components/home/shared/NewsSection';
 import { useHomeFavorites } from '../../hooks/useHomeFavorites';
 import { DISPLAY_LIMITS } from '../../constants/timers';
+import { HERO_COPY, CHAPTER_COPY, SEARCH_ENGINES } from '../../constants/sceneCopy';
+import { useSceneTheme } from '../../components/home/web/webHomeTheme';
+import { HeroTitleFireflies, HeroTitleButterflies } from '../../components/home/web/FireflyIcons';
+import './MobileHome.css';
 
-const searchTypes = [
-  { id: 'baidu', name: '百度', url: 'https://www.baidu.com/s?wd=%s%', placeholder: '百度一下' },
-  { id: 'google', name: 'Google', url: 'https://www.google.com/search?q=%s%', placeholder: 'Google搜索' },
-  { id: 'bing', name: 'Bing', url: 'https://cn.bing.com/search?q=%s%', placeholder: 'Bing搜索' },
-];
+/** kubai-icons 引擎仅接受 #RRGGBB，从当前场景主题的 --lf-spirit 读取，避免复制 8 份色值 */
+const useSceneIconColor = (sceneTheme: string): string => {
+  const [color, setColor] = useState('#7ff0c4');
+  useLayoutEffect(() => {
+    const shell = document.querySelector('.mobile-shell');
+    const raw = shell ? getComputedStyle(shell).getPropertyValue('--lf-spirit').trim() : '';
+    setColor(/^#[0-9a-f]{6}$/i.test(raw) ? raw : '#7ff0c4');
+  }, [sceneTheme]);
+  return color;
+};
 
 const MobileHome: React.FC = () => {
   const navigate = useNavigate();
+  const [sceneTheme] = useSceneTheme();
+  const iconColor = useSceneIconColor(sceneTheme);
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeSearchType, setActiveSearchType] = useState('baidu');
+  const [activeSearchType, setActiveSearchType] = useState<string>(SEARCH_ENGINES[0].id);
   const [homeTools] = useState(() => loadHomeTools());
   const { favorites, handleFavoritesReorder } = useHomeFavorites();
 
@@ -32,400 +40,257 @@ const MobileHome: React.FC = () => {
   const [itNewsData, setItNewsData] = useState<ItNewsItem[] | null>(null);
   const [aiNewsData, setAiNewsData] = useState<AiNewsItem[] | null>(null);
   const [todayInHistoryData, setTodayInHistoryData] = useState<TodayInHistoryItem[] | null>(null);
-  const [weatherData, setWeatherData] = useState<WeatherInfo | null>(null);
-
+  const [newsLoading, setNewsLoading] = useState(true);
   const [expandedNews, setExpandedNews] = useState<string | null>(null);
 
-  const fetchSixtySeconds = useCallback(async () => {
-    try {
-      const data = await hotNewsApi.getSixtySecondsData();
-      if (data) {
-        setSixtySecondsData(data.data.news);
-      }
-    } catch { /* ignore */ }
-  }, []);
-
-  const fetchItNews = useCallback(async () => {
-    try {
-      const data = await hotNewsApi.getItNews();
-      if (data) {
-        setItNewsData(data.data);
-      }
-    } catch { /* ignore */ }
-  }, []);
-
-  const fetchAiNews = useCallback(async () => {
-    try {
-      const data = await hotNewsApi.getAiNews();
-      if (data) {
-        setAiNewsData(data.data.news);
-      }
-    } catch { /* ignore */ }
-  }, []);
-
-  const fetchTodayInHistory = useCallback(async () => {
-    try {
-      const data = await hotNewsApi.getTodayInHistory();
-      if (data) {
-        setTodayInHistoryData(data.data.items);
-      }
-    } catch { /* ignore */ }
-  }, []);
-
-  const fetchWeather = useCallback(async () => {
-    try {
-      let city = localStorageService.getString(STORAGE_KEYS.WEATHER_CITY);
-      if (!city && isWeb()) {
-        city = await getWeatherCity();
-      }
-      if (!city) {
-        city = '南京';
-      }
-      const data = await apiService.getWeather(city);
-      if (data?.data) {
-        setWeatherData(data.data);
-      }
-    } catch { /* ignore */ }
-  }, []);
-
   useEffect(() => {
-    setTimeout(() => {
-      fetchSixtySeconds();
-      fetchItNews();
-      fetchAiNews();
-      fetchTodayInHistory();
-      fetchWeather();
-    }, 0);
-  }, [fetchSixtySeconds, fetchItNews, fetchAiNews, fetchTodayInHistory, fetchWeather]);
+    const controller = new AbortController();
+    const load = async () => {
+      const [sixty, it, ai, history] = await Promise.all([
+        hotNewsApi.getSixtySecondsData({ signal: controller.signal }).catch(() => null),
+        hotNewsApi.getItNews({ signal: controller.signal }).catch(() => null),
+        hotNewsApi.getAiNews({ signal: controller.signal }).catch(() => null),
+        hotNewsApi.getTodayInHistory({ signal: controller.signal }).catch(() => null),
+      ]);
+      if (controller.signal.aborted) return;
+      setSixtySecondsData(sixty?.data.news ?? null);
+      setItNewsData(it?.data ?? null);
+      setAiNewsData(ai?.data.news ?? null);
+      setTodayInHistoryData(history?.data.items ?? null);
+      setNewsLoading(false);
+    };
+    void load();
+    return () => controller.abort();
+  }, []);
 
-  const performSearch = () => {
+  const performSearch = useCallback(() => {
     const query = searchQuery.trim();
     if (!query) return;
-    
-    const currentSearchType = searchTypes.find(type => type.id === activeSearchType);
+    const currentSearchType = SEARCH_ENGINES.find(type => type.id === activeSearchType);
     if (currentSearchType?.url) {
-      const searchUrl = currentSearchType.url.replace('%s%', encodeURIComponent(query));
-      window.open(searchUrl, '_blank');
+      window.open(currentSearchType.url.replace('%s%', encodeURIComponent(query)), '_blank');
     }
-  };
+  }, [searchQuery, activeSearchType]);
 
-  const handleToolClick = (path: string) => {
-    navigate(path);
-  };
+  const toggleExpanded = (key: string) => setExpandedNews(prev => (prev === key ? null : key));
+  const quickTools: HomeToolItem[] = useMemo(
+    () => homeTools.slice(0, DISPLAY_LIMITS.MOBILE_QUICK_TOOLS),
+    [homeTools]
+  );
+  const heroCopy = HERO_COPY[sceneTheme];
+  const chapterCopy = CHAPTER_COPY[sceneTheme];
 
-  const getWeatherIcon = (condition: string) => {
-    const lowerCondition = condition.toLowerCase();
-    if (lowerCondition.includes('晴')) return <Sun className="w-8 h-8 text-yellow-500" />;
-    if (lowerCondition.includes('多云')) return <Cloud className="w-8 h-8 text-yellow-500" />;
-    if (lowerCondition.includes('雨')) return <CloudRain className="w-8 h-8 text-gray-500" />;
-    if (lowerCondition.includes('雪')) return <CloudSnow className="w-8 h-8 text-gray-400" />;
-    return <Cloud className="w-8 h-8 text-gray-400" />;
+  const scrollToNews = () => {
+    document.querySelectorAll<HTMLElement>('.lf-chapter')[1]?.scrollIntoView({ behavior: 'smooth' });
   };
-
-  const quickTools: HomeToolItem[] = homeTools.slice(0, DISPLAY_LIMITS.MOBILE_QUICK_TOOLS);
 
   return (
-    <>
-      <section style={{ marginBottom: 'var(--space-3)' }}>
-        <div className="shadow-sm" style={{ backgroundColor: 'var(--color-card)', borderRadius: 'var(--radius-lg)', padding: 'var(--space-3)', border: '1px solid var(--color-border)' }}>
-          <div className="flex flex-wrap" style={{ gap: 'var(--space-1-5)', marginBottom: 'var(--space-2)' }}>
-            {searchTypes.map((type) => (
-              <button
-                key={type.id}
-                onClick={() => setActiveSearchType(type.id)}
-                className="font-medium transition-all rounded-full"
-                style={{
-                  padding: 'var(--space-1) var(--space-3)',
-                  fontSize: 'var(--text-xs)',
-                  backgroundColor: activeSearchType === type.id ? 'var(--color-text-primary)' : 'var(--color-bg-tertiary)',
-                  color: activeSearchType === type.id ? 'var(--color-bg-primary)' : 'var(--color-text-secondary)',
-                }}
-              >
-                {type.name}
+    <div className="mh-home">
+      {/* 序章：与 Web 端共用 .lf-* 入场、标题聚焦与灵光停栖动画 */}
+      <section className="lf-chapter lf-hero" aria-labelledby="lf-h-hero">
+        <div className="lf-hero__scrim" aria-hidden="true" />
+        <RevealSection className="lf-hero__inner">
+          <div className="lf-hero__search">
+            <div className="lf-search-pills" role="group" aria-label="搜索引擎">
+              {SEARCH_ENGINES.map((type) => (
+                <button
+                  key={type.id}
+                  type="button"
+                  className={`lf-search-pill${activeSearchType === type.id ? ' lf-search-pill--active' : ''}`}
+                  aria-pressed={activeSearchType === type.id}
+                  onClick={() => setActiveSearchType(type.id)}
+                >
+                  {type.name}
+                </button>
+              ))}
+            </div>
+            <div className="lf-search-wrap">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') performSearch(); }}
+                placeholder={SEARCH_ENGINES.find(t => t.id === activeSearchType)?.placeholder || '搜索...'}
+                className="lf-search-input"
+                aria-label={`使用${SEARCH_ENGINES.find(t => t.id === activeSearchType)?.name}搜索`}
+              />
+              <button type="button" className="lf-search-btn" onClick={performSearch} aria-label="搜索">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
+                </svg>
               </button>
-            ))}
+            </div>
           </div>
-          
-          <div className="relative">
-            <Search className="absolute top-1/2 -translate-y-1/2 w-4 h-4" style={{ left: 'var(--space-2)', color: 'var(--color-text-tertiary)' }} />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onKeyPress={(e) => e.key === 'Enter' && performSearch()}
-              placeholder={searchTypes.find(t => t.id === activeSearchType)?.placeholder || '搜索...'}
-              className="w-full outline-none border rounded-xl"
-              style={{
-                paddingLeft: 'var(--space-9)',
-                paddingRight: 'var(--space-4)',
-                paddingTop: 'var(--space-2)',
-                paddingBottom: 'var(--space-2)',
-                backgroundColor: 'var(--color-bg-tertiary)',
-                fontSize: 'var(--text-xs)',
-                color: 'var(--color-text-primary)',
-                borderColor: 'var(--color-border)',
-              }}
-            />
+          <p className="lf-eyebrow">{heroCopy.eyebrow}</p>
+          <div className="lf-hero__title-wrap">
+            <h1 className="lf-hero__title" id="lf-h-hero" data-snow-pile>{heroCopy.title}</h1>
           </div>
-
-          <FavoritesBar favorites={favorites} onReorder={handleFavoritesReorder} />
-        </div>
-      </section>
-
-      {weatherData && (
-        <section style={{ marginBottom: 'var(--space-3)' }}>
-          <button
-            onClick={() => handleToolClick('/tools/weather')}
-            className="w-full shadow-sm flex items-center"
-            style={{ gap: 'var(--space-4)', backgroundColor: 'var(--color-card)', borderRadius: 'var(--radius-lg)', padding: 'var(--space-3)', border: '1px solid var(--color-border)' }}
-          >
-            <div>
-              {getWeatherIcon(weatherData.weather?.condition || '')}
-            </div>
-            <div className="flex-1">
-              <div className="flex items-baseline" style={{ gap: 'var(--space-1)' }}>
-                <span className="font-bold" style={{ fontSize: 'var(--text-2xl)', color: 'var(--color-text-primary)' }}>
-                  {weatherData.weather?.temperature ?? '--'}
-                </span>
-                <span style={{ color: 'var(--color-text-tertiary)' }}>°C</span>
-              </div>
-              <div className="flex items-center" style={{ gap: 'var(--space-2)', fontSize: 'var(--text-xs)', color: 'var(--color-text-tertiary)' }}>
-                <span>{weatherData.location?.city || '未知城市'}</span>
-                <span>·</span>
-                <span>{weatherData.weather?.condition || '未知'}</span>
-              </div>
-            </div>
-            <ChevronRight className="w-5 h-5" style={{ color: 'var(--color-text-tertiary)' }} />
-          </button>
-        </section>
-      )}
-
-      <section style={{ marginBottom: 'var(--space-3)' }}>
-        <div className="shadow-sm" style={{ backgroundColor: 'var(--color-card)', borderRadius: 'var(--radius-lg)', padding: 'var(--space-3)', border: '1px solid var(--color-border)' }}>
-          <div className="flex items-center justify-between" style={{ marginBottom: 'var(--space-2)' }}>
-            <div className="flex items-center" style={{ gap: 'var(--space-2)' }}>
-              <Zap className="w-5 h-5" style={{ color: 'var(--color-accent)' }} />
-              <h2 className="font-semibold" style={{ color: 'var(--color-text-primary)' }}>快捷工具</h2>
-            </div>
-            <button
-                onClick={() => navigate('/tools')}
-                className="flex items-center"
-                style={{ gap: 'var(--space-1)', fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)' }}
-              >
-                更多 <ChevronRight className="w-3 h-3" />
+          <p className="lf-hero__latin">TOOLBOX WEB</p>
+          <p className="lf-hero__tagline">{heroCopy.tagline}</p>
+          <div className="lf-actions">
+            <button type="button" className="lf-btn lf-btn--primary" onClick={() => navigate('/tools')}>
+              {heroCopy.primary}
+            </button>
+            <button type="button" className="lf-btn lf-btn--ghost" onClick={() => navigate('/nav')}>
+              打开导航
             </button>
           </div>
-          
-          <div className="grid grid-cols-3" style={{ gap: 'var(--space-2)' }}>
-            {quickTools.map((tool) => {
-              const kubaiName = TOOL_KUBAI_MAP[tool.id] || FALLBACK_ICON;
-              return (
-                <button
-                  key={tool.id}
-                  onClick={() => handleToolClick(tool.path)}
-                  className="flex flex-col items-center"
-                  style={{ gap: 'var(--space-1)', padding: 'var(--space-2)' }}
-                >
-                  <div
-                    className="rounded-xl flex items-center justify-center"
-                    style={{ width: 'calc(var(--space-5) * 1.4)', height: 'calc(var(--space-5) * 1.4)', backgroundColor: tool.color }}
-                  >
-                    <KubaiIcon name={kubaiName} color={tool.color} size={24} />
-                  </div>
-                  <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)' }}>{tool.name}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+          <button type="button" className="lf-scroll-hint" onClick={scrollToNews} aria-label="向下滚动到热点资讯">
+            <i aria-hidden="true" />向下滚动
+          </button>
+          {sceneTheme === 'lumina' && <HeroTitleFireflies />}
+          {sceneTheme === 'bloom' && <HeroTitleButterflies />}
+        </RevealSection>
       </section>
 
-      <section style={{ marginBottom: 'var(--space-3)' }}>
-        <div className="shadow-sm" style={{ backgroundColor: 'var(--color-card)', borderRadius: 'var(--radius-lg)', padding: 'var(--space-3)', border: '1px solid var(--color-border)' }}>
-          <div className="flex items-center justify-between" style={{ marginBottom: 'var(--space-2)' }}>
-            <h2 className="font-semibold" style={{ color: 'var(--color-text-primary)' }}>60秒速览</h2>
-            {sixtySecondsData && sixtySecondsData.length > 4 && (
-              <button
-                onClick={() => setExpandedNews(expandedNews === 'sixtySeconds' ? null : 'sixtySeconds')}
-                className="flex items-center"
-                style={{ gap: 'var(--space-1)', fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)' }}
-              >
-                {expandedNews === 'sixtySeconds' ? '收起' : '更多'}
-                <ChevronRight className={`w-3 h-3 transition-transform ${expandedNews === 'sixtySeconds' ? 'rotate-90' : ''}`} />
-              </button>
-            )}
-          </div>
-          
-          {sixtySecondsData?.length ? (
-            <div style={{ gap: 'var(--space-2)' }}>
-              {(expandedNews === 'sixtySeconds' ? sixtySecondsData : sixtySecondsData.slice(0, DISPLAY_LIMITS.MOBILE_SIXTY_SECONDS_NEWS)).map((news, index) => (
-                <div
-                  key={index}
-                  className="flex items-start rounded-lg"
-                  style={{ gap: 'var(--space-2)', padding: 'var(--space-2)', backgroundColor: 'var(--color-bg-tertiary)' }}
+      {/* 第一章：热点资讯 */}
+      <section className="lf-chapter lf-chapter--news" aria-labelledby="lf-h-1">
+        <RevealSection>
+          <article className="lf-card lf-card--news">
+              <p className="lf-eyebrow">第一章 · Chapter I</p>
+              <h2 id="lf-h-1">{chapterCopy.news.title}</h2>
+              <p className="lf-lead">{chapterCopy.news.lead}</p>
+              <div className="lf-news-grid">
+                <NewsSection
+                  title="60 秒速览"
+                  loading={newsLoading}
+                  hasMore={(sixtySecondsData?.length ?? 0) > DISPLAY_LIMITS.MOBILE_SIXTY_SECONDS_NEWS}
+                  expanded={expandedNews === 'sixtySeconds'}
+                  onToggle={() => toggleExpanded('sixtySeconds')}
                 >
-                  <span className="flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-xs font-medium" style={{ backgroundColor: 'var(--color-bg-secondary)', color: 'var(--color-text-secondary)' }}>
-                    {index + 1}
-                  </span>
-                  <p className="flex-1" style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)' }}>{news}</p>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="flex items-center justify-center" style={{ padding: 'var(--space-4)' }}>
-              <div className="flex" style={{ gap: 'var(--space-1-5)' }}>
-                <div className="w-2 h-2 rounded-full animate-bounce" style={{ backgroundColor: 'var(--color-text-secondary)' }}></div>
-                <div className="w-2 h-2 rounded-full animate-bounce" style={{ backgroundColor: 'var(--color-text-secondary)', animationDelay: 'var(--duration-bounce-delay)' }}></div>
-                <div className="w-2 h-2 rounded-full animate-bounce" style={{ backgroundColor: 'var(--color-text-secondary)', animationDelay: 'calc(var(--duration-bounce-delay) * 2)' }}></div>
+                  {sixtySecondsData?.length ? (
+                    <ol className="lf-news-list">
+                      {(expandedNews === 'sixtySeconds' ? sixtySecondsData : sixtySecondsData.slice(0, DISPLAY_LIMITS.MOBILE_SIXTY_SECONDS_NEWS)).map((news, index) => (
+                        <li key={index}><span className="lf-news-index">{index + 1}</span><span>{news}</span></li>
+                      ))}
+                    </ol>
+                  ) : <p className="lf-empty">暂无数据</p>}
+                </NewsSection>
+
+                <NewsSection
+                  title="科技资讯"
+                  loading={newsLoading}
+                  hasMore={(itNewsData?.length ?? 0) > DISPLAY_LIMITS.MOBILE_IT_NEWS}
+                  expanded={expandedNews === 'itNews'}
+                  onToggle={() => toggleExpanded('itNews')}
+                >
+                  {itNewsData?.length ? (
+                    <div className="lf-quotes">
+                      {(expandedNews === 'itNews' ? itNewsData : itNewsData.slice(0, DISPLAY_LIMITS.MOBILE_IT_NEWS)).map((news, index) => (
+                        <button key={index} type="button" className="lf-quote" onClick={() => window.open(news.link, '_blank')}>
+                          <p>{news.title}</p>
+                          {news.created && <footer><Clock className="w-3 h-3" />{news.created}</footer>}
+                        </button>
+                      ))}
+                    </div>
+                  ) : <p className="lf-empty">暂无数据</p>}
+                </NewsSection>
+
+                <NewsSection
+                  title="历史今天"
+                  loading={newsLoading}
+                  hasMore={(todayInHistoryData?.length ?? 0) > DISPLAY_LIMITS.MOBILE_TODAY_IN_HISTORY}
+                  expanded={expandedNews === 'todayInHistory'}
+                  onToggle={() => toggleExpanded('todayInHistory')}
+                >
+                  {todayInHistoryData?.length ? (
+                    <ol className="lf-news-list">
+                      {(expandedNews === 'todayInHistory' ? todayInHistoryData : todayInHistoryData.slice(0, DISPLAY_LIMITS.MOBILE_TODAY_IN_HISTORY)).map((item, index) => (
+                        <li key={index}>
+                          <span className="lf-news-index">{index + 1}</span>
+                          <button type="button" className="lf-news-link" onClick={() => item.link && window.open(item.link, '_blank')}>
+                            <span>{item.year ? `${item.year} · ` : ''}{item.title}</span>
+                            {item.description && <small>{item.description}</small>}
+                          </button>
+                        </li>
+                      ))}
+                    </ol>
+                  ) : <p className="lf-empty">暂无数据</p>}
+                </NewsSection>
+
+                <NewsSection
+                  title="AI 资讯"
+                  loading={newsLoading}
+                  hasMore={(aiNewsData?.length ?? 0) > DISPLAY_LIMITS.AI_NEWS}
+                  expanded={expandedNews === 'aiNews'}
+                  onToggle={() => toggleExpanded('aiNews')}
+                >
+                  {aiNewsData?.length ? (
+                    <div className="lf-quotes">
+                      {(expandedNews === 'aiNews' ? aiNewsData : aiNewsData.slice(0, DISPLAY_LIMITS.AI_NEWS)).map((news, index) => (
+                        <button key={index} type="button" className="lf-quote" onClick={() => window.open(news.link, '_blank')}>
+                          <p>{news.title}</p>
+                          <footer>{news.source}</footer>
+                        </button>
+                      ))}
+                    </div>
+                  ) : <p className="lf-empty">暂无数据</p>}
+                </NewsSection>
               </div>
-            </div>
-          )}
-        </div>
+          </article>
+        </RevealSection>
       </section>
 
-      <section style={{ marginBottom: 'var(--space-3)' }}>
-        <div className="shadow-sm" style={{ backgroundColor: 'var(--color-card)', borderRadius: 'var(--radius-lg)', padding: 'var(--space-3)', border: '1px solid var(--color-border)' }}>
-          <div className="flex items-center justify-between" style={{ marginBottom: 'var(--space-2)' }}>
-            <h2 className="font-semibold" style={{ color: 'var(--color-text-primary)' }}>科技资讯</h2>
-            {itNewsData && itNewsData.length > 4 && (
-              <button
-                onClick={() => setExpandedNews(expandedNews === 'itNews' ? null : 'itNews')}
-                className="flex items-center"
-                style={{ gap: 'var(--space-1)', fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)' }}
-              >
-                {expandedNews === 'itNews' ? '收起' : '更多'}
-                <ChevronRight className={`w-3 h-3 transition-transform ${expandedNews === 'itNews' ? 'rotate-90' : ''}`} />
-              </button>
-            )}
-          </div>
-          
-          {itNewsData?.length ? (
-            <div style={{ gap: 'var(--space-3)' }}>
-              {(expandedNews === 'itNews' ? itNewsData : itNewsData.slice(0, DISPLAY_LIMITS.MOBILE_IT_NEWS)).map((news, index) => (
-                <div
-                  key={index}
-                  className="flex items-center"
-                  style={{ gap: 'var(--space-3)' }}
-                  onClick={() => window.open(news.link, '_blank')}
-                >
-                  <div className="flex-1">
-                    <h3 className="font-medium line-clamp-2" style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-primary)' }}>{news.title}</h3>
-                    <p className="flex items-center" style={{ gap: 'var(--space-1)', fontSize: 'var(--text-xs)', color: 'var(--color-text-tertiary)', marginTop: 'var(--space-1)' }}>
-                      <Clock className="w-3 h-3" />
-                      {news.created}
-                    </p>
-                  </div>
-                  <ChevronRight className="w-4 h-4" style={{ color: 'var(--color-text-tertiary)' }} />
-                </div>
+      {/* 第二章：效率工具 */}
+      <section className="lf-chapter" aria-labelledby="lf-h-2">
+        <RevealSection>
+          <article className="lf-card">
+            <p className="lf-eyebrow">第二章 · Chapter II</p>
+            <h2 id="lf-h-2">{chapterCopy.tools.title}</h2>
+            <p className="lf-lead">{chapterCopy.tools.lead}</p>
+            <ul className="lf-features">
+              {quickTools.map((tool) => (
+                <li key={tool.id}>
+                  <button type="button" className="lf-feature lf-feature--btn" onClick={() => navigate(tool.path)}>
+                    <span className="lf-feature__icon">
+                      <KubaiIcon name={TOOL_KUBAI_MAP[tool.id] || FALLBACK_ICON} color={iconColor} size={28} />
+                    </span>
+                    <h3>{tool.name}</h3>
+                  </button>
+                </li>
               ))}
-            </div>
-          ) : (
-            <div className="flex items-center justify-center" style={{ padding: 'var(--space-4)' }}>
-              <div className="flex" style={{ gap: 'var(--space-1-5)' }}>
-                <div className="w-2 h-2 rounded-full animate-bounce" style={{ backgroundColor: 'var(--color-text-secondary)' }}></div>
-                <div className="w-2 h-2 rounded-full animate-bounce" style={{ backgroundColor: 'var(--color-text-secondary)', animationDelay: 'var(--duration-bounce-delay)' }}></div>
-                <div className="w-2 h-2 rounded-full animate-bounce" style={{ backgroundColor: 'var(--color-text-secondary)', animationDelay: 'calc(var(--duration-bounce-delay) * 2)' }}></div>
-              </div>
-            </div>
-          )}
-        </div>
+            </ul>
+          </article>
+        </RevealSection>
       </section>
 
-      <section style={{ marginBottom: 'var(--space-3)' }}>
-        <div className="shadow-sm" style={{ backgroundColor: 'var(--color-card)', borderRadius: 'var(--radius-lg)', padding: 'var(--space-3)', border: '1px solid var(--color-border)' }}>
-          <div className="flex items-center justify-between" style={{ marginBottom: 'var(--space-2)' }}>
-            <h2 className="font-semibold" style={{ color: 'var(--color-text-primary)' }}>历史今天</h2>
-            {todayInHistoryData && todayInHistoryData.length > 4 && (
-              <button
-                onClick={() => setExpandedNews(expandedNews === 'todayInHistory' ? null : 'todayInHistory')}
-                className="flex items-center"
-                style={{ gap: 'var(--space-1)', fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)' }}
-              >
-                {expandedNews === 'todayInHistory' ? '收起' : '更多'}
-                <ChevronRight className={`w-3 h-3 transition-transform ${expandedNews === 'todayInHistory' ? 'rotate-90' : ''}`} />
-              </button>
-            )}
-          </div>
-          
-          {todayInHistoryData?.length ? (
-            <div style={{ gap: 'var(--space-2)' }}>
-              {(expandedNews === 'todayInHistory' ? todayInHistoryData : todayInHistoryData.slice(0, DISPLAY_LIMITS.MOBILE_TODAY_IN_HISTORY)).map((item, index) => (
-                <div
-                  key={index}
-                  className="flex items-start rounded-lg"
-                  style={{ gap: 'var(--space-2)', padding: 'var(--space-2)', backgroundColor: 'var(--color-bg-tertiary)' }}
-                  onClick={() => item.link && window.open(item.link, '_blank')}
-                >
-                  <span className="flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-xs font-medium" style={{ backgroundColor: 'var(--color-bg-secondary)', color: 'var(--color-text-secondary)' }}>
-                    {index + 1}
-                  </span>
-                  <div className="flex-1">
-                    <p className="font-medium" style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-primary)' }}>{item.title}</p>
-                    {item.description && (
-                      <p className="line-clamp-2" style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-tertiary)', marginTop: 'var(--space-1)' }}>{item.description}</p>
-                    )}
-                  </div>
-                  {item.link && <ChevronRight className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--color-text-tertiary)' }} />}
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="flex items-center justify-center" style={{ padding: 'var(--space-4)' }}>
-              <div className="flex" style={{ gap: 'var(--space-1-5)' }}>
-                <div className="w-2 h-2 rounded-full animate-bounce" style={{ backgroundColor: 'var(--color-text-secondary)' }}></div>
-                <div className="w-2 h-2 rounded-full animate-bounce" style={{ backgroundColor: 'var(--color-text-secondary)', animationDelay: 'var(--duration-bounce-delay)' }}></div>
-                <div className="w-2 h-2 rounded-full animate-bounce" style={{ backgroundColor: 'var(--color-text-secondary)', animationDelay: 'calc(var(--duration-bounce-delay) * 2)' }}></div>
+      {/* 第三章：收藏与导航 */}
+      <section className="lf-chapter" aria-labelledby="lf-h-3">
+        <RevealSection>
+          <article className="lf-card">
+            <p className="lf-eyebrow">第三章 · Chapter III</p>
+            <h2 id="lf-h-3">{chapterCopy.favorites.title}</h2>
+            <p className="lf-lead">{chapterCopy.favorites.lead}</p>
+            {favorites.length > 0 ? (
+              <div className="lf-favorites">
+                <FavoritesBar favorites={favorites} onReorder={handleFavoritesReorder} />
               </div>
-            </div>
-          )}
-        </div>
+            ) : (
+              <p className="lf-empty lf-empty--bordered">{chapterCopy.favorites.empty}</p>
+            )}
+          </article>
+        </RevealSection>
       </section>
 
-      <section>
-        <div className="shadow-sm" style={{ backgroundColor: 'var(--color-card)', borderRadius: 'var(--radius-lg)', padding: 'var(--space-3)', border: '1px solid var(--color-border)' }}>
-          <div className="flex items-center justify-between" style={{ marginBottom: 'var(--space-2)' }}>
-            <h2 className="font-semibold" style={{ color: 'var(--color-text-primary)' }}>AI 资讯</h2>
-            {aiNewsData && aiNewsData.length > 4 && (
-              <button
-                onClick={() => setExpandedNews(expandedNews === 'aiNews' ? null : 'aiNews')}
-                className="flex items-center"
-                style={{ gap: 'var(--space-1)', fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)' }}
-              >
-                {expandedNews === 'aiNews' ? '收起' : '更多'}
-                <ChevronRight className={`w-3 h-3 transition-transform ${expandedNews === 'aiNews' ? 'rotate-90' : ''}`} />
+      {/* 终章：探索更多 */}
+      <section className="lf-chapter" aria-labelledby="lf-h-4">
+        <RevealSection>
+          <article className="lf-card lf-cta">
+            <p className="lf-eyebrow">终章 · Chapter V</p>
+            <h2 id="lf-h-4">{chapterCopy.finale.title}</h2>
+            <p className="lf-lead">{chapterCopy.finale.lead}</p>
+            <div className="lf-actions">
+              <button type="button" className="lf-btn lf-btn--primary" onClick={() => navigate('/tools')}>
+                {heroCopy.primary}
               </button>
-            )}
-          </div>
-          
-          {aiNewsData?.length ? (
-            <div style={{ gap: 'var(--space-3)' }}>
-              {(expandedNews === 'aiNews' ? aiNewsData : aiNewsData.slice(0, DISPLAY_LIMITS.AI_NEWS)).map((news, index) => (
-                <div
-                  key={index}
-                  className="flex items-center"
-                  style={{ gap: 'var(--space-3)' }}
-                  onClick={() => window.open(news.link, '_blank')}
-                >
-                  <div className="flex-1">
-                    <h3 className="font-medium line-clamp-2" style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-primary)' }}>{news.title}</h3>
-                    <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-tertiary)', marginTop: 'var(--space-1)' }}>{news.source}</p>
-                  </div>
-                  <ChevronRight className="w-4 h-4" style={{ color: 'var(--color-text-tertiary)' }} />
-                </div>
-              ))}
+              <button type="button" className="lf-btn lf-btn--ghost" onClick={() => navigate('/tools')}>
+                探索全部工具
+              </button>
             </div>
-          ) : (
-            <div className="flex items-center justify-center" style={{ padding: 'var(--space-4)' }}>
-              <div className="flex" style={{ gap: 'var(--space-1-5)' }}>
-                <div className="w-2 h-2 rounded-full animate-bounce" style={{ backgroundColor: 'var(--color-text-secondary)' }}></div>
-                <div className="w-2 h-2 rounded-full animate-bounce" style={{ backgroundColor: 'var(--color-text-secondary)', animationDelay: 'var(--duration-bounce-delay)' }}></div>
-                <div className="w-2 h-2 rounded-full animate-bounce" style={{ backgroundColor: 'var(--color-text-secondary)', animationDelay: 'calc(var(--duration-bounce-delay) * 2)' }}></div>
-              </div>
-            </div>
-          )}
-        </div>
+          </article>
+        </RevealSection>
       </section>
-    </>
+    </div>
   );
 };
 

@@ -1,0 +1,72 @@
+/* ═══════════════════════════════════════════════════════════
+   手机端场景主题语义映射：把 sceneThemes.css 的 --lf-* 一次性映射到
+   全局组件使用的 --color-*。仅声明在 .mobile-shell 上，不污染 :root / Web / 桌面端。
+   ═══════════════════════════════════════════════════════════ */
+
+.mobile-shell[data-scene-theme] {
+  --ms-text: var(--lf-ink);
+  --ms-text-muted: var(--lf-ink-muted);
+  --ms-glow: var(--lf-glow);
+  --ms-glow-soft: var(--lf-glow-soft);
+  --ms-spirit: var(--lf-spirit);
+  --ms-surface: var(--lf-glass);
+  --ms-surface-strong: var(--lf-glass-strong);
+  --ms-border: var(--lf-glass-border);
+  --ms-focus: var(--lf-focus);
+  --ms-primary-bg: var(--lf-btn-primary-bg);
+  --ms-primary-text: var(--lf-btn-primary-text);
+  --ms-shadow: 0 18px 48px -22px color-mix(in srgb, #000 62%, transparent);
+
+  --color-text-primary: var(--ms-text);
+  --color-text-secondary: var(--ms-text-muted);
+  --color-text-tertiary: color-mix(in srgb, var(--ms-text-muted) 74%, transparent);
+  --color-muted: color-mix(in srgb, var(--ms-text-muted) 70%, transparent);
+  --color-card-value: var(--ms-text);
+
+  --color-bg-primary: var(--lf-sky-1);
+  --color-bg-secondary: var(--lf-sky-2);
+  --color-bg-tertiary: color-mix(in srgb, var(--ms-surface-strong) 78%, transparent);
+  --color-card: var(--ms-surface);
+  --color-card-hover: color-mix(in srgb, var(--ms-surface-strong) 92%, transparent);
+  --color-menu-hover: color-mix(in srgb, var(--ms-spirit) 12%, transparent);
+  --color-border: var(--ms-border);
+  --color-border-light: color-mix(in srgb, var(--ms-border) 65%, transparent);
+
+  --color-primary: var(--ms-glow);
+  --color-primary-hover: var(--ms-spirit);
+  --color-secondary: var(--ms-spirit);
+  --color-secondary-hover: var(--ms-glow-soft);
+  --color-accent: var(--ms-glow);
+  --color-button-primary: var(--ms-glow);
+  --color-button-primary-hover: var(--ms-spirit);
+  --color-button-text: var(--ms-primary-text);
+
+  --color-favorites: var(--ms-glow);
+  --color-favorites-hover: var(--ms-spirit);
+  --color-favorites-active: var(--ms-glow);
+  --color-tooltip: var(--ms-surface-strong);
+  --color-tooltip-bg: var(--ms-surface-strong);
+  --color-tooltip-text: var(--ms-text);
+  --color-tooltip-border: var(--ms-border);
+
+  --color-scrollbar-thumb: color-mix(in srgb, var(--ms-spirit) 45%, transparent);
+  --color-scrollbar-thumb-hover: color-mix(in srgb, var(--ms-spirit) 70%, transparent);
+  --color-scrollbar-track: color-mix(in srgb, var(--ms-border) 30%, transparent);
+}
+
+/* 场景主题下品牌扫光与登录胶囊跟随主题色，避免浅色主题出现不可读的白色文字 */
+.mobile-shell .shine-text {
+  color: var(--ms-glow);
+  background-image: -webkit-linear-gradient(
+    -40deg, transparent 0%, transparent 40%,
+    color-mix(in srgb, var(--ms-glow-soft) 65%, transparent) 50%, transparent 60%, transparent 100%
+  );
+  -webkit-text-fill-color: var(--ms-glow);
+}
+
+.mobile-shell .nav-btn-gradient,
+.mobile-shell .nav-btn-gradient:hover {
+  color: var(--ms-primary-text);
+  background-color: transparent;
+  background-image: var(--ms-primary-bg);
+}

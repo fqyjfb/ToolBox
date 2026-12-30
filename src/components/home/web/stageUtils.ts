@@ -18,9 +18,21 @@ export function mulberry32(seed: number): () => number {
   };
 }
 
-/** 实际滚动容器：WebLayout 的 <main>，找不到则回退 window */
+/** 实际滚动容器：WebLayout / MobileLayout 的 <main>；舞台挂在 .mobile-shell 下时回退查同容器内的 main */
 export function getScroller(origin: Element | null): HTMLElement | null {
-  return (origin?.closest('main') as HTMLElement | null) ?? null;
+  return (origin?.closest('main') as HTMLElement | null)
+    ?? (origin?.closest('.web-home, .mobile-shell')?.querySelector('main') as HTMLElement | null)
+    ?? null;
+}
+
+/** 场景主题根容器：Web 首页 .web-home 与手机端 .mobile-shell 共用同一套 --lf-* 令牌 */
+export function getSceneRoot(origin: Element | null): HTMLElement | null {
+  return (origin?.closest('.web-home, .mobile-shell') as HTMLElement | null) ?? null;
+}
+
+/** 章节节点：手机端首页为懒加载，舞台挂载时章节可能尚未渲染，故按帧实时查询 */
+export function getChapters(root: HTMLElement): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>('.lf-chapter'));
 }
 
 /** 连续章节浮点进度，与两主题参考页同一公式 */

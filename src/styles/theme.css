@@ -104,7 +104,7 @@
   --space-5-5: 24px;
 
   /* 手机端底部导航栏高度 */
-  --mobile-bottom-nav-height: 56px;
+  --mobile-bottom-nav-height: calc(56px + env(safe-area-inset-bottom, 0px));
   
   --transition-fast: 0.15s ease;
   --transition-normal: 0.2s ease;
@@ -894,10 +894,6 @@ body.dark {
 
 .user-menu-item:hover {
   background-color: var(--color-bg-tertiary);
-}
-
-.bottom-nav-active {
-  position: relative;
 }
 
 .container-items {

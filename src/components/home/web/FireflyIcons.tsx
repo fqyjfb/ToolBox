@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import fireflyIconUrl from '../../../assets/firefly/firefly-icon.svg';
 import butterflyIconSvg from '../../../assets/bloom/butterfly-icon.svg?raw';
+import { getSceneRoot, getScroller } from './stageUtils';
 import './FireflyIcons.css';
 
 type TickFn = (dt: number, t: number) => void;
@@ -205,8 +206,8 @@ export const FireflySwarmLayer: React.FC = () => {
 
     const groups = createSwarmGroups(refs);
     const rnd = mulberry32(13579);
-    const scroller = document.querySelector('main') as HTMLElement | null;
-    const root = document.querySelector('.web-home') as HTMLElement | null;
+    const root = getSceneRoot(farRef.current);
+    const scroller = getScroller(root);
     let scrollTop = scroller ? scroller.scrollTop : window.scrollY;
 
     const onScroll = () => { scrollTop = scroller ? scroller.scrollTop : window.scrollY; };
@@ -660,7 +661,7 @@ const HeroTitleCreature: React.FC<HeroTitleCreatureProps> = ({ variant = 'firefl
       f.el.addEventListener('mouseenter', handler);
     });
 
-    const scroller = document.querySelector('main') as HTMLElement | null;
+    const scroller = getScroller(getSceneRoot(overlay));
     let heroAway = false;
 
     const tick = (dt: number, t: number) => {

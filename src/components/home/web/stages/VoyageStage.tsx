@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { clamp, mulberry32, chapterFloat, getScroller, setSkyVars, clearStageVars, type SkyStops, type HazeStops } from '../stageUtils';
+import { clamp, mulberry32, chapterFloat, getChapters, getScroller, getSceneRoot, setSkyVars, clearStageVars, type SkyStops, type HazeStops } from '../stageUtils';
 import './VoyageStage.css';
 
 interface VoyageStageProps {
@@ -143,7 +143,7 @@ const VoyageStage: React.FC<VoyageStageProps> = ({ onActiveChapterChange }) => {
 
   useEffect(() => {
     const stage = stageRef.current;
-    const root = stage?.closest('.web-home') as HTMLElement | null;
+    const root = getSceneRoot(stage);
     if (!stage || !root) return;
 
     const reducedMQ = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -170,7 +170,6 @@ const VoyageStage: React.FC<VoyageStageProps> = ({ onActiveChapterChange }) => {
     let wake: Wake[] = [];
 
     const scroller = getScroller(stage);
-    const sections = Array.from(root.querySelectorAll<HTMLElement>('.lf-chapter'));
     const scrollTop = () => (scroller ? scroller.scrollTop : window.scrollY);
     const viewHeight = () => (scroller ? scroller.clientHeight : window.innerHeight);
 
@@ -650,6 +649,7 @@ const VoyageStage: React.FC<VoyageStageProps> = ({ onActiveChapterChange }) => {
     };
 
     const update = () => {
+      const sections = getChapters(root);
       const y = scrollTop();
       const vh = viewHeight();
       const c = chapterFloat(sections, y, vh);

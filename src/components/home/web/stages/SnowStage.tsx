@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { clamp, mulberry32, chapterFloat, getScroller, setSkyVars, clearStageVars, type SkyStops, type HazeStops } from '../stageUtils';
+import { clamp, mulberry32, chapterFloat, getChapters, getScroller, getSceneRoot, setSkyVars, clearStageVars, type SkyStops, type HazeStops } from '../stageUtils';
 import './SnowStage.css';
 
 interface SnowStageProps {
@@ -174,7 +174,7 @@ const SnowStage: React.FC<SnowStageProps> = ({ onActiveChapterChange }) => {
 
   useEffect(() => {
     const stage = stageRef.current;
-    const root = stage?.closest('.web-home') as HTMLElement | null;
+    const root = getSceneRoot(stage);
     if (!stage || !root) return;
 
     const reducedMQ = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -193,13 +193,13 @@ const SnowStage: React.FC<SnowStageProps> = ({ onActiveChapterChange }) => {
     const cabinLayers = Array.from(stage.querySelectorAll<HTMLElement>('.ls-cabin-scene .ls-cabin-layer'));
     const scenes = Array.from(stage.querySelectorAll<HTMLElement>('.ls-scene'));
     const snowground = stage.querySelector<HTMLElement>('.ls-snowground');
-    const sections = Array.from(root.querySelectorAll<HTMLElement>('.lf-chapter'));
 
     const scrollTop = () => (scroller ? scroller.scrollTop : window.scrollY);
     const viewHeight = () => (scroller ? scroller.clientHeight : window.innerHeight);
     const scrollTotal = () => (scroller ? scroller.scrollHeight : document.documentElement.scrollHeight);
 
     const update = () => {
+      const sections = getChapters(root);
       const y = scrollTop();
       const vh = viewHeight();
       const max = Math.max(1, scrollTotal() - vh);

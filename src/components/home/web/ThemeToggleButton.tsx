@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import fireflyIconUrl from '../../../assets/firefly/firefly-icon.svg';
 import { FireflyLoader } from './FireflyIcons';
 import { readWebHomeTheme, type WebHomeTheme } from './webHomeTheme';
@@ -157,14 +157,46 @@ const ThemeOptionIcon: React.FC<{ theme: WebHomeTheme }> = ({ theme }) =>
 interface ThemeToggleButtonProps {
   theme: WebHomeTheme;
   onSelect: (theme: WebHomeTheme) => void;
+  /** hover = Web 端悬停展开；touch = 手机端点击展开（默认 hover，保持 Web 行为不变） */
+  variant?: 'hover' | 'touch';
 }
 
-/** 右下角 46px 悬浮球：悬停向左展开全部主题按钮，点击对应按钮切换场景主题与图标 */
-const ThemeToggleButton: React.FC<ThemeToggleButtonProps> = ({ theme, onSelect }) => {
+/** 场景主题切换：Web 端悬停向左展开，手机端点击向上弹出，共用同一套主题选项与图标 */
+const ThemeToggleButton: React.FC<ThemeToggleButtonProps> = ({ theme, onSelect, variant = 'hover' }) => {
   const currentLabel = THEME_OPTIONS.find((item) => item.id === theme)?.label ?? '萤森';
+  const [expanded, setExpanded] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (variant !== 'touch' || !expanded) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setExpanded(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setExpanded(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [variant, expanded]);
+
+  const handleSelect = (next: WebHomeTheme) => {
+    onSelect(next);
+    if (variant === 'touch') setExpanded(false);
+  };
+
+  const isTouch = variant === 'touch';
 
   return (
-    <div className="lf-theme-toggle" role="group" aria-label="场景主题切换">
+    <div
+      ref={rootRef}
+      className={`lf-theme-toggle${isTouch ? ' lf-theme-toggle--touch' : ''}${isTouch && expanded ? ' is-expanded' : ''}`}
+      role="group"
+      aria-label="场景主题切换"
+    >
       <div className="lf-theme-toggle__options">
         {THEME_OPTIONS.map(({ id, label }) => (
           <button
@@ -174,7 +206,7 @@ const ThemeToggleButton: React.FC<ThemeToggleButtonProps> = ({ theme, onSelect }
             aria-label={`切换到${label}主题`}
             aria-pressed={theme === id}
             title={`切换到${label}主题`}
-            onClick={() => onSelect(id)}
+            onClick={() => handleSelect(id)}
           >
             <span className="lf-theme-toggle__option-icon" aria-hidden="true"><ThemeOptionIcon theme={id} /></span>
             <span className="lf-theme-toggle__option-label">{label}</span>
@@ -184,8 +216,11 @@ const ThemeToggleButton: React.FC<ThemeToggleButtonProps> = ({ theme, onSelect }
       <button
         type="button"
         className="lf-theme-toggle__ball"
-        aria-label={`当前${currentLabel}主题，悬停展开主题列表`}
+        aria-label={isTouch ? `当前${currentLabel}主题，点击展开主题列表` : `当前${currentLabel}主题，悬停展开主题列表`}
+        aria-haspopup={isTouch ? 'true' : undefined}
+        aria-expanded={isTouch ? expanded : undefined}
         title={`当前${currentLabel}主题`}
+        onClick={isTouch ? () => setExpanded(prev => !prev) : undefined}
       >
         <ThemeOptionIcon theme={theme} />
       </button>

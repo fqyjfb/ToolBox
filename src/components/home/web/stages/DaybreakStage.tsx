@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { clamp, mulberry32, chapterFloat, getScroller, setSkyVars, clearStageVars, type SkyStops, type HazeStops } from '../stageUtils';
+import { clamp, mulberry32, chapterFloat, getChapters, getScroller, getSceneRoot, setSkyVars, clearStageVars, type SkyStops, type HazeStops } from '../stageUtils';
 import './DaybreakStage.css';
 
 interface DaybreakStageProps {
@@ -271,13 +271,12 @@ const DaybreakStage: React.FC<DaybreakStageProps> = ({ onActiveChapterChange }) 
 
   useEffect(() => {
     const stage = stageRef.current;
-    const root = stage?.closest('.web-home') as HTMLElement | null;
+    const root = getSceneRoot(stage);
     if (!stage || !root) return;
 
     const reducedMQ = window.matchMedia('(prefers-reduced-motion: reduce)');
     let reduced = reducedMQ.matches;
     const scroller = getScroller(stage);
-    const sections = Array.from(root.querySelectorAll<HTMLElement>('.lf-chapter'));
     const heroInner = root.querySelector<HTMLElement>('.lf-hero__inner');
     const layerEls = RIDGES.map((L) => ({ el: document.getElementById(L.id), L }));
     const scenes = Array.from(stage.querySelectorAll<HTMLElement>('.ld-scene'));
@@ -722,6 +721,7 @@ const DaybreakStage: React.FC<DaybreakStageProps> = ({ onActiveChapterChange }) 
     };
 
     const update = () => {
+      const sections = getChapters(root);
       const y = scrollTop();
       const vh = viewHeight();
       const max = Math.max(1, scrollTotal() - vh);

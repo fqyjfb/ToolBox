@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { clamp, mulberry32, chapterFloat, getScroller, setSkyVars, clearStageVars, type SkyStops, type HazeStops } from '../stageUtils';
+import { clamp, mulberry32, chapterFloat, getChapters, getScroller, getSceneRoot, setSkyVars, clearStageVars, type SkyStops, type HazeStops } from '../stageUtils';
 import './BloomStage.css';
 
 interface BloomStageProps {
@@ -369,9 +369,8 @@ const BloomStage: React.FC<BloomStageProps> = ({ onActiveChapterChange }) => {
   callbackRef.current = onActiveChapterChange;
 
   useEffect(() => {
-    const root = stageRef.current?.closest('.web-home') as HTMLElement | null;
+    const root = getSceneRoot(stageRef.current);
     if (!root) return;
-    const sections = Array.from(document.querySelectorAll<HTMLElement>('.lf-chapter'));
     const scroller = getScroller(stageRef.current);
     const reducedMQ = window.matchMedia('(prefers-reduced-motion: reduce)');
     let reduced = reducedMQ.matches;
@@ -1022,6 +1021,7 @@ const BloomStage: React.FC<BloomStageProps> = ({ onActiveChapterChange }) => {
     };
 
     const update = () => {
+      const sections = getChapters(root);
       const y = scroller ? scroller.scrollTop : window.scrollY;
       const vh = scroller ? scroller.clientHeight : window.innerHeight;
       const c = chapterFloat(sections, y, vh);

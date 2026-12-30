@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { getScroller } from '../stageUtils';
+import { getScroller, getSceneRoot } from '../stageUtils';
 import { createJiangnanStage } from './jiangnanEngine';
 import './JiangnanStage.css';
 
@@ -15,7 +15,7 @@ const JiangnanStage: React.FC<JiangnanStageProps> = ({ onActiveChapterChange }) 
   callbackRef.current = onActiveChapterChange;
 
   useEffect(() => {
-    const root = stageRef.current?.closest('.web-home') as HTMLElement | null;
+    const root = getSceneRoot(stageRef.current);
     if (!root) return;
     const scroller = getScroller(stageRef.current);
     const cleanup = createJiangnanStage({

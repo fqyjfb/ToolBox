@@ -1,8 +1,8 @@
 # ToolBox
 
-[![Version](https://img.shields.io/badge/version-4.0.0-blue.svg)](./docs/CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-4.0.1-blue.svg)](./docs/CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](#许可证)
-[![文档核对](https://img.shields.io/badge/文档核对-2026--12--29-orange.svg)](#项目状态)
+[![文档核对](https://img.shields.io/badge/文档核对-2026--12--30-orange.svg)](#项目状态)
 
 一个基于 Electron + React + TypeScript 构建的现代化桌面工具应用，集成多种实用工具和服务，支持插件扩展。
 
@@ -10,11 +10,11 @@
 
 ## 项目状态
 
-> 最后核对时间：2026-12-29
+> 最后核对时间：2026-12-30
 
-- **当前版本**：v4.0.0（`package.json` 与更新日志一致）
-- **最近版本提交**：2026-12-29（v4.0.0，Web 首页八套场景主题与组件归类）
-- **开发状态**：持续迭代中；本版本新增 Web 首页八套多场景主题、悬浮球主题切换与共享粒子控制器，详见 [更新日志](./docs/CHANGELOG.md)
+- **当前版本**：v4.0.1（`package.json` 与更新日志一致）
+- **最近版本提交**：2026-12-30（v4.0.1，手机端八套主题与 Web 端统一及滚动管线修复）
+- **开发状态**：持续迭代中；本版本将手机端接入 Web 八套真实舞台与共享动画，并修复懒加载章节滚动同步问题，详见 [更新日志](./docs/CHANGELOG.md)
 - **文档口径**：本 README 按上述时间点整理；更细粒度的历史变更以 [更新日志](./docs/CHANGELOG.md) 为准
 
 ---

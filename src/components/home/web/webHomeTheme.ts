@@ -1,3 +1,4 @@
+import { useCallback, useSyncExternalStore } from 'react';
 import localStorageService, { STORAGE_KEYS } from '../../../services/localStorageService';
 
 /** Web 首页场景主题（与全站明暗 / 自定义主题完全隔离） */
@@ -26,6 +27,32 @@ export const readWebHomeTheme = (): WebHomeTheme => {
   return picked;
 };
 
+const themeListeners = new Set<() => void>();
+
+/** 同 tab 切换与跨 tab storage 事件统一出口，Web / 手机端共享同一份主题状态 */
+const subscribeWebHomeTheme = (listener: () => void): (() => void) => {
+  themeListeners.add(listener);
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === STORAGE_KEYS.WEB_HOME_THEME) listener();
+  };
+  window.addEventListener('storage', onStorage);
+  return () => {
+    themeListeners.delete(listener);
+    window.removeEventListener('storage', onStorage);
+  };
+};
+
 export const persistWebHomeTheme = (theme: WebHomeTheme): void => {
   localStorageService.setString(STORAGE_KEYS.WEB_HOME_THEME, theme);
+  themeListeners.forEach((listener) => listener());
+};
+
+/** Web 首页与手机端共用的场景主题状态：以 localStorage 为唯一真源 */
+export const useSceneTheme = (): [WebHomeTheme, (theme: WebHomeTheme) => void] => {
+  const theme = useSyncExternalStore(subscribeWebHomeTheme, readWebHomeTheme, readWebHomeTheme);
+  const setTheme = useCallback((next: WebHomeTheme) => {
+    if (next === readWebHomeTheme()) return;
+    persistWebHomeTheme(next);
+  }, []);
+  return [theme, setTheme];
 };
