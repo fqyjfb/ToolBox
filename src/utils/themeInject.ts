@@ -5,6 +5,7 @@
  */
 import { CUSTOM_THEME_EFFECT_VARS, CUSTOM_THEME_VARS } from '../constants/theme';
 import { CustomTheme, clampPercent, getDefaultTheme } from '../types/theme';
+import type { WebHomeTheme } from '../components/home/web/webHomeTheme';
 
 /**
  * 背景图 → CSS url()：只允许 data:image/ 与 http(s) 地址，并转义会破坏 url("…") 的字符。
@@ -60,4 +61,18 @@ export const applyCustomTheme = (theme: CustomTheme, isDark: boolean) => {
 
   root.setAttribute('data-custom-theme', 'active');
   document.body.setAttribute('data-custom-bg', 'true');
+};
+
+/** 桌面端场景主题模式：标记写在 :root 上，与明暗 class / 自定义 --ct-* 正交 */
+export const applySceneMode = (theme: WebHomeTheme) => {
+  const root = document.documentElement;
+  root.setAttribute('data-scene-mode', 'active');
+  root.setAttribute('data-scene-theme', theme);
+};
+
+/** 退出桌面端场景主题模式：移除标记后自动恢复默认 / 深色 SVG 背景 */
+export const clearSceneMode = () => {
+  const root = document.documentElement;
+  root.removeAttribute('data-scene-mode');
+  root.removeAttribute('data-scene-theme');
 };

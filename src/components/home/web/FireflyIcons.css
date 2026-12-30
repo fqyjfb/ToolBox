@@ -15,6 +15,11 @@
   opacity: 0;
   visibility: hidden;
 }
+/* 非活跃章节群停掉内部 SVG 动画，淡入前由 is-active 恢复 running；不改变淡入淡出过渡 */
+.lf-ff-group:not(.is-active) svg,
+.lf-ff-group:not(.is-active) svg * { animation-play-state: paused; }
+.lf-ff-group.is-active svg,
+.lf-ff-group.is-active svg * { animation-play-state: running; }
 .lf-ff-group.lf-ff-tint--lake { filter: hue-rotate(-10deg) saturate(1.05); }
 .lf-ff-group.lf-ff-tint--star { filter: saturate(1.15) brightness(1.05); }
 
@@ -43,9 +48,14 @@
   pointer-events: auto;
   cursor: pointer;
 }
-/* 繁花浅色底：多色蝶影保留柔和中性投影以维持轮廓可读 */
-.lf-hero__ff .lf-ff-item--butterfly {
-  filter: drop-shadow(0 2px 6px rgba(90, 44, 68, .24));
+/* 桌面端首页：挂到 body 覆盖整页组件 UI，停栖精灵统一不接收指针事件 */
+.lf-hero__ff--desktop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+.lf-hero__ff--desktop .lf-ff-item.is-landed {
+  pointer-events: none;
 }
 
 /* 独立萤火虫图标加载动画：三只错时沿柔光弧线巡游，不做镜像翻转 */

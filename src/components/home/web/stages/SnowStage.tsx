@@ -1,10 +1,12 @@
 import React, { useEffect, useRef } from 'react';
-import { clamp, mulberry32, chapterFloat, getChapters, getScroller, getSceneRoot, setSkyVars, clearStageVars, type SkyStops, type HazeStops } from '../stageUtils';
+import { clamp, smoothstep, mulberry32, chapterFloat, getChapterMetrics, getScroller, getSceneRoot, setSkyVars, clearStageVars, type SkyStops, type HazeStops } from '../stageUtils';
 import './SnowStage.css';
 
 interface SnowStageProps {
   /** 仅当整数章节变化时回调，供雪花导航 aria-current 使用 */
   onActiveChapterChange?: (active: number) => void;
+  /** 移动端/桌面背景层按档缩减松树生成数量，Web 端保持默认 1 */
+  densityScale?: number;
 }
 
 interface PineLayerConfig {
@@ -85,7 +87,7 @@ function pineTree(x: number, base: number, h: number, w: number, rnd: () => numb
   return { body, snow };
 }
 
-function buildLayer(L: PineLayerConfig): void {
+function buildLayer(L: PineLayerConfig, densityScale: number): void {
   const svg = document.getElementById(L.id)?.querySelector('svg');
   if (!svg) return;
   const W = window.innerWidth;
@@ -99,6 +101,8 @@ function buildLayer(L: PineLayerConfig): void {
   let n = L.n[0] + Math.round(rnd() * (L.n[1] - L.n[0]));
   if (W < 700) n = Math.max(2, Math.round(n * 0.7));
   if (L.id === 'ls-pines-fore' && W < 700) n = 1;
+  /* 按档缩减松树数量：保持随机种子与层分布，星点 boxShadow 数量不变 */
+  if (densityScale < 1) n = Math.max(1, Math.round(n * clamp(densityScale, 0.4, 1)));
 
   const base = H + 120;
   let body = '';
@@ -167,7 +171,7 @@ const CABIN_SCENE_RISE: Record<string, { rise: number; drift: number; zoom: numb
   fore: { rise: 70, drift: 2.8, zoom: 0.06 },
 };
 
-const SnowStage: React.FC<SnowStageProps> = ({ onActiveChapterChange }) => {
+const SnowStage: React.FC<SnowStageProps> = ({ onActiveChapterChange, densityScale = 1 }) => {
   const stageRef = useRef<HTMLDivElement>(null);
   const callbackRef = useRef(onActiveChapterChange);
   callbackRef.current = onActiveChapterChange;
@@ -181,17 +185,26 @@ const SnowStage: React.FC<SnowStageProps> = ({ onActiveChapterChange }) => {
     let reduced = reducedMQ.matches;
     let resizeTimer = 0;
     let rafId = 0;
+    let initRafId = 0;
     let ticking = false;
     let lastSky = '';
     let lastActive = -1;
 
     const scroller = getScroller(stage);
     const layerEls = LAYERS.map((L) => ({ el: document.getElementById(L.id), L }));
-    const props = Array.from(stage.querySelectorAll<HTMLElement>('.ls-prop'));
+    /* data-ch 与视差配置一次性解析为数值缓存，消除每帧 DOM 属性读取 */
+    const props = Array.from(stage.querySelectorAll<HTMLElement>('.ls-prop')).map((el) => ({ el, ch: Number(el.getAttribute('data-ch')) }));
     const cabin = stage.querySelector<HTMLElement>('.ls-prop--cabin');
     const cabinScene = stage.querySelector<HTMLElement>('.ls-cabin-scene');
-    const cabinLayers = Array.from(stage.querySelectorAll<HTMLElement>('.ls-cabin-scene .ls-cabin-layer'));
-    const scenes = Array.from(stage.querySelectorAll<HTMLElement>('.ls-scene'));
+    const cabinLayers = Array.from(stage.querySelectorAll<HTMLElement>('.ls-cabin-scene .ls-cabin-layer')).map((el) => ({
+      el,
+      cfg: CABIN_SCENE_RISE[el.dataset.par ?? ''] ?? null,
+    }));
+    const scenes = Array.from(stage.querySelectorAll<HTMLElement>('.ls-scene')).map((el) => ({
+      el,
+      ch: Number(el.getAttribute('data-ch')),
+      visible: false,
+    }));
     const snowground = stage.querySelector<HTMLElement>('.ls-snowground');
 
     const scrollTop = () => (scroller ? scroller.scrollTop : window.scrollY);
@@ -199,18 +212,75 @@ const SnowStage: React.FC<SnowStageProps> = ({ onActiveChapterChange }) => {
     const scrollTotal = () => (scroller ? scroller.scrollHeight : document.documentElement.scrollHeight);
 
     const update = () => {
-      const sections = getChapters(root);
+      /* 集中读：章节几何来自 getChapterMetrics 缓存 tops/heights，无逐帧 offsetTop/offsetHeight */
+      const metrics = getChapterMetrics(root);
       const y = scrollTop();
       const vh = viewHeight();
-      const max = Math.max(1, scrollTotal() - vh);
-      const p = clamp(y / max, 0, 1);
-      const c = chapterFloat(sections, y, vh);
+      const p = clamp(y / Math.max(1, scrollTotal() - vh), 0, 1);
+      const c = chapterFloat(metrics, y, vh);
+      const active = clamp(Math.round(c), 0, Math.max(0, metrics.sections.length - 1));
 
+      /* 集中计算：先得出全部写入值，避免样式写入与布局读取交错 */
+      const propValues = props.map((item) => {
+        /* 木屋贯穿全程：由序章右侧远处渐进放大移至终章底部居中 */
+        if (item.el === cabin) return null;
+        const d = c - item.ch;
+        const w = clamp(1 - Math.abs(d) / 0.75, 0, 1);
+        return {
+          opacity: smoothstep(w).toFixed(3),
+          transform: reduced ? null : `translate3d(0,${(d * 16).toFixed(2)}vh,0) scale(${(1 + d * 0.05).toFixed(4)})`,
+        };
+      });
+
+      let cabinOpacity = '';
+      let cabinTransform: string | null = null;
+      if (cabin) {
+        if (reduced) {
+          const cw = clamp(1 - Math.abs(c - 4) / 0.75, 0, 1);
+          cabinOpacity = smoothstep(cw).toFixed(3);
+        } else {
+          /* 仅独立木屋应用：贯穿序章右上方远处 → 终章底部居中的渐进放大 */
+          const t = clamp(c / 4, 0, 1);
+          const ap = smoothstep(t);
+          const sc = 0.085 + 0.915 * ap;
+          const tx = 27 * (1 - ap);
+          const ty = -16 * (1 - ap);
+          cabinOpacity = (0.45 + 0.55 * Math.pow(ap, 0.7)).toFixed(3);
+          cabinTransform = `translate3d(${tx.toFixed(2)}vw,${ty.toFixed(2)}vh,0) scale(${sc.toFixed(4)})`;
+        }
+      }
+
+      let cabinSceneOpacity = '';
+      const cabinLayerTransforms: string[] = [];
+      if (cabinScene) {
+        /* 外围雪景独立：终章屏由底部分层升起，并随滚动继续产生视差 */
+        const enter = clamp((c - 3.0) / 0.9, 0, 1);
+        const rise = smoothstep(enter);
+        cabinSceneOpacity = rise.toFixed(3);
+        if (!reduced) {
+          const finaleScroll = clamp((p - 0.72) / 0.28, 0, 1);
+          cabinLayers.forEach((layer) => {
+            if (!layer.cfg) return;
+            const dy = (1 - rise) * layer.cfg.rise + finaleScroll * layer.cfg.drift;
+            const sc = 1 + rise * layer.cfg.zoom + finaleScroll * layer.cfg.zoom * 0.5;
+            cabinLayerTransforms.push(`translate3d(0,${dy.toFixed(2)}vh,0) scale(${sc.toFixed(4)})`);
+          });
+        }
+      }
+
+      const sceneValues = scenes.map((item) => {
+        const sd = c - item.ch;
+        const sw = clamp(1 - Math.abs(sd) / 0.85, 0, 1);
+        return { opacity: smoothstep(sw).toFixed(3), visible: sw > 0.002 };
+      });
+
+      /* 集中写：全部样式更新在此完成，之后不再读取布局 */
       if (!reduced) {
         for (let i = 0; i < layerEls.length; i++) {
-          if (!layerEls[i].el) continue;
-          const L = layerEls[i].L;
-          layerEls[i].el!.style.transform = `translate3d(0,${(-p * L.travel).toFixed(2)}vh,0) scale(${(1 + p * L.zoom).toFixed(4)})`;
+          const o = layerEls[i];
+          if (!o.el) continue;
+          const L = o.L;
+          o.el.style.transform = `translate3d(0,${(-p * L.travel).toFixed(2)}vh,0) scale(${(1 + p * L.zoom).toFixed(4)})`;
         }
         if (snowground) snowground.style.transform = `translate3d(0,${(-p * 18).toFixed(2)}vh,0)`;
         root.style.setProperty('--lf-moon-x', `${(-p * 2.5).toFixed(2)}vw`);
@@ -218,64 +288,44 @@ const SnowStage: React.FC<SnowStageProps> = ({ onActiveChapterChange }) => {
       }
 
       lastSky = setSkyVars(root, c, SKY, HAZE, 0.42, lastSky);
-      root.style.setProperty('--lf-chapter-float', c.toFixed(4));
 
       for (let j = 0; j < props.length; j++) {
-        const prop = props[j];
-        /* 木屋贯穿全程：由序章右侧远处渐进放大移至终章底部居中 */
-        if (prop === cabin) continue;
-        const idx = Number(prop.getAttribute('data-ch'));
-        const d = c - idx;
-        const w = clamp(1 - Math.abs(d) / 0.75, 0, 1);
-        prop.style.opacity = (w * w * (3 - 2 * w)).toFixed(3);
-        if (!reduced) {
-          prop.style.transform = `translate3d(0,${(d * 16).toFixed(2)}vh,0) scale(${(1 + d * 0.05).toFixed(4)})`;
-        }
+        const val = propValues[j];
+        if (!val) continue;
+        const item = props[j];
+        item.el.style.opacity = val.opacity;
+        if (val.transform !== null) item.el.style.transform = val.transform;
       }
 
       if (cabin) {
-        if (reduced) {
-          const cw = clamp(1 - Math.abs(c - 4) / 0.75, 0, 1);
-          cabin.style.opacity = (cw * cw * (3 - 2 * cw)).toFixed(3);
-        } else {
-          /* 仅独立木屋应用：贯穿序章右上方远处 → 终章底部居中的渐进放大 */
-          const t = clamp(c / 4, 0, 1);
-          const ap = t * t * (3 - 2 * t);
-          const sc = 0.085 + 0.915 * ap;
-          const tx = 27 * (1 - ap);
-          const ty = -16 * (1 - ap);
-          cabin.style.opacity = (0.45 + 0.55 * Math.pow(ap, 0.7)).toFixed(3);
-          cabin.style.transform = `translate3d(${tx.toFixed(2)}vw,${ty.toFixed(2)}vh,0) scale(${sc.toFixed(4)})`;
-        }
+        cabin.style.opacity = cabinOpacity;
+        if (cabinTransform !== null) cabin.style.transform = cabinTransform;
       }
 
       if (cabinScene) {
-        /* 外围雪景独立：终章屏由底部分层升起，并随滚动继续产生视差 */
-        const enter = clamp((c - 3.0) / 0.9, 0, 1);
-        const rise = enter * enter * (3 - 2 * enter);
-        cabinScene.style.opacity = rise.toFixed(3);
+        cabinScene.style.opacity = cabinSceneOpacity;
         if (reduced) {
-          cabinLayers.forEach((layer) => { layer.style.transform = ''; });
+          cabinLayers.forEach((layer) => { layer.el.style.transform = ''; });
         } else {
-          const finaleScroll = clamp((p - 0.72) / 0.28, 0, 1);
+          let k = 0;
           cabinLayers.forEach((layer) => {
-            const cfg = CABIN_SCENE_RISE[layer.dataset.par ?? ''];
-            if (!cfg) return;
-            const y = (1 - rise) * cfg.rise + finaleScroll * cfg.drift;
-            const sc = 1 + rise * cfg.zoom + finaleScroll * cfg.zoom * 0.5;
-            layer.style.transform = `translate3d(0,${y.toFixed(2)}vh,0) scale(${sc.toFixed(4)})`;
+            if (!layer.cfg) return;
+            layer.el.style.transform = cabinLayerTransforms[k++];
           });
         }
       }
 
       for (let s = 0; s < scenes.length; s++) {
-        const sc = scenes[s];
-        const sd = c - Number(sc.getAttribute('data-ch'));
-        const sw = clamp(1 - Math.abs(sd) / 0.85, 0, 1);
-        sc.style.opacity = (sw * sw * (3 - 2 * sw)).toFixed(3);
+        const item = scenes[s];
+        const val = sceneValues[s];
+        /* 仅淡入淡出可见时按需提升合成层，避免常驻 will-change 与边界闪断 */
+        if (val.visible !== item.visible) {
+          item.visible = val.visible;
+          item.el.classList.toggle('is-visible', val.visible);
+        }
+        item.el.style.opacity = val.opacity;
       }
 
-      const active = clamp(Math.round(c), 0, Math.max(0, sections.length - 1));
       if (active !== lastActive) {
         lastActive = active;
         callbackRef.current?.(active);
@@ -293,7 +343,7 @@ const SnowStage: React.FC<SnowStageProps> = ({ onActiveChapterChange }) => {
     };
 
     const rebuildAll = () => {
-      LAYERS.forEach(buildLayer);
+      LAYERS.forEach((L) => buildLayer(L, densityScale));
       buildStars(stage);
       update();
     };
@@ -307,18 +357,22 @@ const SnowStage: React.FC<SnowStageProps> = ({ onActiveChapterChange }) => {
       reduced = e.matches;
       if (reduced) {
         layerEls.forEach((o) => { if (o.el) o.el.style.transform = ''; });
-        props.forEach((p) => { p.style.transform = ''; });
+        props.forEach((p) => { p.el.style.transform = ''; });
         if (snowground) snowground.style.transform = '';
         root.style.setProperty('--lf-moon-x', '0px');
         root.style.setProperty('--lf-moon-y', '0px');
-        root.style.setProperty('--lf-chapter-float', '0');
         update();
       } else {
         update();
       }
     };
 
-    rebuildAll();
+    /* 首帧立即完成章节与天幕初始化（纯 CSS 天幕先出），松树/星点重建延后 1 帧 */
+    update();
+    initRafId = window.requestAnimationFrame(() => {
+      initRafId = 0;
+      rebuildAll();
+    });
 
     (scroller ?? window).addEventListener('scroll', request, { passive: true });
     window.addEventListener('resize', onResize);
@@ -327,12 +381,13 @@ const SnowStage: React.FC<SnowStageProps> = ({ onActiveChapterChange }) => {
     return () => {
       window.clearTimeout(resizeTimer);
       if (rafId) window.cancelAnimationFrame(rafId);
+      if (initRafId) window.cancelAnimationFrame(initRafId);
       (scroller ?? window).removeEventListener('scroll', request);
       window.removeEventListener('resize', onResize);
       reducedMQ.removeEventListener?.('change', onMotionChange);
       clearStageVars(root);
     };
-  }, []);
+  }, [densityScale]);
 
   const orbStyle = (orb: typeof ORBS_FAR[number]) => ({
     ['--orb-x' as string]: orb.x,

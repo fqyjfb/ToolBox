@@ -37,6 +37,11 @@
   z-index: 4;
 }
 
+/* 桌面端飞燕挂到 body 顶层（脱离 z-index:-1 背景层叠上下文），停在首页卡片 / 搜索框之上且不拦截点击 */
+.jn-birds--desktop {
+  z-index: 40;
+}
+
 /* 极细宣纸纤维颗粒 + 明亮边缘柔光（不用暗角） */
 .jn-grain {
   position: absolute;

@@ -1,9 +1,11 @@
 import React, { useEffect, useRef } from 'react';
-import { clamp, mulberry32, chapterFloat, getChapters, getScroller, getSceneRoot, setSkyVars, clearStageVars, type SkyStops, type HazeStops } from '../stageUtils';
+import { clamp, mulberry32, chapterFloat, getChapterMetrics, getScroller, getSceneRoot, setSkyVars, clearStageVars, type SkyStops, type HazeStops } from '../stageUtils';
 
 interface ForestStageProps {
   /** 仅当整数章节变化时回调，供萤火灯 aria-current 使用 */
   onActiveChapterChange?: (active: number) => void;
+  /** 移动端下调草叶图元密度，Web 端保持默认 1 */
+  densityScale?: number;
 }
 
 interface TrunkLayerConfig {
@@ -181,7 +183,7 @@ function buildStars(stage: HTMLElement): void {
 }
 
 /* 序章草丛：五类差异化草叶形态 + 双色渐变 + 三层纵深 + 三簇错相风摆，刷新后形态稳定 */
-function buildGrass(stage: HTMLElement): void {
+function buildGrass(stage: HTMLElement, densityScale = 1): void {
   const gw = Math.round(window.innerWidth * 1.04);
   const gh = Math.round(window.innerHeight * 0.26);
   const defs = [
@@ -196,7 +198,8 @@ function buildGrass(stage: HTMLElement): void {
     const svg = stage.querySelector<SVGSVGElement>(d.sel);
     if (!svg) return;
     const rnd = mulberry32(d.seed + Math.round(gw / 40));
-    const n = Math.max(10, Math.round(gw / (d.gap * k)));
+    const density = densityScale < 1 ? densityScale : 1;
+    const n = Math.max(10, Math.round((gw / (d.gap * k)) * density));
     const clumps = ['', '', ''];
     const base = gh + 8;
 
@@ -276,10 +279,12 @@ function buildGrass(stage: HTMLElement): void {
   });
 }
 
-const ForestStage: React.FC<ForestStageProps> = ({ onActiveChapterChange }) => {
+const ForestStage: React.FC<ForestStageProps> = ({ onActiveChapterChange, densityScale = 1 }) => {
   const stageRef = useRef<HTMLDivElement>(null);
   const callbackRef = useRef(onActiveChapterChange);
   callbackRef.current = onActiveChapterChange;
+  const densityRef = useRef(densityScale);
+  densityRef.current = densityScale;
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -290,26 +295,39 @@ const ForestStage: React.FC<ForestStageProps> = ({ onActiveChapterChange }) => {
     let reduced = reducedMQ.matches;
     let resizeTimer = 0;
     let ticking = false;
+    let rafId = 0;
     let lastSky = '';
+    let lastChapterFloat = '';
     let lastActive = -1;
+    const parCache = new WeakMap<HTMLElement, { par: string; parRev: string }>();
 
     const scroller = getScroller(stage);
     const layerEls = LAYERS.map((L) => ({ el: document.getElementById(L.id), L }));
-    const props = Array.from(stage.querySelectorAll<HTMLElement>('.lf-prop'));
-    const scenes = Array.from(stage.querySelectorAll<HTMLElement>('.lf-scene'));
+    const props = Array.from(stage.querySelectorAll<HTMLElement>('.lf-prop')).map((el) => ({
+      el,
+      ch: Number(el.getAttribute('data-ch')),
+    }));
+    const scenes = Array.from(stage.querySelectorAll<HTMLElement>('.lf-scene')).map((el) => ({
+      el,
+      ch: Number(el.getAttribute('data-ch')),
+    }));
 
     const scrollTop = () => (scroller ? scroller.scrollTop : window.scrollY);
     const viewHeight = () => (scroller ? scroller.clientHeight : window.innerHeight);
     const scrollTotal = () => (scroller ? scroller.scrollHeight : document.documentElement.scrollHeight);
 
     const update = () => {
-      const sections = getChapters(root);
+      /* 集中读：章节几何取自缓存，滚动尺寸与连续章节先算完，之后再写样式 */
+      const metrics = getChapterMetrics(root);
+      const sections = metrics.sections;
       const y = scrollTop();
       const vh = viewHeight();
       const max = Math.max(1, scrollTotal() - vh);
       const p = clamp(y / max, 0, 1);
-      const c = chapterFloat(sections, y, vh);
+      const c = chapterFloat(metrics, y, vh);
+      const cf = c.toFixed(4);
 
+      /* 集中写 */
       if (!reduced) {
         for (let i = 0; i < layerEls.length; i++) {
           if (!layerEls[i].el) continue;
@@ -321,22 +339,37 @@ const ForestStage: React.FC<ForestStageProps> = ({ onActiveChapterChange }) => {
       }
 
       lastSky = setSkyVars(root, c, SKY, HAZE, 0.35, lastSky);
-      root.style.setProperty('--lf-chapter-float', c.toFixed(4));
+      if (cf !== lastChapterFloat) {
+        lastChapterFloat = cf;
+        root.style.setProperty('--lf-chapter-float', cf);
+      }
 
       if (!reduced) {
         /* 章节内文字的滚动视差：随章节穿过视口中心产生反向位移 */
         for (let i = 0; i < sections.length; i++) {
           const sec = sections[i];
-          const rel = clamp((y + vh / 2 - (sec.offsetTop + sec.offsetHeight / 2)) / vh, -1, 1);
-          sec.style.setProperty('--lf-par', `${(rel * 30).toFixed(1)}px`);
-          sec.style.setProperty('--lf-par-rev', `${(-rel * 22).toFixed(1)}px`);
+          const rel = clamp((y + vh / 2 - (metrics.tops[i] + metrics.heights[i] / 2)) / vh, -1, 1);
+          const par = `${(rel * 30).toFixed(1)}px`;
+          const parRev = `${(-rel * 22).toFixed(1)}px`;
+          let cached = parCache.get(sec);
+          if (!cached) {
+            cached = { par: '', parRev: '' };
+            parCache.set(sec, cached);
+          }
+          if (par !== cached.par) {
+            cached.par = par;
+            sec.style.setProperty('--lf-par', par);
+          }
+          if (parRev !== cached.parRev) {
+            cached.parRev = parRev;
+            sec.style.setProperty('--lf-par-rev', parRev);
+          }
         }
       }
 
       for (let j = 0; j < props.length; j++) {
-        const prop = props[j];
-        const idx = Number(prop.getAttribute('data-ch'));
-        const d = c - idx;
+        const prop = props[j].el;
+        const d = c - props[j].ch;
         const w = clamp(1 - Math.abs(d) / 0.75, 0, 1);
         const e = w * w * (3 - 2 * w);
         prop.style.opacity = e.toFixed(3);
@@ -347,8 +380,8 @@ const ForestStage: React.FC<ForestStageProps> = ({ onActiveChapterChange }) => {
 
       /* 章节氛围图案：复用道具的缓动权重曲线，只淡入淡出、不参与景深位移 */
       for (let s = 0; s < scenes.length; s++) {
-        const sc = scenes[s];
-        const sd = c - Number(sc.getAttribute('data-ch'));
+        const sc = scenes[s].el;
+        const sd = c - scenes[s].ch;
         const sw = clamp(1 - Math.abs(sd) / 0.85, 0, 1);
         sc.style.opacity = (sw * sw * (3 - 2 * sw)).toFixed(3);
       }
@@ -363,8 +396,9 @@ const ForestStage: React.FC<ForestStageProps> = ({ onActiveChapterChange }) => {
     const request = () => {
       if (ticking) return;
       ticking = true;
-      window.requestAnimationFrame(() => {
+      rafId = window.requestAnimationFrame(() => {
         ticking = false;
+        rafId = 0;
         update();
       });
     };
@@ -372,7 +406,7 @@ const ForestStage: React.FC<ForestStageProps> = ({ onActiveChapterChange }) => {
     const rebuildAll = () => {
       LAYERS.forEach(buildLayer);
       buildStars(stage);
-      buildGrass(stage);
+      buildGrass(stage, densityRef.current);
       update();
     };
 
@@ -385,14 +419,16 @@ const ForestStage: React.FC<ForestStageProps> = ({ onActiveChapterChange }) => {
       reduced = e.matches;
       if (reduced) {
         layerEls.forEach((o) => { if (o.el) o.el.style.transform = ''; });
-        props.forEach((p) => { p.style.transform = ''; });
-        getChapters(root).forEach((s) => {
+        props.forEach((p) => { p.el.style.transform = ''; });
+        getChapterMetrics(root).sections.forEach((s) => {
           s.style.removeProperty('--lf-par');
           s.style.removeProperty('--lf-par-rev');
+          parCache.delete(s);
         });
         root.style.setProperty('--lf-moon-x', '0px');
         root.style.setProperty('--lf-moon-y', '0px');
         root.style.setProperty('--lf-chapter-float', '0');
+        lastChapterFloat = '0';
         update();
       } else {
         update();
@@ -406,6 +442,7 @@ const ForestStage: React.FC<ForestStageProps> = ({ onActiveChapterChange }) => {
     reducedMQ.addEventListener?.('change', onMotionChange);
 
     return () => {
+      window.cancelAnimationFrame(rafId);
       window.clearTimeout(resizeTimer);
       (scroller ?? window).removeEventListener('scroll', request);
       window.removeEventListener('resize', onResize);

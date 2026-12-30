@@ -13,6 +13,7 @@ import { hotNewsApi } from '../../services/hotNews';
 import { WEATHER_TOOL_ID, ADDABLE_TOOL_IDS, type HomeToolItem, type AddableToolId } from '../../utils/homeTools';
 import { STORAGE_KEYS } from '../../services/localStorageService';
 import { useHomeToolsStore } from '../../store/homeToolsStore';
+import { useThemeStore } from '../../store/themeStore';
 import { useAuthStore } from '../../store/AuthStore';
 import { loadHomeBookmarks, removeHomeBookmark, type HomeBookmark } from '../../utils/homeBookmarks';
 import { loadHomeCardOrder } from '../../utils/homeCardOrder';
@@ -64,6 +65,8 @@ import type { QuickReply } from '../../types/quickReply';
 import type { ClipboardItem } from '../../types/clipboard';
 import { useHomeFavorites } from '../../hooks/useHomeFavorites';
 import { useHomeQuickLaunch } from '../../hooks/useHomeQuickLaunch';
+import { HeroTitleCreature } from '../../components/home/web/FireflyIcons';
+import SnowHeroLetters from '../../components/home/web/SnowHeroLetters';
 import type { QuickLaunchItem } from '../../utils/quickLaunch';
 import { syncLegalHolidayData } from '../../utils/almanac';
 import type { MoyuData } from '../../types/hotNews';
@@ -193,6 +196,7 @@ const Home: React.FC = () => {
   const { apps: homeQuickLaunchApps, launchApp: handleLaunchApp, removeApp: handleRemoveHomeQuickLaunch } = useHomeQuickLaunch();
 
   const [homeBookmarks, setHomeBookmarks] = useState<HomeBookmark[]>([]);
+  const sceneTheme = useThemeStore(state => state.sceneTheme);
   const homeTools = useHomeToolsStore(state => state.homeTools);
   const removeHomeTool = useHomeToolsStore(state => state.removeTool);
   const hydrateHomeTools = useHomeToolsStore(state => state.hydrate);
@@ -981,6 +985,11 @@ const Home: React.FC = () => {
         title={confirmDialog.title}
         message={confirmDialog.message}
       />
+
+      {/* 萤森萤火虫 / 繁花蝴蝶：与 Web、手机端序章共用停栖与惊飞状态机，桌面端适配首页 UI 锚点 */}
+      {sceneTheme === 'lumina' && <HeroTitleCreature variant="firefly" desktop />}
+      {sceneTheme === 'bloom' && <HeroTitleCreature variant="butterfly" desktop />}
+      {sceneTheme === 'snowmirror' && <SnowHeroLetters desktop />}
     </div>
   );
 };

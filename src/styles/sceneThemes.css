@@ -1,9 +1,10 @@
 /* ═══════════════════════════════════════════════════════════
-   八套场景主题的唯一色板真源（Web 首页 .web-home / 手机端 .mobile-shell 共用）
-   仅声明 --lf-* 令牌；Web 专属组件覆写留在 WebHome.css，手机端映射留在 mobileSceneTokens.css
+   八套场景主题的唯一色板真源（Web 首页 .web-home / 手机端 .mobile-shell / 桌面场景模式 / 设置页场景卡共用）
+   仅声明 --lf-* 令牌；Web 专属组件覆写留在 WebHome.css，手机端映射留在 mobileSceneTokens.css，
+   桌面端映射留在 desktopSceneTokens.css
    ═══════════════════════════════════════════════════════════ */
 
-:is(.web-home, .mobile-shell) {
+:is(.web-home, .mobile-shell, .theme-scene-card, :root[data-scene-mode="active"]) {
   --lf-font-display: "Cormorant Garamond", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
   --lf-font-body: "Inter", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", sans-serif;
 
@@ -44,7 +45,7 @@
 }
 
 /* ── 雪境 ── */
-:is(.web-home, .mobile-shell)[data-scene-theme="snowmirror"] {
+:is(.web-home, .mobile-shell, .theme-scene-card, :root[data-scene-mode="active"])[data-scene-theme="snowmirror"] {
   --lf-sky-1: rgb(14, 26, 52);
   --lf-sky-2: rgb(38, 64, 98);
   --lf-sky-3: rgb(96, 126, 158);
@@ -65,7 +66,7 @@
 }
 
 /* ── 晨曦 ── */
-:is(.web-home, .mobile-shell)[data-scene-theme="daybreak"] {
+:is(.web-home, .mobile-shell, .theme-scene-card, :root[data-scene-mode="active"])[data-scene-theme="daybreak"] {
   --lf-sky-1: rgb(12, 16, 38);
   --lf-sky-2: rgb(34, 36, 68);
   --lf-sky-3: rgb(96, 70, 82);
@@ -87,7 +88,7 @@
 }
 
 /* ── 听海 ── */
-:is(.web-home, .mobile-shell)[data-scene-theme="seawatch"] {
+:is(.web-home, .mobile-shell, .theme-scene-card, :root[data-scene-mode="active"])[data-scene-theme="seawatch"] {
   --lf-sky-1: rgb(26, 42, 60);
   --lf-sky-2: rgb(64, 90, 108);
   --lf-sky-3: rgb(148, 166, 168);
@@ -114,7 +115,7 @@
 }
 
 /* ── 遨游 ── */
-:is(.web-home, .mobile-shell)[data-scene-theme="voyage"] {
+:is(.web-home, .mobile-shell, .theme-scene-card, :root[data-scene-mode="active"])[data-scene-theme="voyage"] {
   --lf-sky-1: rgb(7, 11, 22);
   --lf-sky-2: rgb(14, 24, 46);
   --lf-sky-3: rgb(28, 44, 78);
@@ -136,7 +137,7 @@
 }
 
 /* ── 风暴 ── */
-:is(.web-home, .mobile-shell)[data-scene-theme="storm"] {
+:is(.web-home, .mobile-shell, .theme-scene-card, :root[data-scene-mode="active"])[data-scene-theme="storm"] {
   --lf-sky-1: rgb(9, 16, 26);
   --lf-sky-2: rgb(17, 29, 42);
   --lf-sky-3: rgb(30, 45, 58);
@@ -160,7 +161,7 @@
 }
 
 /* ── 繁花 ── */
-:is(.web-home, .mobile-shell)[data-scene-theme="bloom"] {
+:is(.web-home, .mobile-shell, .theme-scene-card, :root[data-scene-mode="active"])[data-scene-theme="bloom"] {
   --lf-sky-1: rgb(104, 184, 238);
   --lf-sky-2: rgb(176, 222, 248);
   --lf-sky-3: rgb(244, 244, 232);
@@ -184,7 +185,7 @@
 }
 
 /* ── 江南 ── */
-:is(.web-home, .mobile-shell)[data-scene-theme="jiangnan"] {
+:is(.web-home, .mobile-shell, .theme-scene-card, :root[data-scene-mode="active"])[data-scene-theme="jiangnan"] {
   --lf-sky-1: rgb(184, 204, 204);
   --lf-sky-2: rgb(214, 226, 222);
   --lf-sky-3: rgb(241, 238, 228);

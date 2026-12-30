@@ -35,6 +35,7 @@
   position: absolute;
   left: 50%;
   top: 50%;
+  /* 尾焰落点由 VoyageStage.tsx 按 16px 根字号镜像此 clamp 计算，改动需同步 */
   width: clamp(4.5rem, 8vw, 7.5rem);
   transform: translate3d(-50%, -50%, 0);
   will-change: transform, opacity;

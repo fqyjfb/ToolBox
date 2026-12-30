@@ -11,10 +11,10 @@ const SNOW_OPTIONS: Record<SnowVariant, SnowOptions> = {
     wind: 0.25,
     mist: 0.6,
     fog: 0.3,
-    /* 序章：标题「雪境」+ 搜索框 / 引擎胶囊 / 主按钮积雪与除雪互动；其余章节仅外容器 .lf-card 积雪与冰锥。
-       眉标 / 拉丁副标 / 导语 / 资讯条目等文字组件不进入选择器，保证清晰可读 */
+    /* 序章与各章主标题 / 副标题 / 导语由 SnowHeroLetters 字形级积雪承载，容器积雪仅作用于搜索框 / 引擎胶囊 / 主按钮 / .lf-card；
+       眉标 / 资讯条目等文字组件不进入选择器，保证清晰可读 */
     pile: true,
-    pileSelector: '.lf-hero__title, .lf-search-wrap, .lf-search-pill, .lf-hero .lf-actions .lf-btn, .lf-card',
+    pileSelector: '.lf-search-wrap, .lf-search-pill, .lf-hero .lf-actions .lf-btn, .lf-card',
     warmup: 25,
     maxPileHeight: 28,
     pileRate: 1.5,
@@ -23,6 +23,10 @@ const SNOW_OPTIONS: Record<SnowVariant, SnowOptions> = {
     footprints: false,
     snowmen: false,
     rollSnowman: false,
+    /* 仅关闭窗口晃动 / 重力倾斜 / Shadow DOM 扫描；clickShake 独立，除雪与冰锥不受影响 */
+    shake: false,
+    tilt: false,
+    shadowDom: false,
     glass: 'none',
     windowSnow: 0,
     windowHits: 0,
@@ -73,8 +77,8 @@ const SNOW_OPTIONS: Record<SnowVariant, SnowOptions> = {
   bloom: {
     /* doc/资料/繁花/index.html §8：preset:'petals' 默认 density:0，须显式提高密度并关闭雪景默认项 */
     preset: 'petals',
-    density: 1.35,
-    maxFlakes: 360,
+    density: 1.0,
+    maxFlakes: 260,
     wind: 0.55,
     gusts: true,
     gustStrength: 0.9,
@@ -151,32 +155,94 @@ interface SnowfallControllerProps {
   variant?: SnowVariant;
   /** 粒子密度倍率：手机端传 0.5 降低 GPU / DOM 开销，Web 端保持默认 1 */
   densityScale?: number;
+  /** 桌面端背景层模式：由 DesktopSceneBackdrop 传入，Web / 手机端不传 */
+  ambient?: boolean;
+  /** 桌面端背景层容器：由 DesktopSceneBackdrop 传入，Web / 手机端不传 */
+  container?: HTMLElement | null;
 }
 
 /** 雪镜 / 风暴 / 繁花 / 江南飘雪、暴雨、飞瓣与细雨生命周期：卸载时 destroy 清理全部 DOM 与监听 */
-const SnowfallController: React.FC<SnowfallControllerProps> = ({ variant = 'snowmirror', densityScale = 1 }) => {
-  const options = useMemo(() => {
+const SnowfallController: React.FC<SnowfallControllerProps> = ({
+  variant = 'snowmirror',
+  densityScale = 1,
+  ambient = false,
+  container = null,
+}) => {
+  const options = useMemo<SnowOptions>(() => {
     const base = SNOW_OPTIONS[variant];
+    /* 桌面端雪境首页：沿用 Web 端 snow-and-icicles 的积雪 / 拨散 / 震落 / 冰锥配置；
+       不传 container 才会创建 pileCanvas，画布 pointer-events:none 不拦截点击 */
+    if (ambient && variant === 'snowmirror') {
+      return {
+        ...base,
+        density: base.density !== undefined ? base.density * densityScale : undefined,
+        maxFlakes: base.maxFlakes !== undefined ? Math.round(base.maxFlakes * densityScale) : undefined,
+        pileSelector: '.home-card, .home-icon-card, .sticky .relative',
+        zIndex: 40,
+        shake: false,
+        tilt: false,
+        shadowDom: false,
+        glass: 'none',
+        windowSnow: 0,
+        windowHits: 0,
+      };
+    }
+    /* 其余桌面背景层：覆盖为纯背景粒子，不吸附加热元素 */
+    if (ambient) {
+      return {
+        ...base,
+        container,
+        density: base.density !== undefined ? base.density * densityScale : undefined,
+        maxFlakes: base.maxFlakes !== undefined ? Math.round(base.maxFlakes * densityScale) : undefined,
+        pile: false,
+        icicles: false,
+        frost: false,
+        glass: 'none',
+        windowSnow: 0,
+        windowHits: 0,
+        pileSelector: undefined,
+        shake: false,
+        tilt: false,
+        shadowDom: false,
+        thingDensity: variant === 'bloom' ? densityScale : undefined,
+      };
+    }
     if (densityScale === 1) return base;
     return {
       ...base,
       density: base.density !== undefined ? base.density * densityScale : undefined,
       maxFlakes: base.maxFlakes !== undefined ? Math.round(base.maxFlakes * densityScale) : undefined,
+      /* 飞瓣上限由 _thingsStep 的 thingDensity 决定，与 density/maxFlakes 无关 */
+      thingDensity: variant === 'bloom' ? densityScale : undefined,
+      /* 湿玻璃黏附阈值与概率按移动端档位下调，保留玻璃与雨丝观感 */
+      windowSnow: base.windowSnow !== undefined ? Math.max(.8, base.windowSnow * densityScale) : undefined,
     };
-  }, [variant, densityScale]);
+  }, [variant, densityScale, ambient, container]);
 
   useEffect(() => {
     const reducedMQ = window.matchMedia('(prefers-reduced-motion: reduce)');
     let cancelled = false;
     let started = false;
     let heroObserver: IntersectionObserver | null = null;
+    let loadTimer = 0;
+    let loadMode: 'none' | 'idle' | 'timeout' = 'none';
+    const cancelLoad = () => {
+      if (loadMode === 'idle' && typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(loadTimer);
+      else if (loadMode === 'timeout') window.clearTimeout(loadTimer);
+      loadMode = 'none';
+      loadTimer = 0;
+    };
+    let iciclesEnabled = false;
 
     const setIcicles = (enabled: boolean) => {
+      if (iciclesEnabled === enabled) return;
+      iciclesEnabled = enabled;
       window.Snow?.set?.({ icicles: enabled });
     };
 
     const watchHero = () => {
       heroObserver?.disconnect();
+      if (ambient || !options.pile) return;
       const hero = document.querySelector('.lf-hero');
       if (!hero || typeof IntersectionObserver === 'undefined') return;
       heroObserver = new IntersectionObserver((entries) => {
@@ -186,9 +252,13 @@ const SnowfallController: React.FC<SnowfallControllerProps> = ({ variant = 'snow
       heroObserver.observe(hero);
     };
 
-    const onReady = () => {
+    const startRuntime = (runtime: SnowController) => {
+      if (cancelled || reducedMQ.matches) return;
+      window.Snow = runtime;
+      runtime.start(options);
       started = true;
-      if (variant === 'snowmirror') {
+      /* 桌面端雪境首页保留冰锥；Web / 手机端序章可见时关闭冰锥、滚离后再开启 */
+      if (variant === 'snowmirror' && !ambient) {
         setIcicles(false);
         watchHero();
       }
@@ -196,25 +266,33 @@ const SnowfallController: React.FC<SnowfallControllerProps> = ({ variant = 'snow
 
     const startOrStop = () => {
       if (cancelled) return;
+      cancelLoad();
       window.Snow?.destroy();
       heroObserver?.disconnect();
       heroObserver = null;
       started = false;
+      iciclesEnabled = false;
       if (reducedMQ.matches) return;
       /* 按需动态导入，仅雪镜 / 风暴 / 繁花 / 江南主题加载，避免拖累默认萤森首屏；兼容 UMD 挂到 window 或走 ESM default */
       if (window.Snow) {
-        window.Snow.start(options);
-        onReady();
+        startRuntime(window.Snow);
         return;
       }
-      void import('../../../assets/snow/snow.min.js').then((mod) => {
-        if (cancelled || reducedMQ.matches) return;
-        const runtime = (window.Snow ?? mod.default) as SnowController | undefined;
-        if (!runtime) return;
-        window.Snow = runtime;
-        runtime.start(options);
-        onReady();
-      });
+      /* 延后至首帧之后加载 131KB 引擎，避免与舞台 rebuildAll 同帧争抢主线程；cancelled 守卫防止切主题竞态 */
+      const load = () => {
+        if (cancelled || reducedMQ.matches || window.Snow) return;
+        void import('../../../assets/snow/snow.min.js').then((mod) => {
+          const runtime = (window.Snow ?? mod.default) as SnowController | undefined;
+          if (runtime) startRuntime(runtime);
+        });
+      };
+      if (typeof window.requestIdleCallback === 'function') {
+        loadMode = 'idle';
+        loadTimer = window.requestIdleCallback(load, { timeout: 300 });
+      } else {
+        loadMode = 'timeout';
+        loadTimer = window.setTimeout(load, 1);
+      }
     };
 
     /* SPA 下 window.load 早已触发，直接在 effect 中启动 */
@@ -223,11 +301,12 @@ const SnowfallController: React.FC<SnowfallControllerProps> = ({ variant = 'snow
 
     return () => {
       cancelled = true;
+      cancelLoad();
       heroObserver?.disconnect();
       reducedMQ.removeEventListener?.('change', startOrStop);
       if (started) window.Snow?.destroy();
     };
-  }, [options, variant]);
+  }, [options, variant, ambient]);
 
   return null;
 };

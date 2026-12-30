@@ -1,0 +1,83 @@
+/* ═══════════════════════════════════════════════════════════
+   桌面端场景主题语义映射：把 sceneThemes.css 的 --lf-* 一次性映射到
+   桌面端全局组件使用的 --color-* / --surface-*。
+   仅在 :root[data-scene-mode="active"] 下生效，与明暗 / 自定义主题互斥。
+   ═══════════════════════════════════════════════════════════ */
+
+:root[data-scene-mode="active"][data-scene-theme] {
+  /* 文字 */
+  --color-text-primary: var(--lf-ink);
+  --color-text-secondary: var(--lf-ink-muted);
+  --color-text-tertiary: color-mix(in srgb, var(--lf-ink-muted) 72%, transparent);
+  --color-muted: color-mix(in srgb, var(--lf-ink-muted) 68%, transparent);
+  --color-card-value: var(--lf-ink);
+
+  /* 表面层次：沿用桌面既有 0-3 梯度，由场景玻璃色派生以透出背景动画 */
+  --surface-0: color-mix(in srgb, var(--lf-glass-strong) 88%, transparent);
+  --surface-1: color-mix(in srgb, var(--lf-glass-strong) 82%, transparent);
+  --surface-2: color-mix(in srgb, var(--lf-glass-strong) 74%, transparent);
+  --surface-3: color-mix(in srgb, var(--lf-glass-strong) 66%, transparent);
+
+  --color-bg-primary: var(--surface-0);
+  --color-bg-secondary: var(--surface-2);
+  --color-bg-tertiary: var(--surface-2);
+  --color-card: var(--surface-0);
+  --color-card-hover: var(--surface-1);
+  --color-menu-hover: color-mix(in srgb, var(--lf-spirit) 16%, transparent);
+  --color-tab-inactive: color-mix(in srgb, var(--lf-glass-strong) 50%, transparent);
+  --color-tab-inactive-dark: color-mix(in srgb, var(--lf-glass-strong) 35%, transparent);
+
+  /* 边框 */
+  --color-border: var(--lf-glass-border);
+  --color-border-light: color-mix(in srgb, var(--lf-glass-border) 65%, transparent);
+
+  /* 主色与按钮：按钮文字取场景主按钮专用色，保证明暗两套主题均可读 */
+  --color-primary: var(--lf-glow);
+  --color-primary-hover: var(--lf-spirit);
+  --color-secondary: var(--lf-spirit);
+  --color-secondary-hover: var(--lf-glow-soft);
+  --color-accent: var(--lf-glow);
+  --color-button-text: var(--lf-btn-primary-text);
+
+  /* 侧边栏与收藏条：不沿用明暗预设固定色 */
+  --color-sidebar: var(--surface-1);
+  --color-sidebar-item: var(--surface-2);
+  --color-sidebar-item-text: var(--lf-ink-muted);
+  --color-sidebar-item-active: color-mix(in srgb, var(--lf-glow) 22%, var(--lf-glass-strong));
+  --color-sidebar-item-active-text: var(--lf-ink);
+  --color-favorites: var(--lf-glow);
+  --color-favorites-hover: var(--lf-spirit);
+  --color-favorites-active: var(--lf-glow-soft);
+
+  /* 气泡 / 滚动条 / 聚焦态 */
+  --color-tooltip: var(--lf-glass-strong);
+  --color-tooltip-text: var(--lf-ink);
+  --color-tooltip-border: var(--lf-glass-border);
+  --color-scrollbar-track: color-mix(in srgb, var(--lf-glass-border) 30%, transparent);
+  --color-scrollbar-thumb: color-mix(in srgb, var(--lf-spirit) 45%, transparent);
+  --color-scrollbar-thumb-hover: color-mix(in srgb, var(--lf-spirit) 70%, transparent);
+  --focus-ring-color: color-mix(in srgb, var(--lf-glow) 60%, var(--lf-ink));
+  --focus-halo-color: color-mix(in srgb, var(--lf-glow) 16%, transparent);
+  --shadow-focus:
+    inset 0 0 0 1px var(--focus-ring-color),
+    0 0 0 3px var(--focus-halo-color),
+    0 1px 2px rgba(0, 0, 0, 0.18);
+
+  /* 窗口最底层底色与 body 默认 SVG 渐变让位给固定背景层 */
+  background-color: var(--lf-sky-1);
+}
+
+:root[data-scene-mode="active"][data-scene-theme] body {
+  background-color: transparent;
+  background-image: none;
+}
+
+/* 场景主题下品牌扫光跟随主题色，避免浅色场景出现不可读的白色文字 */
+:root[data-scene-mode="active"] .shine-text {
+  color: var(--lf-glow);
+  background-image: -webkit-linear-gradient(
+    -40deg, transparent 0%, transparent 40%,
+    color-mix(in srgb, var(--lf-glow-soft) 65%, transparent) 50%, transparent 60%, transparent 100%
+  );
+  -webkit-text-fill-color: var(--lf-glow);
+}

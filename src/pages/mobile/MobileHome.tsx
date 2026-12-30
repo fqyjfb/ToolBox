@@ -8,6 +8,7 @@ import KubaiIcon from '../../components/ui/KubaiIcon';
 import { TOOL_KUBAI_MAP, FALLBACK_ICON } from '../../utils/kubaiIconMap';
 import FavoritesBar from '../../components/home/shared/FavoritesBar';
 import RevealSection from '../../components/home/shared/RevealSection';
+import { scrollToChapter } from '../../components/home/shared/scrollToChapter';
 import NewsSection from '../../components/home/shared/NewsSection';
 import { useHomeFavorites } from '../../hooks/useHomeFavorites';
 import { DISPLAY_LIMITS } from '../../constants/timers';
@@ -80,10 +81,6 @@ const MobileHome: React.FC = () => {
   const heroCopy = HERO_COPY[sceneTheme];
   const chapterCopy = CHAPTER_COPY[sceneTheme];
 
-  const scrollToNews = () => {
-    document.querySelectorAll<HTMLElement>('.lf-chapter')[1]?.scrollIntoView({ behavior: 'smooth' });
-  };
-
   return (
     <div className="mh-home">
       {/* 序章：与 Web 端共用 .lf-* 入场、标题聚焦与灵光停栖动画 */}
@@ -128,14 +125,14 @@ const MobileHome: React.FC = () => {
           <p className="lf-hero__latin">TOOLBOX WEB</p>
           <p className="lf-hero__tagline">{heroCopy.tagline}</p>
           <div className="lf-actions">
-            <button type="button" className="lf-btn lf-btn--primary" onClick={() => navigate('/tools')}>
+            <button type="button" className="lf-btn lf-btn--primary" onClick={() => scrollToChapter(1)}>
               {heroCopy.primary}
             </button>
             <button type="button" className="lf-btn lf-btn--ghost" onClick={() => navigate('/nav')}>
               打开导航
             </button>
           </div>
-          <button type="button" className="lf-scroll-hint" onClick={scrollToNews} aria-label="向下滚动到热点资讯">
+          <button type="button" className="lf-scroll-hint" onClick={() => scrollToChapter(1)} aria-label="向下滚动到热点资讯">
             <i aria-hidden="true" />向下滚动
           </button>
           {sceneTheme === 'lumina' && <HeroTitleFireflies />}
@@ -154,6 +151,7 @@ const MobileHome: React.FC = () => {
                 <NewsSection
                   title="60 秒速览"
                   loading={newsLoading}
+                  theme={sceneTheme}
                   hasMore={(sixtySecondsData?.length ?? 0) > DISPLAY_LIMITS.MOBILE_SIXTY_SECONDS_NEWS}
                   expanded={expandedNews === 'sixtySeconds'}
                   onToggle={() => toggleExpanded('sixtySeconds')}
@@ -170,6 +168,7 @@ const MobileHome: React.FC = () => {
                 <NewsSection
                   title="科技资讯"
                   loading={newsLoading}
+                  theme={sceneTheme}
                   hasMore={(itNewsData?.length ?? 0) > DISPLAY_LIMITS.MOBILE_IT_NEWS}
                   expanded={expandedNews === 'itNews'}
                   onToggle={() => toggleExpanded('itNews')}
@@ -189,6 +188,7 @@ const MobileHome: React.FC = () => {
                 <NewsSection
                   title="历史今天"
                   loading={newsLoading}
+                  theme={sceneTheme}
                   hasMore={(todayInHistoryData?.length ?? 0) > DISPLAY_LIMITS.MOBILE_TODAY_IN_HISTORY}
                   expanded={expandedNews === 'todayInHistory'}
                   onToggle={() => toggleExpanded('todayInHistory')}
@@ -211,6 +211,7 @@ const MobileHome: React.FC = () => {
                 <NewsSection
                   title="AI 资讯"
                   loading={newsLoading}
+                  theme={sceneTheme}
                   hasMore={(aiNewsData?.length ?? 0) > DISPLAY_LIMITS.AI_NEWS}
                   expanded={expandedNews === 'aiNews'}
                   onToggle={() => toggleExpanded('aiNews')}

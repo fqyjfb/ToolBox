@@ -1,0 +1,14 @@
+/* 桌面端场景背景层：固定视口、位于内容之下、完全屏蔽指针事件，保证不干扰原有点击与拖拽 */
+
+.desktop-scene-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.desktop-scene-backdrop,
+.desktop-scene-backdrop * {
+  pointer-events: none !important;
+}

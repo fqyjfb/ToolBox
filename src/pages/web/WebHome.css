@@ -653,6 +653,15 @@
   color: transparent;
   filter: var(--lf-title-shadow, drop-shadow(0 8px 30px rgba(0, 0, 0, .55)));
 }
+/* 雪境文字字形级积雪画布：随入场缩放与字距同步，不拦截点击与文本选择 */
+:is(.lf-hero__title, .lf-hero__latin, .lf-hero__tagline, .lf-chapter h2, .lf-chapter .lf-lead)[data-snow-letters] {
+  position: relative;
+}
+:is(.lf-hero__title, .lf-hero__latin, .lf-hero__tagline, .lf-chapter h2, .lf-chapter .lf-lead) > .lf-snow-letters-canvas {
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+}
 .lf-hero__latin { font-family: var(--lf-font-display); font-size: clamp(1rem, 2.2vw, 1.5rem); letter-spacing: .5em; text-indent: .5em; color: var(--lf-glow-soft); margin-top: var(--lf-space-2); }
 .lf-hero__tagline { margin: var(--lf-space-3) auto 0; max-width: 34rem; font-size: clamp(1rem, 1.6vw, 1.25rem); color: var(--lf-ink); }
 
@@ -1247,7 +1256,20 @@
 :is(.web-home, .mobile-shell)[data-scene-theme="bloom"] .lf-moon:focus-visible {
   box-shadow: 0 0 0 1px rgba(255, 255, 255, .9), 0 0 3.5rem rgba(233, 118, 166, .50);
 }
-:is(.web-home, .mobile-shell)[data-scene-theme="bloom"] .lf-lanterns__branch { fill: #e6f4fb; }
+/* 繁花隐藏式导航 A 无树枝，花信星标自右上角轻摆（±.5deg / 12s），与文档 §3 一致 */
+:is(.web-home, .mobile-shell)[data-scene-theme="bloom"] .lf-lanterns {
+  animation: bf-waypoints-sway 12s ease-in-out infinite alternate;
+}
+@keyframes bf-waypoints-sway { from { rotate: -.5deg; } to { rotate: .5deg; } }
+:is(.web-home, .mobile-shell)[data-scene-theme="bloom"] .lf-lanterns__branch { display: none; }
+/* 花信罗盘内圈细环，与文档 §4 .starmap::before 一致 */
+:is(.web-home, .mobile-shell)[data-scene-theme="bloom"] .lf-moon::before {
+  content: "";
+  position: absolute;
+  inset: 14%;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, .30);
+}
 :is(.web-home, .mobile-shell)[data-scene-theme="bloom"] .lf-starmap::backdrop { background: rgba(226, 210, 222, .58); }
 :is(.web-home, .mobile-shell)[data-scene-theme="bloom"] .lf-starmap__panel { box-shadow: 0 40px 100px -30px rgba(90, 40, 70, .28); }
 :is(.web-home, .mobile-shell)[data-scene-theme="bloom"] .lf-rune:hover,

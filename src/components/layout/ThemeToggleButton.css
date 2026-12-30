@@ -1,0 +1,60 @@
+/* 桌面端头部主题下拉菜单：portal 到 body 避免被标题栏 overflow:hidden 裁剪 */
+.desktop-theme-menu {
+  position: fixed;
+  z-index: 9999;
+  width: 156px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .22);
+  backdrop-filter: blur(12px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.desktop-theme-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color .15s ease;
+}
+
+.desktop-theme-menu__item:hover {
+  background: var(--color-menu-hover);
+}
+
+.desktop-theme-menu__item.is-active {
+  background: var(--color-menu-hover);
+  font-weight: 600;
+}
+
+.desktop-theme-menu__icon {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.desktop-theme-menu__icon svg,
+.desktop-theme-menu__icon svg * {
+  animation-play-state: paused;
+}
+
+.desktop-theme-menu__icon img {
+  width: 22px;
+  height: 22px;
+  display: block;
+}

@@ -1,10 +1,12 @@
 import React, { useEffect, useRef } from 'react';
-import { clamp, mulberry32, chapterFloat, getChapters, getScroller, getSceneRoot, setSkyVars, clearStageVars, type SkyStops, type HazeStops } from '../stageUtils';
+import { clamp, mulberry32, chapterFloat, getChapterMetrics, getScroller, getSceneRoot, setSkyVars, clearStageVars, sizeCanvas, warpAt, type SkyStops, type HazeStops } from '../stageUtils';
 import './VoyageStage.css';
 
 interface VoyageStageProps {
   /** 仅当整数章节变化时回调，供航点导航 aria-current 使用 */
   onActiveChapterChange?: (active: number) => void;
+  /** 移动端/桌面背景层按档缩减粒子与画布密度，Web 端保持默认 1 */
+  densityScale?: number;
 }
 
 type RGB = [number, number, number];
@@ -67,16 +69,29 @@ function bell(c: number, center: number, width: number): number {
   return Math.exp(-d * d * 2.2);
 }
 
-function sizeCanvas(canvas: HTMLCanvasElement | null): CanvasRenderingContext2D | null {
-  if (!canvas) return null;
-  const w = window.innerWidth;
-  const h = window.innerHeight;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = w * dpr;
-  canvas.height = h * dpr;
-  const ctx = canvas.getContext('2d');
-  ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
-  return ctx;
+interface NebulaTextures { texA: HTMLCanvasElement; texB: HTMLCanvasElement; }
+/** 模块级确定性贴图缓存：key 含尺寸/纵横比与 seed，跨尺寸复用避免重复 FBM 烘焙 */
+const nebulaCache = new Map<string, NebulaTextures>();
+
+function getNebulaTextures(tw: number, th: number): NebulaTextures {
+  const key = `${tw}x${th}|3.7,11.3`;
+  const cached = nebulaCache.get(key);
+  if (cached) return cached;
+  const texA = buildNebulaTex(3.7, [
+    { x: .28, y: .34, rx: .42, ry: .36, w: 1.0, tint: .15 },
+    { x: .72, y: .56, rx: .40, ry: .34, w: .85, tint: .85 },
+  ], [[86, 142, 232], [166, 112, 238]], tw, th);
+  const texB = buildNebulaTex(11.3, [
+    { x: .56, y: .30, rx: .46, ry: .32, w: .9, tint: .9 },
+    { x: .34, y: .68, rx: .38, ry: .30, w: .8, tint: .1 },
+  ], [[72, 198, 214], [244, 176, 120]], tw, th);
+  const built = { texA, texB };
+  if (nebulaCache.size >= 6) {
+    const oldest = nebulaCache.keys().next().value;
+    if (oldest !== undefined) nebulaCache.delete(oldest);
+  }
+  nebulaCache.set(key, built);
+  return built;
 }
 
 function spawnStar(rnd: () => number, z?: number): Star {
@@ -129,7 +144,7 @@ function buildNebulaTex(seed: number, cores: NebulaCore[], palette: [RGB, RGB], 
   return canvas;
 }
 
-const VoyageStage: React.FC<VoyageStageProps> = ({ onActiveChapterChange }) => {
+const VoyageStage: React.FC<VoyageStageProps> = ({ onActiveChapterChange, densityScale = 1 }) => {
   const stageRef = useRef<HTMLDivElement>(null);
   const callbackRef = useRef(onActiveChapterChange);
   callbackRef.current = onActiveChapterChange;
@@ -146,73 +161,154 @@ const VoyageStage: React.FC<VoyageStageProps> = ({ onActiveChapterChange }) => {
     const root = getSceneRoot(stage);
     if (!stage || !root) return;
 
+    const lowDensity = densityScale < 1;
+    const dprCap = lowDensity ? 1.5 : 2;
+    const wakeLimit = lowDensity ? 18 : 36;
+    const meteorLimit = lowDensity ? 2 : 3;
+    const warpStarStep = lowDensity ? 2 : 1;
+    const texW = lowDensity ? 220 : 300;
+
     const reducedMQ = window.matchMedia('(prefers-reduced-motion: reduce)');
     let reduced = reducedMQ.matches;
+    let disposed = false;
     let resizeTimer = 0;
     let loopRafId = 0;
     let scrollRafId = 0;
+    let bakeId = 0;
+    let bakeMode: 'raf' | 'idle' | 'timer' | '' = '';
     let ticking = false;
     let lastT = 0;
     let lastKey = '';
     let lastActive = -1;
+    let lastShipC = NaN;
     let curC = 0;
     let warp = 0;
     let ptrX = 0;
     let ptrY = 0;
     let ptx = 0;
     let pty = 0;
+    let W = 0;
+    let H = 0;
+    let nebulaCtx: CanvasRenderingContext2D | null = null;
+    let starfieldCtx: CanvasRenderingContext2D | null = null;
+    let worldsCtx: CanvasRenderingContext2D | null = null;
+    let meteorsCtx: CanvasRenderingContext2D | null = null;
+    let motesCtx: CanvasRenderingContext2D | null = null;
+    let shipW = 90;
+    let shipVisible = false;
     let texA: HTMLCanvasElement | null = null;
     let texB: HTMLCanvasElement | null = null;
     let stars: Star[] = [];
     let meteors: Meteor[] = [];
     let nextMeteor = 1;
     let motes: Mote[] = [];
+    let moteSeeds: Array<{ nx: number; ny: number; r: number; vx: number; vy: number; ph: number; a: number }> | null = null;
+    let motesKey = '';
     let wake: Wake[] = [];
 
     const scroller = getScroller(stage);
     const scrollTop = () => (scroller ? scroller.scrollTop : window.scrollY);
     const viewHeight = () => (scroller ? scroller.clientHeight : window.innerHeight);
 
-    const sizeAll = () => {
-      sizeCanvas(nebulaRef.current);
-      sizeCanvas(starfieldRef.current);
-      sizeCanvas(worldsRef.current);
-      sizeCanvas(meteorsRef.current);
-      sizeCanvas(motesRef.current);
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      if (!texA) {
-        const tw = 300;
-        const th = Math.max(140, Math.round(300 * h / w));
-        texA = buildNebulaTex(3.7, [
-          { x: .28, y: .34, rx: .42, ry: .36, w: 1.0, tint: .15 },
-          { x: .72, y: .56, rx: .40, ry: .34, w: .85, tint: .85 },
-        ], [[86, 142, 232], [166, 112, 238]], tw, th);
-        texB = buildNebulaTex(11.3, [
-          { x: .56, y: .30, rx: .46, ry: .32, w: .9, tint: .9 },
-          { x: .34, y: .68, rx: .38, ry: .30, w: .8, tint: .1 },
-        ], [[72, 198, 214], [244, 176, 120]], tw, th);
+    /* 镜像 VoyageStage.css:38 的 clamp(4.5rem,8vw,7.5rem)，根字号基准 16px；仅在 resize/可见性变化时读取布局 */
+    const refreshShipMetrics = () => {
+      const ship = shipRef.current;
+      shipVisible = ship !== null && ship.offsetParent !== null;
+      shipW = clamp(window.innerWidth * .08, 4.5 * 16, 7.5 * 16);
+    };
+
+    const cancelBake = () => {
+      if (!bakeId) return;
+      if (bakeMode === 'raf') window.cancelAnimationFrame(bakeId);
+      else if (bakeMode === 'idle') window.cancelIdleCallback?.(bakeId);
+      else window.clearTimeout(bakeId);
+      bakeId = 0;
+      bakeMode = '';
+    };
+
+    const bakeTextures = (tw: number, th: number) => {
+      const built = getNebulaTextures(tw, th);
+      texA = built.texA;
+      texB = built.texB;
+      if (reduced) drawStatic();
+    };
+
+    const scheduleBake = (tw: number, th: number) => {
+      cancelBake();
+      const key = `${tw}x${th}|3.7,11.3`;
+      const cached = nebulaCache.get(key);
+      if (cached) {
+        texA = cached.texA;
+        texB = cached.texB;
+        return;
       }
-      const srnd = mulberry32(2029);
-      const starN = w < 700 ? 260 : 480;
-      stars = [];
-      for (let i = 0; i < starN; i++) stars.push(spawnStar(srnd));
+      texA = null;
+      texB = null;
+      const run = () => {
+        bakeId = 0;
+        bakeMode = '';
+        if (disposed) return;
+        bakeTextures(tw, th);
+      };
+      if (typeof window.requestIdleCallback === 'function') {
+        bakeMode = 'idle';
+        bakeId = window.requestIdleCallback(run, { timeout: 300 });
+      } else {
+        /* Safari 无 rIC：延后 1 帧再 setTimeout，避免首屏阻塞 */
+        bakeMode = 'raf';
+        bakeId = window.requestAnimationFrame(() => {
+          bakeId = 0;
+          if (disposed) return;
+          bakeMode = 'timer';
+          bakeId = window.setTimeout(run, 1);
+        });
+      }
+    };
+
+    const sizeAll = () => {
+      W = window.innerWidth;
+      H = window.innerHeight;
+      nebulaCtx = sizeCanvas(nebulaRef.current, dprCap);
+      starfieldCtx = sizeCanvas(starfieldRef.current, dprCap);
+      worldsCtx = sizeCanvas(worldsRef.current, dprCap);
+      meteorsCtx = sizeCanvas(meteorsRef.current, dprCap);
+      motesCtx = sizeCanvas(motesRef.current, dprCap);
+      refreshShipMetrics();
+      const th = Math.max(140, Math.round(texW * H / W));
+      scheduleBake(texW, th);
+      const starN = W < 700 ? (lowDensity ? 130 : 260) : (lowDensity ? 240 : 480);
+      const moteN = W < 700 ? (lowDensity ? 13 : 26) : (lowDensity ? 23 : 46);
+      /* 固定种子星点只与数量有关，resize 时保留现有运动状态不重生成 */
+      if (stars.length !== starN) {
+        const srnd = mulberry32(2029);
+        stars = [];
+        for (let i = 0; i < starN; i++) stars.push(spawnStar(srnd));
+      }
       meteors = [];
       nextMeteor = 1;
-      const mrnd = mulberry32(881);
-      const moteN = w < 700 ? 26 : 46;
-      motes = [];
-      for (let i = 0; i < moteN; i++) {
-        motes.push({
-          x: mrnd() * w, y: mrnd() * h, r: .6 + mrnd() * 1.6,
-          vx: (mrnd() - .5) * 6, vy: -2 - mrnd() * 5, ph: mrnd() * 6.283, a: .10 + mrnd() * .24,
-        });
+      /* 固定种子微尘基值只生成一次，resize 仅按新视口缩放坐标 */
+      if (!moteSeeds || moteSeeds.length !== moteN) {
+        const mrnd = mulberry32(881);
+        moteSeeds = [];
+        for (let i = 0; i < moteN; i++) {
+          moteSeeds.push({
+            nx: mrnd(), ny: mrnd(), r: .6 + mrnd() * 1.6,
+            vx: (mrnd() - .5) * 6, vy: -2 - mrnd() * 5, ph: mrnd() * 6.283, a: .10 + mrnd() * .24,
+          });
+        }
+      }
+      const mKey = `${moteN}|${W}|${H}`;
+      if (motesKey !== mKey) {
+        motesKey = mKey;
+        motes = moteSeeds.map((s) => ({
+          x: s.nx * W, y: s.ny * H, r: s.r, vx: s.vx, vy: s.vy, ph: s.ph, a: s.a,
+        }));
       }
       wake = [];
     };
 
     const drawNebula = (t: number, w: number, h: number) => {
-      const ctx = nebulaRef.current?.getContext('2d');
+      const ctx = nebulaCtx;
       if (!ctx || !texA || !texB) return;
       ctx.clearRect(0, 0, w, h);
       const fade = .68 + .32 * Math.sin(clamp(curC / 4, 0, 1) * Math.PI);
@@ -226,7 +322,7 @@ const VoyageStage: React.FC<VoyageStageProps> = ({ onActiveChapterChange }) => {
     };
 
     const drawStarfield = (t: number, dt: number, w: number, h: number) => {
-      const ctx = starfieldRef.current?.getContext('2d');
+      const ctx = starfieldCtx;
       if (!ctx) return;
       ctx.clearRect(0, 0, w, h);
       ptx += (ptrX - ptx) * Math.min(1, dt * 4);
@@ -276,7 +372,7 @@ const VoyageStage: React.FC<VoyageStageProps> = ({ onActiveChapterChange }) => {
         const alpha = clamp((1.04 - s.z) * .92 + .08, 0, 1) * tw;
         const col = STAR_PALETTE[s.tint];
         const trail = warp * clamp(1 - s.z, 0, 1);
-        if (trail > .03 && !reduced) {
+        if (trail > .03 && !reduced && i % warpStarStep === 0) {
           const pz = Math.min(1, s.z + warp * (.07 + .11 * (1 - s.z)) * s.depthSpeed + speedK * s.depthSpeed);
           const px = cx + s.x / pz * focal;
           const py = cy + s.y / pz * focal;
@@ -307,7 +403,7 @@ const VoyageStage: React.FC<VoyageStageProps> = ({ onActiveChapterChange }) => {
         ctx.beginPath();
         ctx.arc(sx, sy, rad, 0, 6.283);
         ctx.fill();
-        if (rad > 1.9 && alpha > .55) {
+        if (rad > 1.9 && alpha > .55 && i % warpStarStep === 0) {
           const fl = rad * 3.2;
           const fg = ctx.createLinearGradient(sx - fl, sy, sx + fl, sy);
           fg.addColorStop(0, `rgba(${col},0)`);
@@ -464,7 +560,7 @@ const VoyageStage: React.FC<VoyageStageProps> = ({ onActiveChapterChange }) => {
     };
 
     const drawWorlds = (t: number, w: number, h: number) => {
-      const ctx = worldsRef.current?.getContext('2d');
+      const ctx = worldsCtx;
       if (!ctx) return;
       ctx.clearRect(0, 0, w, h);
       drawEarth(ctx, t, w, h);
@@ -488,11 +584,11 @@ const VoyageStage: React.FC<VoyageStageProps> = ({ onActiveChapterChange }) => {
     };
 
     const drawMeteors = (dt: number, w: number, h: number) => {
-      const ctx = meteorsRef.current?.getContext('2d');
+      const ctx = meteorsCtx;
       if (!ctx || reduced) return;
       ctx.clearRect(0, 0, w, h);
       nextMeteor -= dt;
-      if (nextMeteor <= 0 && meteors.length < 3) {
+      if (nextMeteor <= 0 && meteors.length < meteorLimit) {
         meteors.push(spawnMeteor(w, h));
         nextMeteor = 2.4 + Math.random() * 3.6;
       }
@@ -546,7 +642,7 @@ const VoyageStage: React.FC<VoyageStageProps> = ({ onActiveChapterChange }) => {
     };
 
     const drawMotes = (t: number, dt: number, w: number, h: number) => {
-      const ctx = motesRef.current?.getContext('2d');
+      const ctx = motesCtx;
       if (!ctx) return;
       ctx.clearRect(0, 0, w, h);
       for (let i = 0; i < motes.length; i++) {
@@ -564,17 +660,15 @@ const VoyageStage: React.FC<VoyageStageProps> = ({ onActiveChapterChange }) => {
         ctx.arc(m.x, m.y, m.r, 0, 6.283);
         ctx.fill();
       }
-      const ship = shipRef.current;
-      if (!reduced && ship && ship.offsetParent !== null) {
+      if (!reduced && shipVisible) {
         const p = clamp(curC / 4, 0, 1);
         const tx = -27 + p * 35;
         const ty = 26 - p * 34;
         const sc = 1 - p * .44;
         const rot = (-8 + p * 5) * Math.PI / 180;
-        const shipW = ship.getBoundingClientRect().width || 90;
         const ex = w * (.5 + tx / 100) + Math.cos(rot) * (-shipW * .37 * sc);
         const ey = h * (.5 + ty / 100) + Math.sin(rot) * (-shipW * .37 * sc);
-        if (wake.length < 36) {
+        if (wake.length < wakeLimit) {
           const j = Math.random() * .5 - .25;
           wake.push({
             x: ex + Math.sin(j) * 2,
@@ -603,6 +697,8 @@ const VoyageStage: React.FC<VoyageStageProps> = ({ onActiveChapterChange }) => {
     };
 
     const updateShip = (c: number) => {
+      if (Math.abs(c - lastShipC) <= 1e-4) return;
+      lastShipC = c;
       const ship = shipRef.current;
       if (!ship) return;
       const p = clamp(c / 4, 0, 1);
@@ -620,13 +716,11 @@ const VoyageStage: React.FC<VoyageStageProps> = ({ onActiveChapterChange }) => {
     };
 
     const drawStatic = () => {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      drawNebula(0, w, h);
-      drawStarfield(0, 0, w, h);
-      drawWorlds(0, w, h);
-      drawMeteors(0, w, h);
-      drawMotes(0, 0, w, h);
+      drawNebula(0, W, H);
+      drawStarfield(0, 0, W, H);
+      drawWorlds(0, W, H);
+      drawMeteors(0, W, H);
+      drawMotes(0, 0, W, H);
     };
 
     const loop = (t: number) => {
@@ -634,13 +728,11 @@ const VoyageStage: React.FC<VoyageStageProps> = ({ onActiveChapterChange }) => {
       const dt = lastT ? Math.min((t - lastT) / 1000, .05) : .016;
       lastT = t;
       const ts = t / 1000;
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      drawNebula(ts, w, h);
-      drawStarfield(ts, dt, w, h);
-      drawWorlds(ts, w, h);
-      drawMeteors(dt, w, h);
-      drawMotes(ts, dt, w, h);
+      drawNebula(ts, W, H);
+      drawStarfield(ts, dt, W, H);
+      drawWorlds(ts, W, H);
+      drawMeteors(dt, W, H);
+      drawMotes(ts, dt, W, H);
       loopRafId = window.requestAnimationFrame(loop);
     };
 
@@ -649,16 +741,17 @@ const VoyageStage: React.FC<VoyageStageProps> = ({ onActiveChapterChange }) => {
     };
 
     const update = () => {
-      const sections = getChapters(root);
+      /* 集中读：章节几何来自 getChapterMetrics 缓存 tops/heights */
+      const metrics = getChapterMetrics(root);
       const y = scrollTop();
       const vh = viewHeight();
-      const c = chapterFloat(sections, y, vh);
+      const c = chapterFloat(metrics, y, vh);
       curC = c;
+      warp = warpAt(c);
+      /* 集中写：保留 setSkyVars 对 --lf-warp 的写入，JS 侧按同精度派生避免 getComputedStyle 回读 */
       lastKey = setSkyVars(root, c, SKY, HAZE_NEUTRAL, 0, lastKey, { warp: true });
-      const css = getComputedStyle(root);
-      warp = parseFloat(css.getPropertyValue('--lf-warp')) || 0;
       updateShip(c);
-      const active = clamp(Math.round(c), 0, Math.max(0, sections.length - 1));
+      const active = clamp(Math.round(c), 0, Math.max(0, metrics.sections.length - 1));
       if (active !== lastActive) {
         lastActive = active;
         callbackRef.current?.(active);
@@ -693,6 +786,7 @@ const VoyageStage: React.FC<VoyageStageProps> = ({ onActiveChapterChange }) => {
 
     const onMotionChange = (e: MediaQueryListEvent) => {
       reduced = e.matches;
+      lastShipC = NaN;
       if (reduced) {
         if (loopRafId) { window.cancelAnimationFrame(loopRafId); loopRafId = 0; }
         if (scrollRafId) { window.cancelAnimationFrame(scrollRafId); scrollRafId = 0; }
@@ -704,7 +798,12 @@ const VoyageStage: React.FC<VoyageStageProps> = ({ onActiveChapterChange }) => {
       }
     };
 
-    const onVisibility = () => { if (!document.hidden) startLoop(); };
+    const onVisibility = () => {
+      if (!document.hidden) {
+        refreshShipMetrics();
+        startLoop();
+      }
+    };
 
     rebuildAll();
     startLoop();
@@ -716,6 +815,8 @@ const VoyageStage: React.FC<VoyageStageProps> = ({ onActiveChapterChange }) => {
     reducedMQ.addEventListener?.('change', onMotionChange);
 
     return () => {
+      disposed = true;
+      cancelBake();
       window.clearTimeout(resizeTimer);
       if (loopRafId) window.cancelAnimationFrame(loopRafId);
       if (scrollRafId) window.cancelAnimationFrame(scrollRafId);
@@ -724,10 +825,21 @@ const VoyageStage: React.FC<VoyageStageProps> = ({ onActiveChapterChange }) => {
       window.removeEventListener('resize', onResize);
       document.removeEventListener('visibilitychange', onVisibility);
       reducedMQ.removeEventListener?.('change', onMotionChange);
+      texA = null;
+      texB = null;
+      stars = [];
+      meteors = [];
+      motes = [];
+      moteSeeds = null;
       wake = [];
+      nebulaCtx = null;
+      starfieldCtx = null;
+      worldsCtx = null;
+      meteorsCtx = null;
+      motesCtx = null;
       clearStageVars(root);
     };
-  }, []);
+  }, [densityScale]);
 
   return (
     <div className="vy-stage" ref={stageRef} aria-hidden="true">

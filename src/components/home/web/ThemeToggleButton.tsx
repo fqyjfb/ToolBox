@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import fireflyIconUrl from '../../../assets/firefly/firefly-icon.svg';
 import { FireflyLoader } from './FireflyIcons';
-import { readWebHomeTheme, type WebHomeTheme } from './webHomeTheme';
+import { THEME_OPTIONS, readWebHomeTheme, type WebHomeTheme } from './webHomeTheme';
 import './ThemeToggleButton.css';
 
 interface GlyphProps {
@@ -77,18 +77,38 @@ export const TideGlyph: React.FC<GlyphProps> = ({ numeral, active = false }) => 
   </svg>
 );
 
-/** 航点星标：doc/资料/遨游与 doc/资料/风暴/index.html §3 隐藏式导航 A 共用同一几何，对齐其它灵光中心 */
+/** 星轨灵光：遨游深空巨行星与星环几何，呼应 VoyageStage 巨行星章，与风暴风信星标区分 */
 export const VoyageGlyph: React.FC<GlyphProps> = ({ numeral, active = false }) => (
   <svg
     viewBox={numeral ? '0 0 48 72' : '6 20 36 36'}
     aria-hidden="true"
     focusable="false"
-    className={`vy-wp${active ? ' vy-wp--active' : ''}`}
+    className={`vy-orbit${active ? ' vy-orbit--active' : ''}`}
   >
-    <circle className="vy-wp__halo" cx="24" cy="38" r="13" />
-    <path className="vy-wp__body" d="M24 22 L28 34 L40 38 L28 42 L24 54 L20 42 L8 38 L20 34 Z" />
-    <path className="vy-wp__inner" d="M24 31 L26 36 L31 38 L26 40 L24 45 L22 40 L17 38 L22 36 Z" />
-    {numeral && <text className="vy-wp__num" x="24" y="66" textAnchor="middle">{numeral}</text>}
+    <circle className="vy-orbit__halo" cx="24" cy={numeral ? 30 : 38} r="13" />
+    <g transform={numeral ? undefined : 'translate(0 8)'}>
+      <g className="vy-orbit__body">
+        <path fillRule="evenodd" transform="rotate(-24 24 30)" d="M8 30 A16 5 0 1 0 40 30 A16 5 0 1 0 8 30 Z M12 30 A12 2.6 0 1 1 36 30 A12 2.6 0 1 1 12 30 Z" />
+        <circle cx="24" cy="30" r="7.6" />
+      </g>
+      <circle className="vy-orbit__inner" cx="21" cy="27" r="2.2" />
+    </g>
+    {numeral && <text className="vy-orbit__num" x="24" y="62" textAnchor="middle">{numeral}</text>}
+  </svg>
+);
+
+/** 风信星标：doc/资料/风暴/index.html §3 隐藏式导航 A 同一几何，对齐其它灵光中心 */
+export const StormGlyph: React.FC<GlyphProps> = ({ numeral, active = false }) => (
+  <svg
+    viewBox={numeral ? '0 0 48 72' : '6 20 36 36'}
+    aria-hidden="true"
+    focusable="false"
+    className={`st-wp${active ? ' st-wp--active' : ''}`}
+  >
+    <circle className="st-wp__halo" cx="24" cy="38" r="13" />
+    <path className="st-wp__body" d="M24 22 L28 34 L40 38 L28 42 L24 54 L20 42 L8 38 L20 34 Z" />
+    <path className="st-wp__inner" d="M24 31 L26 36 L31 38 L26 40 L24 45 L22 40 L17 38 L22 36 Z" />
+    {numeral && <text className="st-wp__num" x="24" y="66" textAnchor="middle">{numeral}</text>}
   </svg>
 );
 
@@ -115,7 +135,7 @@ export const JiangnanGlyph: React.FC<GlyphProps> = ({ numeral, active = false })
     viewBox={numeral ? '0 0 48 72' : '6 20 36 36'}
     aria-hidden="true"
     focusable="false"
-    className={`jn-drop${active ? ' jn-drop--active' : ''}`}
+    className={`jn-drop${numeral ? ' jn-drop--numeral' : ''}${active ? ' jn-drop--active' : ''}`}
   >
     <circle className="jn-drop__halo" cx="24" cy={numeral ? 30 : 38} r="13" />
     <g transform={numeral ? undefined : 'translate(0 8)'}>
@@ -126,22 +146,12 @@ export const JiangnanGlyph: React.FC<GlyphProps> = ({ numeral, active = false })
   </svg>
 );
 
-const THEME_OPTIONS: { id: WebHomeTheme; label: string }[] = [
-  { id: 'lumina', label: '萤森' },
-  { id: 'snowmirror', label: '雪境' },
-  { id: 'daybreak', label: '晨曦' },
-  { id: 'seawatch', label: '听海' },
-  { id: 'voyage', label: '遨游' },
-  { id: 'storm', label: '风暴' },
-  { id: 'bloom', label: '繁花' },
-  { id: 'jiangnan', label: '江南' },
-];
-
 /** 非萤森主题灵光几何统一出口：主题按钮、导航与探索按钮共用同一视觉家族 */
 export const ThemeGlyph: React.FC<{ theme: WebHomeTheme; active?: boolean }> = ({ theme, active = false }) => {
   if (theme === 'jiangnan') return <JiangnanGlyph active={active} />;
   if (theme === 'bloom') return <BloomGlyph active={active} />;
-  if (theme === 'voyage' || theme === 'storm') return <VoyageGlyph active={active} />;
+  if (theme === 'voyage') return <VoyageGlyph active={active} />;
+  if (theme === 'storm') return <StormGlyph active={active} />;
   if (theme === 'seawatch') return <TideGlyph active={active} />;
   if (theme === 'daybreak') return <SunspotGlyph active={active} />;
   if (theme === 'snowmirror') return <SnowflakeGlyph active={active} />;
@@ -149,7 +159,7 @@ export const ThemeGlyph: React.FC<{ theme: WebHomeTheme; active?: boolean }> = (
 };
 
 /** 主题图标：萤森用项目萤火虫 SVG，其余主题复用灵光几何 */
-const ThemeOptionIcon: React.FC<{ theme: WebHomeTheme }> = ({ theme }) =>
+export const ThemeOptionIcon: React.FC<{ theme: WebHomeTheme }> = ({ theme }) =>
   theme === 'lumina'
     ? <img className="lf-theme-toggle__firefly" src={fireflyIconUrl} alt="" aria-hidden="true" />
     : <ThemeGlyph theme={theme} active />;
@@ -237,7 +247,7 @@ interface SceneLoaderProps {
 
 /** 灵光类加载动画共用骨架：三枚错时巡游 + 柔光晕，参照 FireflyLoader 结构 */
 const GlyphLoader: React.FC<{
-  variant: 'ls-flk' | 'ld-spot' | 'sw-tide' | 'vy-wp' | 'st-storm' | 'bf-blm' | 'jn-drop';
+  variant: 'ls-flk' | 'ld-spot' | 'sw-tide' | 'vy-orbit' | 'st-storm' | 'bf-blm' | 'jn-drop';
   glyph: React.ReactNode;
   size: 'sm' | 'lg';
   label: string;
@@ -270,12 +280,12 @@ export const TideLoader: React.FC<Omit<SceneLoaderProps, 'theme'>> = ({ size = '
 );
 
 export const VoyageLoader: React.FC<Omit<SceneLoaderProps, 'theme'>> = ({ size = 'sm', label = '星辉引路，加载中…' }) => (
-  <GlyphLoader variant="vy-wp" glyph={<VoyageGlyph active />} size={size} label={label} />
+  <GlyphLoader variant="vy-orbit" glyph={<VoyageGlyph active />} size={size} label={label} />
 );
 
-/** 风暴加载动画：与遨游共用同一航点星标骨架，仅柔光晕雷青色与文案区分 */
+/** 风暴加载动画：风信星标骨架，柔光晕雷青色与文案区分 */
 export const StormLoader: React.FC<Omit<SceneLoaderProps, 'theme'>> = ({ size = 'sm', label = '风雨引路，加载中…' }) => (
-  <GlyphLoader variant="st-storm" glyph={<VoyageGlyph active />} size={size} label={label} />
+  <GlyphLoader variant="st-storm" glyph={<StormGlyph active />} size={size} label={label} />
 );
 
 export const BloomLoader: React.FC<Omit<SceneLoaderProps, 'theme'>> = ({ size = 'sm', label = '花风引路，加载中…' }) => (
@@ -286,7 +296,7 @@ export const JiangnanLoader: React.FC<Omit<SceneLoaderProps, 'theme'>> = ({ size
   <GlyphLoader variant="jn-drop" glyph={<JiangnanGlyph active />} size={size} label={label} />
 );
 
-/** Web 加载动画统一出口：萤森萤火虫、雪镜雪花、晨曦曦光、听海潮汐、遨游 / 风暴航点星标、繁花花信、江南雨滴 */
+/** Web 加载动画统一出口：萤森萤火虫、雪镜雪花、晨曦曦光、听海潮汐、遨游星轨、风暴风信星标、繁花花信、江南雨滴 */
 export const SceneLoader: React.FC<SceneLoaderProps> = ({ size = 'sm', label, theme }) => {
   const activeTheme = theme ?? readWebHomeTheme();
   if (activeTheme === 'snowmirror') return <SnowflakeLoader size={size} label={label} />;

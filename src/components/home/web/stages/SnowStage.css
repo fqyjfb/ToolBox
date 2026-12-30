@@ -152,9 +152,9 @@
   position: absolute;
   inset: 0;
   opacity: 0;
-  will-change: opacity;
   animation: ls-sc-drift var(--sc-dur, 36s) ease-in-out infinite alternate;
 }
+.ls-scene.is-visible { will-change: opacity; }
 .ls-scene svg { width: 100%; height: 100%; }
 @keyframes ls-sc-drift { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(0, -12px, 0) scale(1.012); } }
 

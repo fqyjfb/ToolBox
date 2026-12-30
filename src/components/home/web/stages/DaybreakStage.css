@@ -130,7 +130,8 @@
 
 /* 章节氛围图案：按章节权重淡入淡出 */
 .ld-scenes { position: absolute; inset: 0; pointer-events: none; }
-.ld-scene { position: absolute; inset: 0; opacity: 0; will-change: opacity; animation: ld-scDrift var(--sc-dur, 36s) ease-in-out infinite alternate; }
+.ld-scene { position: absolute; inset: 0; opacity: 0; animation: ld-scDrift var(--sc-dur, 36s) ease-in-out infinite alternate; animation-play-state: paused; }
+.ld-scene.is-active { animation-play-state: running; will-change: opacity, transform; }
 .ld-scene svg { width: 100%; height: 100%; }
 @keyframes ld-scDrift { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(0, -10px, 0) scale(1.012); } }
 

@@ -8,19 +8,22 @@ import {
   withThemeDefaults,
 } from '../types/theme';
 import { CUSTOM_THEME_VARS } from '../constants/theme';
-import { applyBaseClass, applyCustomTheme, clearCustomThemeStyles } from '../utils/themeInject';
+import { applyBaseClass, applyCustomTheme, applySceneMode, clearCustomThemeStyles, clearSceneMode } from '../utils/themeInject';
+import { SCENE_THEME_BASE, persistWebHomeTheme, readStoredSceneTheme, type WebHomeTheme } from '../components/home/web/webHomeTheme';
 
 interface ThemeStore {
-  /** 明暗基色（true = dark），自定义模式下仍然有效：主进程 / 托盘 / 悬浮球只感知它 */
+  /** 明暗基色（true = dark），自定义 / 场景模式下仍然有效：主进程 / 托盘 / 悬浮球只感知它 */
   isDark: boolean;
   /** 当前是否处于自定义主题模式 */
   isCustomTheme: boolean;
+  /** 当前桌面端场景主题；非场景模式为 null */
+  sceneTheme: WebHomeTheme | null;
   /** 最近一次保存的自定义主题配置；退出自定义模式时保留，便于再次启用 */
   customTheme: CustomTheme | null;
   toggleTheme: () => void;
-  /** 切换到明暗预设（会退出自定义模式，但保留 customTheme 配置） */
+  /** 切换到明暗预设（会退出自定义与场景模式，但保留 customTheme 配置） */
   setTheme: (dark: boolean | 'light' | 'dark') => void;
-  /** 仅切换明暗基色，不改变自定义模式的激活状态（预设模板跨基色时使用） */
+  /** 仅切换明暗基色，不改变自定义 / 场景模式的激活状态（预设模板跨基色时使用） */
   setBaseTheme: (dark: boolean | 'light' | 'dark') => void;
   /** 预览草稿配色：仅把配色注入 --ct-* 让全站即时生效，不落盘、不修改 customTheme */
   previewCustomTheme: (theme: CustomTheme, isDark: boolean) => void;
@@ -30,13 +33,26 @@ interface ThemeStore {
   setCustomTheme: (theme: CustomTheme) => void;
   /** 删除自定义主题配置并切回当前明暗预设 */
   deleteCustomTheme: () => void;
+  /** 切换到 Web / 手机端共用的八套场景主题之一 */
+  setSceneTheme: (theme: WebHomeTheme) => void;
 }
 
 const toIsDark = (dark: boolean | 'light' | 'dark'): boolean =>
   typeof dark === 'boolean' ? dark : dark === 'dark';
 
+const getStoredThemeMode = (): string | undefined => localStorageService.getString(STORAGE_KEYS.THEME);
+
 const getInitialTheme = (): boolean => {
-  if (localStorageService.getString(STORAGE_KEYS.THEME) === 'dark') return true;
+  const mode = getStoredThemeMode();
+  if (mode === 'dark') return true;
+  if (mode === 'scene') {
+    const scene = readStoredSceneTheme();
+    if (scene) return SCENE_THEME_BASE[scene] === 'dark';
+    // 非法场景配置：纠正为旧明暗预设，不写入 WEB_HOME_THEME
+    const fallbackDark = localStorageService.getString('theme-isDark') === 'true';
+    localStorageService.setString(STORAGE_KEYS.THEME, fallbackDark ? 'dark' : 'light');
+    return fallbackDark;
+  }
   // 兼容旧版本写入的 theme-isDark
   return localStorageService.getString('theme-isDark') === 'true';
 };
@@ -87,33 +103,34 @@ const syncThemeSnapshot = (theme: CustomTheme | null, isDark: boolean) => {
   void window.electron.setThemeSnapshot(snapshot);
 };
 
-const persistMode = (isCustomTheme: boolean, isDark: boolean) => {
-  localStorageService.setString(
-    STORAGE_KEYS.THEME,
-    isCustomTheme ? 'custom' : isDark ? 'dark' : 'light',
-  );
-  // 自定义模式下 THEME 只记录 'custom'，明暗基色单独落盘，
-  // 供重启时 getInitialTheme 恢复（深色自定义主题不会以浅色基色加载）
+const persistMode = (mode: 'light' | 'dark' | 'custom' | 'scene', isDark: boolean) => {
+  localStorageService.setString(STORAGE_KEYS.THEME, mode);
+  // 自定义 / 场景模式下 THEME 只记录模式名，明暗基色单独落盘，
+  // 供重启时 getInitialTheme 恢复（深色主题不会以浅色基色加载）
   localStorageService.setString('theme-isDark', String(isDark));
 };
 
-/** 切回明暗预设：清理自定义注入，但保留已保存的配置，允许用户再次启用 */
+/** 切回明暗预设：清理自定义与场景注入，但保留已保存的配置，允许用户再次启用 */
 const switchToPreset = (isDark: boolean) => {
   clearCustomThemeStyles();
+  clearSceneMode();
   applyBaseClass(isDark);
-  persistMode(false, isDark);
+  persistMode(isDark ? 'dark' : 'light', isDark);
   syncThemeToMain(isDark);
   syncThemeSnapshot(null, isDark);
 };
 
 // ── 模块级初始化（先于 React 首帧执行，避免主题闪烁）──
 const initialIsDark = getInitialTheme();
+const initialSceneTheme: WebHomeTheme | null = getStoredThemeMode() === 'scene'
+  ? readStoredSceneTheme()
+  : null;
+if (initialSceneTheme) applySceneMode(initialSceneTheme);
 applyBaseClass(initialIsDark);
 
 const storedCustomTheme = localStorageService.get<CustomTheme | null>(STORAGE_KEYS.CUSTOM_THEME, null);
 const initialCustomTheme = storedCustomTheme ? withThemeDefaults(storedCustomTheme, initialIsDark) : null;
-const initialIsCustom =
-  initialCustomTheme !== null && localStorageService.getString(STORAGE_KEYS.THEME) === 'custom';
+const initialIsCustom = initialCustomTheme !== null && getStoredThemeMode() === 'custom';
 
 if (initialIsCustom && initialCustomTheme) {
   applyCustomTheme(initialCustomTheme, initialIsDark);
@@ -124,30 +141,31 @@ syncThemeSnapshot(initialIsCustom ? initialCustomTheme : null, initialIsDark);
 export const useThemeStore = create<ThemeStore>((set, get) => ({
   isDark: initialIsDark,
   isCustomTheme: initialIsCustom,
+  sceneTheme: initialSceneTheme,
   customTheme: initialCustomTheme,
 
   toggleTheme: () => set((state) => {
     const isDark = !state.isDark;
     switchToPreset(isDark);
-    return { isDark, isCustomTheme: false };
+    return { isDark, isCustomTheme: false, sceneTheme: null };
   }),
 
   setTheme: (dark) => {
     const isDark = toIsDark(dark);
     switchToPreset(isDark);
-    set({ isDark, isCustomTheme: false });
+    set({ isDark, isCustomTheme: false, sceneTheme: null });
   },
 
   setBaseTheme: (dark) => {
     const isDark = toIsDark(dark);
-    const { isDark: currentIsDark, isCustomTheme, customTheme } = get();
+    const { isDark: currentIsDark, isCustomTheme, customTheme, sceneTheme } = get();
     if (isDark === currentIsDark) return;
 
     applyBaseClass(isDark);
     syncThemeToMain(isDark);
     // 未配置的可选字段按新基色重新兜底
     if (isCustomTheme && customTheme) applyCustomTheme(customTheme, isDark);
-    persistMode(isCustomTheme, isDark);
+    persistMode(sceneTheme ? 'scene' : isCustomTheme ? 'custom' : isDark ? 'dark' : 'light', isDark);
     syncThemeSnapshot(isCustomTheme ? customTheme : null, isDark);
     set({ isDark });
   },
@@ -171,17 +189,30 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
       throw new Error(CUSTOM_THEME_STORAGE_FULL);
     }
     const isDark = get().isDark;
+    clearSceneMode();
     applyCustomTheme(theme, isDark);
-    persistMode(true, isDark);
+    persistMode('custom', isDark);
     // 同步明暗基色：保证 systemTheme 原为 'system' 时，插件窗口/原生 UI 也能正确跟随
     syncThemeToMain(isDark);
     syncThemeSnapshot(theme, isDark);
-    set({ customTheme: theme, isCustomTheme: true });
+    set({ customTheme: theme, isCustomTheme: true, sceneTheme: null });
   },
 
   deleteCustomTheme: () => {
     localStorageService.remove(STORAGE_KEYS.CUSTOM_THEME);
     switchToPreset(get().isDark);
-    set({ customTheme: null, isCustomTheme: false });
+    set({ customTheme: null, isCustomTheme: false, sceneTheme: null });
+  },
+
+  setSceneTheme: (theme) => {
+    const isDark = SCENE_THEME_BASE[theme] === 'dark';
+    persistWebHomeTheme(theme);
+    clearCustomThemeStyles();
+    applySceneMode(theme);
+    applyBaseClass(isDark);
+    persistMode('scene', isDark);
+    syncThemeToMain(isDark);
+    syncThemeSnapshot(null, isDark);
+    set({ isDark, isCustomTheme: false, sceneTheme: theme });
   },
 }));

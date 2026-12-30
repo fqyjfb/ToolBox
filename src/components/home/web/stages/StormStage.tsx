@@ -1,25 +1,30 @@
 import React, { useEffect, useRef } from 'react';
-import { clamp, mulberry32, chapterFloat, getChapters, getScroller, getSceneRoot, setSkyVars, clearStageVars, type SkyStops, type HazeStops } from '../stageUtils';
+import { clamp, mulberry32, chapterFloat, getChapterMetrics, getScroller, getSceneRoot, setSkyVars, clearStageVars, sizeCanvas, stormAt, clearAt, type SkyStops, type HazeStops } from '../stageUtils';
 import './StormStage.css';
 
 interface StormStageProps {
   /** 仅当整数章节变化时回调，供章节导航 aria-current 使用 */
   onActiveChapterChange?: (active: number) => void;
+  /** 手机端降低画布分辨率与几何密度，Web / 桌面端保持默认 1 */
+  densityScale?: number;
 }
 
 type RGB = [number, number, number];
 interface Point { x: number; y: number; }
-interface Branch { x0: number; y0: number; x1: number; y1: number; ang: number; level: number; w: number; }
+interface LeafCluster { r1: number; r2: number; styleIdx: number; }
+interface Branch { x0: number; y0: number; x1: number; y1: number; ang: number; level: number; w: number; clusters?: LeafCluster[]; }
 interface Tree { branches: Branch[]; phase: number; freq: number; lean: number; }
 interface TreeItem { x: number; y: number; tree: Tree; }
 interface ForestCfg { n: number; hMin: number; hMax: number; base: number; col: RGB; alpha: number; sway: number; depth: number; }
-interface ForestLayer { cfg: ForestCfg; trees: TreeItem[]; }
+interface ForestLayer { cfg: ForestCfg; trees: TreeItem[]; strokeStyle: string; leafStyles: string[]; }
 interface Leaf { x: number; y: number; vx: number; vy: number; r: number; ph: number; a: number; }
 interface RidgeCfg { base: number; amp: number; col: RGB; alpha: number; freq: number; phase: number; }
 interface Ridge { cfg: RidgeCfg; pts: Point[]; }
 interface Bird { x: number; y: number; size: number; vx: number; ph: number; flap: number; a: number; }
 interface Bolt { main: Point[]; forks: Point[][]; age: number; dur: number; flicker: number[]; }
 interface Ripple { x: number; y: number; age: number; max: number; }
+interface TexCache { key: string; canvas: HTMLCanvasElement; }
+interface BeamTex { key: string; main: HTMLCanvasElement; side: HTMLCanvasElement; }
 
 /* 序章阴郁将雨 → 云涌压城 → 骤雨倾盆 → 雷鸣裂空 → 雨霁微光 */
 const SKY: SkyStops = [
@@ -40,6 +45,15 @@ const RIDGE_CFG: RidgeCfg[] = [
   { base: .66, amp: .070, col: [16, 28, 41], alpha: .84, freq: 4.4, phase: 2.7 },
   { base: .72, amp: .055, col: [10, 18, 28], alpha: .94, freq: 5.8, phase: 4.3 },
 ];
+const LEAF_STYLE_BUCKETS = 256;
+const DUST_SEEDS = Array.from({ length: 18 }, (_, d) => ({
+  h1: hash01(d * 17.3 + 5),
+  h2: hash01(d * 31.7 + 9),
+  h3: hash01(d * 53.1 + 2),
+}));
+const boltSeedRnd = mulberry32(0x57a17);
+let cloudTexCache: TexCache | null = null;
+let beamTexCache: BeamTex | null = null;
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
@@ -79,20 +93,25 @@ function fbm(x: number, y: number, oct: number): number {
   return s / norm;
 }
 
-function buildCloudTex(w: number, h: number): HTMLCanvasElement {
+/* 模块级确定性云贴图：key 含尺寸与种子，挂载 / resize 不再重算 FBM */
+function getCloudTex(w: number, h: number, seed = 0): HTMLCanvasElement {
+  const key = `${w}x${h}@${seed}`;
+  if (cloudTexCache?.key === key) return cloudTexCache.canvas;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d')!;
   const img = ctx.createImageData(w, h);
   const data = img.data;
+  const ox = seed * 13.7;
+  const oy = seed * 7.3;
   for (let y = 0; y < h; y++) {
     const ny = y / h;
     for (let x = 0; x < w; x++) {
       const nx = x / w;
-      const warp = fbm(nx * 3.1 + 4.2, ny * 3.1 + 2.7, 3);
-      const n = fbm(nx * 4.6 + warp * .9, ny * 4.6 - warp * .7, 4);
-      const n2 = fbm(nx * 9.2 - 3.1, ny * 9.2 + 1.4, 3);
+      const warp = fbm(nx * 3.1 + 4.2 + ox, ny * 3.1 + 2.7 + oy, 3);
+      const n = fbm(nx * 4.6 + warp * .9 + ox, ny * 4.6 - warp * .7 + oy, 4);
+      const n2 = fbm(nx * 9.2 - 3.1 + ox, ny * 9.2 + 1.4 + oy, 3);
       /* 上缘翻卷浓密、下缘渐散的积雨云密度 */
       const band = clamp((.78 - ny) / .78, 0, 1);
       const a = clamp((n * 1.1 + n2 * .35 - .36) * band * 1.7, 0, 1);
@@ -105,11 +124,59 @@ function buildCloudTex(w: number, h: number): HTMLCanvasElement {
     }
   }
   ctx.putImageData(img, 0, 0);
+  cloudTexCache = { key, canvas };
   return canvas;
 }
 
+/* 终章丁达尔光柱：一次性预渲染模糊(22px)贴图，透明度曲线改由 globalAlpha 驱动 */
+function getBeamTex(w: number, h: number): BeamTex {
+  const key = `${w}x${h}@blur22`;
+  if (beamTexCache?.key === key) return beamTexCache;
+  const make = (draw: (ctx: CanvasRenderingContext2D) => void): HTMLCanvasElement => {
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.filter = 'blur(22px)';
+      draw(ctx);
+      ctx.filter = 'none';
+    }
+    return canvas;
+  };
+  const main = make((ctx) => {
+    const lg = ctx.createLinearGradient(w * .78, -h * .08, w * .62, h * .95);
+    lg.addColorStop(0, 'rgba(220,240,255,0.220)');
+    lg.addColorStop(.45, 'rgba(186,222,246,0.120)');
+    lg.addColorStop(1, 'rgba(150,196,226,0)');
+    ctx.fillStyle = lg;
+    ctx.beginPath();
+    ctx.moveTo(w * .74, -h * .10);
+    ctx.lineTo(w * .82, -h * .10);
+    ctx.lineTo(w * .76, h * .96);
+    ctx.lineTo(w * .54, h * .96);
+    ctx.closePath();
+    ctx.fill();
+  });
+  const side = make((ctx) => {
+    const lg = ctx.createLinearGradient(w * .88, -h * .08, w * .80, h * .78);
+    lg.addColorStop(0, 'rgba(226,244,255,0.130)');
+    lg.addColorStop(1, 'rgba(150,196,226,0)');
+    ctx.fillStyle = lg;
+    ctx.beginPath();
+    ctx.moveTo(w * .86, -h * .10);
+    ctx.lineTo(w * .90, -h * .10);
+    ctx.lineTo(w * .86, h * .80);
+    ctx.lineTo(w * .76, h * .80);
+    ctx.closePath();
+    ctx.fill();
+  });
+  beamTexCache = { key, main, side };
+  return beamTexCache;
+}
+
 /* 单棵树的骨架：主干 + 对称/错落分枝，风力下顶端位移与高度平方成正比 */
-function buildTree(rnd: () => number, h: number, depth: number): Tree {
+function buildTree(rnd: () => number, h: number, depth: number, density: number): Tree {
   const branches: Branch[] = [];
   const grow = (x0: number, y0: number, len: number, ang: number, level: number) => {
     branches.push({
@@ -130,7 +197,25 @@ function buildTree(rnd: () => number, h: number, depth: number): Tree {
     }
   };
   grow(0, 0, h * .40, (rnd() - .5) * .10, depth);
-  return { branches, phase: rnd() * 6.283, freq: .9 + rnd() * .6, lean: (rnd() - .5) * .12 };
+  const phase = rnd() * 6.283;
+  /* 叶簇哈希只依赖 (phase, 枝序号, 簇序号)，建树时一次预计算 */
+  for (let i = 0; i < branches.length; i++) {
+    const B = branches[i];
+    if (B.level > 1) continue;
+    const full = B.level === 0 ? 5 : 3;
+    const n = density < 1 ? Math.max(1, Math.round(full * density)) : full;
+    const clusters: LeafCluster[] = [];
+    for (let j = 0; j < n; j++) {
+      const r1 = hash01(phase * 97 + i * 13 + j * 7);
+      clusters.push({
+        r1,
+        r2: hash01(phase * 53 + i * 29 + j * 17),
+        styleIdx: clamp(Math.floor(r1 * LEAF_STYLE_BUCKETS), 0, LEAF_STYLE_BUCKETS - 1),
+      });
+    }
+    B.clusters = clusters;
+  }
+  return { branches, phase, freq: .9 + rnd() * .6, lean: (rnd() - .5) * .12 };
 }
 
 function subdivide(pts: Point[], disp: number, rnd: () => number): Point[] {
@@ -148,7 +233,7 @@ function subdivide(pts: Point[], disp: number, rnd: () => number): Point[] {
 
 /* 递归中点位移生成主干与 2~3 条分叉，起点偏向画面两侧避开中央卡片 */
 function makeBolt(bw: number, bh: number): Bolt {
-  const rnd = mulberry32(Math.floor(Math.random() * 1e6));
+  const rnd = mulberry32(Math.floor(boltSeedRnd() * 1e6));
   const side = rnd() < .5 ? -1 : 1;
   const x0 = bw * (.5 + side * (.28 + rnd() * .16));
   const y0 = bh * (.02 + rnd() * .08);
@@ -171,20 +256,8 @@ function makeBolt(bw: number, bh: number): Bolt {
   return { main, forks, age: 0, dur: .42, flicker: [1, .25, .9, .12, .65] };
 }
 
-function sizeCanvas(canvas: HTMLCanvasElement | null): CanvasRenderingContext2D | null {
-  if (!canvas) return null;
-  const w = window.innerWidth;
-  const h = window.innerHeight;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = w * dpr;
-  canvas.height = h * dpr;
-  const ctx = canvas.getContext('2d');
-  ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
-  return ctx;
-}
-
 /** 风暴舞台：翻卷乌云 → 三层林海与远山 → 分形闪电 → 雨雾 / 雨霁微光，与雪镜共用 snow.min.js 雨幕 */
-const StormStage: React.FC<StormStageProps> = ({ onActiveChapterChange }) => {
+const StormStage: React.FC<StormStageProps> = ({ onActiveChapterChange, densityScale = 1 }) => {
   const stageRef = useRef<HTMLDivElement>(null);
   const cloudsRef = useRef<HTMLCanvasElement>(null);
   const forestRef = useRef<HTMLCanvasElement>(null);
@@ -200,19 +273,29 @@ const StormStage: React.FC<StormStageProps> = ({ onActiveChapterChange }) => {
     const reducedMQ = window.matchMedia('(prefers-reduced-motion: reduce)');
     let reduced = reducedMQ.matches;
 
-    const cctx = sizeCanvas(cloudsRef.current);
-    const fctx = sizeCanvas(forestRef.current);
-    const bctx = sizeCanvas(boltsRef.current);
-    const mctx = sizeCanvas(mistRef.current);
-    let cloudTex: HTMLCanvasElement | null = null;
+    const density = densityScale < 1 ? clamp(densityScale, .35, 1) : 1;
+    const dprCap = density < 1 ? 1.5 : 2;
+    const scaleN = (n: number) => Math.max(1, Math.round(n * density));
+    const maxRipples = density < 1 ? Math.max(8, Math.round(28 * density)) : 28;
+    const animRnd = mulberry32(20261230);
+    const cloudTex = getCloudTex(300, 180);
+    let cctx: CanvasRenderingContext2D | null = null;
+    let fctx: CanvasRenderingContext2D | null = null;
+    let bctx: CanvasRenderingContext2D | null = null;
+    let mctx: CanvasRenderingContext2D | null = null;
+    let vw = window.innerWidth;
+    let vh = window.innerHeight;
     let forestLayers: ForestLayer[] = [];
+    let lastForestStyleKey = '';
     let leaves: Leaf[] = [];
     let ridges: Ridge[] = [];
     let birds: Bird[] = [];
     let ripples: Ripple[] = [];
     let bolt: Bolt | null = null;
+    let boltsDrawn = false;
     let nextBolt = 2.2;
     let flash = 0;
+    let lastFlashStr = '';
     let storm = 0;
     let clearAmt = 0;
 
@@ -230,36 +313,49 @@ const StormStage: React.FC<StormStageProps> = ({ onActiveChapterChange }) => {
     let lastKey = '';
     let lastActive = -1;
 
-    const w = () => window.innerWidth;
-    const h = () => window.innerHeight;
+    const resizeCanvases = () => {
+      vw = window.innerWidth;
+      vh = window.innerHeight;
+      cctx = sizeCanvas(cloudsRef.current, dprCap);
+      fctx = sizeCanvas(forestRef.current, dprCap);
+      bctx = sizeCanvas(boltsRef.current, dprCap);
+      mctx = sizeCanvas(mistRef.current, dprCap);
+      /* 画布重设尺寸会重置 2D 上下文状态，线帽 / 线连接只需在此设一次 */
+      if (fctx) fctx.lineCap = 'round';
+      if (bctx) {
+        bctx.lineCap = 'round';
+        bctx.lineJoin = 'round';
+      }
+    };
 
     const buildForest = () => {
-      const fw = w();
-      const fh = h();
       forestLayers = FOREST_CFG.map((cfg, L) => {
         const rnd = mulberry32(1700 + L * 131);
         const trees: TreeItem[] = [];
-        for (let i = 0; i < cfg.n; i++) {
+        const n = density < 1 ? scaleN(cfg.n) : cfg.n;
+        const span = Math.max(1, n - 1);
+        const depth = density < 1 ? Math.max(1, cfg.depth - 1) : cfg.depth;
+        for (let i = 0; i < n; i++) {
           trees.push({
-            x: (i + (rnd() - .5) * .7) / (cfg.n - 1) * fw * 1.16 - fw * .08,
-            y: fh * cfg.base + (rnd() - .5) * fh * .03,
-            tree: buildTree(rnd, fh * lerp(cfg.hMin, cfg.hMax, rnd()), cfg.depth),
+            x: (i + (rnd() - .5) * .7) / span * vw * 1.16 - vw * .08,
+            y: vh * cfg.base + (rnd() - .5) * vh * .03,
+            tree: buildTree(rnd, vh * lerp(cfg.hMin, cfg.hMax, rnd()), depth, density),
           });
         }
-        return { cfg, trees };
+        return { cfg, trees, strokeStyle: '', leafStyles: new Array(LEAF_STYLE_BUCKETS) };
       });
       const lr = mulberry32(8841);
       leaves = [];
-      for (let k = 0; k < 26; k++) {
+      for (let k = 0; k < scaleN(26); k++) {
         leaves.push({
-          x: lr() * fw, y: fh * (.55 + lr() * .45),
+          x: lr() * vw, y: vh * (.55 + lr() * .45),
           vx: 40 + lr() * 90, vy: -8 + lr() * 22,
           r: 1.4 + lr() * 2.4, ph: lr() * 6.283, a: .18 + lr() * .34,
         });
       }
       ridges = RIDGE_CFG.map((cfg) => {
         const pts: Point[] = [];
-        const n = 96;
+        const n = density < 1 ? Math.max(24, Math.round(96 * density)) : 96;
         for (let i = 0; i <= n; i++) {
           const u = i / n;
           const relief = fbm(u * cfg.freq + cfg.phase, cfg.phase, 4) * .78
@@ -273,82 +369,95 @@ const StormStage: React.FC<StormStageProps> = ({ onActiveChapterChange }) => {
       birds = [];
       for (let b = 0; b < 9; b++) {
         birds.push({
-          x: br() * fw, y: fh * (.30 + br() * .24),
+          x: br() * vw, y: vh * (.30 + br() * .24),
           size: 8 + br() * 6, vx: 24 + br() * 32,
           ph: br() * 6.283, flap: 5 + br() * 4, a: .42 + br() * .30,
         });
+      }
+      lastForestStyleKey = '';
+    };
+
+    /* 按层缓存笔画 / 簇叶基色串，仅在闪电强度变化时插值一次 */
+    const syncForestStyles = (fl: number) => {
+      const key = fl > .02 ? fl.toFixed(3) : 'base';
+      if (key === lastForestStyleKey) return;
+      lastForestStyleKey = key;
+      const light = key === 'base' ? 0 : fl;
+      for (const layer of forestLayers) {
+        const C = layer.cfg;
+        const col: RGB = light > 0
+          ? [
+            Math.round(lerp(C.col[0], 150, light * .75)),
+            Math.round(lerp(C.col[1], 190, light * .75)),
+            Math.round(lerp(C.col[2], 225, light * .75)),
+          ]
+          : C.col;
+        const rgb = col.join(',');
+        layer.strokeStyle = `rgba(${rgb},${C.alpha})`;
+        for (let i = 0; i < LEAF_STYLE_BUCKETS; i++) {
+          layer.leafStyles[i] = `rgba(${rgb},${C.alpha * (.70 + (i + .5) / LEAF_STYLE_BUCKETS * .28)})`;
+        }
       }
     };
 
     const drawClouds = (t: number, scroll: number) => {
       if (!cctx) return;
-      const cw = w();
-      const ch = h();
-      cctx.clearRect(0, 0, cw, ch);
+      cctx.clearRect(0, 0, vw, vh);
       const s = storm;
       const lift = 1 - s * .10;
       const drift = reduced ? 0 : t * (6 + s * 10);
-      const py = -scroll * ch * .06;
+      const py = -scroll * vh * .06;
       const zoom = 1 + scroll * .05;
       cctx.save();
       cctx.globalAlpha = .55 + s * .40;
-      const x1 = -cw * .12 + (drift % (cw * .24)) - cw * .06;
-      cctx.drawImage(cloudTex!, x1, -ch * .14 + py, cw * 1.30 * zoom, ch * (.92 * lift) * zoom);
+      const x1 = -vw * .12 + (drift % (vw * .24)) - vw * .06;
+      cctx.drawImage(cloudTex, x1, -vh * .14 + py, vw * 1.30 * zoom, vh * (.92 * lift) * zoom);
       cctx.globalAlpha = .30 + s * .34;
-      const x2 = -cw * .06 - (drift * .62 % (cw * .24));
-      cctx.drawImage(cloudTex!, x2, -ch * .20 + py * 1.3, cw * 1.24 * zoom, ch * (.84 * lift) * zoom);
+      const x2 = -vw * .06 - (drift * .62 % (vw * .24));
+      cctx.drawImage(cloudTex, x2, -vh * .20 + py * 1.3, vw * 1.24 * zoom, vh * (.84 * lift) * zoom);
       if (flash > .02) {
         cctx.globalCompositeOperation = 'screen';
         cctx.globalAlpha = flash * .42;
         cctx.fillStyle = 'rgba(180,220,255,1)';
-        cctx.fillRect(0, 0, cw, ch * .62);
+        cctx.fillRect(0, 0, vw, vh * .62);
       }
       cctx.restore();
     };
 
-    const drawTree = (item: TreeItem, C: ForestCfg, t: number, s: number, fl: number) => {
+    const drawTree = (item: TreeItem, layer: ForestLayer, t: number, s: number, fw: number) => {
       if (!fctx) return;
       const T = item.tree;
+      const C = layer.cfg;
       const wind = (.28 + s * .95) * C.sway;
       const bend = Math.sin(t * T.freq + T.phase) * .035 * wind
         + Math.sin(t * 2.3 + T.phase * .5) * .014 * wind
         + gust * .10 * wind + T.lean;
-      let col = C.col;
-      if (fl > .02) {
-        col = [
-          Math.round(lerp(col[0], 150, fl * .75)),
-          Math.round(lerp(col[1], 190, fl * .75)),
-          Math.round(lerp(col[2], 225, fl * .75)),
-        ];
-      }
-      const rgb = col.join(',');
+      const widthScale = fw / 1440 + .35;
       fctx.save();
       fctx.translate(item.x, item.y);
       fctx.rotate(bend);
-      fctx.strokeStyle = `rgba(${rgb},${C.alpha})`;
-      fctx.lineCap = 'round';
+      fctx.strokeStyle = layer.strokeStyle;
       for (let i = 0; i < T.branches.length; i++) {
         const B = T.branches[i];
-        fctx.lineWidth = B.w * (w() / 1440 + .35);
+        fctx.lineWidth = B.w * widthScale;
         fctx.beginPath();
         fctx.moveTo(B.x0, B.y0);
         fctx.lineTo(B.x1, B.y1);
         fctx.stroke();
         /* 层叠簇叶：末端多簇错落交叠成饱满树冠，随风微颤 */
-        if (B.level <= 1) {
-          const n = B.level === 0 ? 5 : 3;
+        if (B.clusters) {
+          const n = B.clusters.length;
           const swayLeaf = Math.sin(t * 2.6 + T.phase + i * .7) * (1.2 + s * 3.0);
           for (let j = 0; j < n; j++) {
+            const cl = B.clusters[j];
             const u = .35 + (j + .5) / n * .65;
             const lx = lerp(B.x0, B.x1, u) + swayLeaf * u;
             const ly = lerp(B.y0, B.y1, u);
-            const r1 = hash01(T.phase * 97 + i * 13 + j * 7);
-            const r2 = hash01(T.phase * 53 + i * 29 + j * 17);
-            const rw = (B.level === 0 ? 7.5 : 10.0) + r1 * 4.5 + s * 1.2;
-            const rh = 3.6 + r2 * 2.6;
-            fctx.fillStyle = `rgba(${rgb},${C.alpha * (.70 + r1 * .28)})`;
+            const rw = (B.level === 0 ? 7.5 : 10.0) + cl.r1 * 4.5 + s * 1.2;
+            const rh = 3.6 + cl.r2 * 2.6;
+            fctx.fillStyle = layer.leafStyles[cl.styleIdx];
             fctx.beginPath();
-            fctx.ellipse(lx + (r1 - .5) * 5, ly + (r2 - .5) * 4, rw, rh, B.ang * .35 + (r2 - .5) * .55, 0, 6.283);
+            fctx.ellipse(lx + (cl.r1 - .5) * 5, ly + (cl.r2 - .5) * 4, rw, rh, B.ang * .35 + (cl.r2 - .5) * .55, 0, 6.283);
             fctx.fill();
           }
         }
@@ -358,27 +467,25 @@ const StormStage: React.FC<StormStageProps> = ({ onActiveChapterChange }) => {
 
     const drawRidges = (fl: number, scroll: number) => {
       if (!fctx) return;
-      const fw = w();
-      const fh = h();
       for (let r = 0; r < ridges.length; r++) {
         const R = ridges[r];
         const C = R.cfg;
-        const px = -(ptx * (r + 1) * fw * .003);
-        const py = -scroll * fh * (.08 + r * .035);
+        const px = -(ptx * (r + 1) * vw * .003);
+        const py = -scroll * vh * (.08 + r * .035);
         const col = fl > .02
           ? [Math.round(lerp(C.col[0], 118, fl * .55)), Math.round(lerp(C.col[1], 152, fl * .55)), Math.round(lerp(C.col[2], 188, fl * .55))]
           : C.col;
         const rgb = col.join(',');
-        const g = fctx.createLinearGradient(0, fh * (C.base - C.amp * 1.6), 0, fh * 1.5);
+        const g = fctx.createLinearGradient(0, vh * (C.base - C.amp * 1.6), 0, vh * 1.5);
         g.addColorStop(0, `rgba(${rgb},${C.alpha})`);
         g.addColorStop(1, `rgba(${rgb},${C.alpha * .88})`);
         fctx.save();
         fctx.translate(px, py);
         fctx.fillStyle = g;
         fctx.beginPath();
-        fctx.moveTo(R.pts[0].x * fw, fh * 1.5);
-        for (let i = 0; i < R.pts.length; i++) fctx.lineTo(R.pts[i].x * fw, R.pts[i].y * fh);
-        fctx.lineTo(R.pts[R.pts.length - 1].x * fw, fh * 1.5);
+        fctx.moveTo(R.pts[0].x * vw, vh * 1.5);
+        for (let i = 0; i < R.pts.length; i++) fctx.lineTo(R.pts[i].x * vw, R.pts[i].y * vh);
+        fctx.lineTo(R.pts[R.pts.length - 1].x * vw, vh * 1.5);
         fctx.closePath();
         fctx.fill();
         if (fl > .02) {
@@ -386,8 +493,8 @@ const StormStage: React.FC<StormStageProps> = ({ onActiveChapterChange }) => {
           fctx.lineWidth = 1.1;
           fctx.beginPath();
           for (let j = 0; j < R.pts.length; j++) {
-            if (j === 0) fctx.moveTo(R.pts[j].x * fw, R.pts[j].y * fh);
-            else fctx.lineTo(R.pts[j].x * fw, R.pts[j].y * fh);
+            if (j === 0) fctx.moveTo(R.pts[j].x * vw, R.pts[j].y * vh);
+            else fctx.lineTo(R.pts[j].x * vw, R.pts[j].y * vh);
           }
           fctx.stroke();
         }
@@ -397,21 +504,18 @@ const StormStage: React.FC<StormStageProps> = ({ onActiveChapterChange }) => {
 
     const drawBirds = (t: number, dt: number, s: number) => {
       if (!fctx) return;
-      const fw = w();
-      const fh = h();
       fctx.save();
       for (const b of birds) {
         if (!reduced) {
           b.x -= (b.vx + gust * 52 + s * 28) * dt;
           b.y += Math.sin(t * 1.7 + b.ph) * 7 * dt;
-          if (b.x < -30) { b.x = fw + 24; b.y = fh * (.34 + Math.random() * .24); }
+          if (b.x < -30) { b.x = vw + 24; b.y = vh * (.34 + animRnd() * .24); }
         }
         const wing = Math.sin(t * b.flap + b.ph);
         const lift = wing * b.size * .52;
         const a = b.a * (.72 + .28 * Math.sin(t * 2 + b.ph));
         fctx.strokeStyle = `rgba(138,170,192,${a.toFixed(3)})`;
         fctx.lineWidth = Math.max(1.2, b.size * .20);
-        fctx.lineCap = 'round';
         fctx.beginPath();
         fctx.moveTo(b.x - b.size, b.y - lift);
         fctx.quadraticCurveTo(b.x - b.size * .4, b.y - b.size * .28 - lift * .3, b.x, b.y);
@@ -423,45 +527,44 @@ const StormStage: React.FC<StormStageProps> = ({ onActiveChapterChange }) => {
 
     const drawForest = (t: number, dt: number, scroll: number) => {
       if (!fctx) return;
-      const fw = w();
-      const fh = h();
       const s = storm;
       const fl = flash;
-      fctx.clearRect(0, 0, fw, fh);
+      fctx.clearRect(0, 0, vw, vh);
       drawRidges(fl, scroll);
+      syncForestStyles(fl);
       for (let L = 0; L < forestLayers.length; L++) {
         const layer = forestLayers[L];
         const C = layer.cfg;
-        const px = -(ptrX * (L + 1) * fw * .008);
-        const py = -scroll * fh * (.16 + L * .10);
+        const px = -(ptrX * (L + 1) * vw * .008);
+        const py = -scroll * vh * (.16 + L * .10);
         fctx.save();
         fctx.translate(px, py);
-        for (const item of layer.trees) drawTree(item, C, t, s, fl);
+        for (const item of layer.trees) drawTree(item, layer, t, s, vw);
         /* 连绵的地面林线剪影，遮住树根、底边超画避免视差露白 */
-        const gb = fctx.createLinearGradient(0, fh * (C.base - .04), 0, fh * 1.5);
+        const gb = fctx.createLinearGradient(0, vh * (C.base - .04), 0, vh * 1.5);
         gb.addColorStop(0, `rgba(${C.col.join(',')},0)`);
         gb.addColorStop(.32, `rgba(${C.col.join(',')},${C.alpha})`);
         gb.addColorStop(1, `rgba(${C.col.join(',')},${C.alpha})`);
         fctx.fillStyle = gb;
         fctx.beginPath();
-        fctx.moveTo(-fw * .1, fh * 1.5);
-        for (let gx = -fw * .1; gx <= fw * 1.1; gx += 24) {
-          const gy = fh * C.base + Math.sin(gx * .012 + L * 2) * (4 + L * 2) + Math.cos(gx * .031) * 3;
+        fctx.moveTo(-vw * .1, vh * 1.5);
+        for (let gx = -vw * .1; gx <= vw * 1.1; gx += 24) {
+          const gy = vh * C.base + Math.sin(gx * .012 + L * 2) * (4 + L * 2) + Math.cos(gx * .031) * 3;
           fctx.lineTo(gx, gy);
         }
-        fctx.lineTo(fw * 1.1, fh * 1.5);
+        fctx.lineTo(vw * 1.1, vh * 1.5);
         fctx.closePath();
         fctx.fill();
         fctx.restore();
       }
       fctx.save();
-      fctx.translate(0, -scroll * fh * .36);
+      fctx.translate(0, -scroll * vh * .36);
       if (!reduced) {
         for (const lf of leaves) {
           lf.x += (lf.vx + gust * 60 + s * 40) * dt;
           lf.y += (lf.vy + Math.sin(t * 3 + lf.ph) * 18) * dt;
-          if (lf.x > fw + 10) { lf.x = -10; lf.y = fh * (.55 + Math.random() * .45); }
-          if (lf.y < fh * .4) lf.y = fh * (.4 + Math.random() * .5);
+          if (lf.x > vw + 10) { lf.x = -10; lf.y = vh * (.55 + animRnd() * .45); }
+          if (lf.y < vh * .4) lf.y = vh * (.4 + animRnd() * .5);
           const la = lf.a * (.55 + .45 * Math.sin(t * 2 + lf.ph));
           fctx.save();
           fctx.translate(lf.x, lf.y);
@@ -481,26 +584,30 @@ const StormStage: React.FC<StormStageProps> = ({ onActiveChapterChange }) => {
       if (!bctx) return;
       bctx.strokeStyle = color;
       bctx.lineWidth = width;
-      bctx.lineCap = 'round';
-      bctx.lineJoin = 'round';
       bctx.beginPath();
       bctx.moveTo(pts[0].x, pts[0].y);
       for (let i = 1; i < pts.length; i++) bctx.lineTo(pts[i].x, pts[i].y);
       bctx.stroke();
+      boltsDrawn = true;
     };
 
     const drawBolts = (dt: number) => {
       if (!bctx) return;
-      const bw = w();
-      const bh = h();
-      bctx.clearRect(0, 0, bw, bh);
       flash = Math.max(0, flash - dt * 3.6);
-      root.style.setProperty('--lf-flash', (flash * flash * .62).toFixed(3));
+      const flashStr = (flash * flash * .62).toFixed(3);
+      if (flashStr !== lastFlashStr) {
+        root.style.setProperty('--lf-flash', flashStr);
+        lastFlashStr = flashStr;
+      }
+      /* 无闪电且画布已清空时跳过 clearRect */
+      if (flash === 0 && !bolt && !boltsDrawn) return;
+      bctx.clearRect(0, 0, vw, vh);
+      boltsDrawn = false;
       if (reduced) return;
       if (!bolt) {
         nextBolt -= dt * (.4 + storm * 1.6);
         if (nextBolt <= 0) {
-          bolt = makeBolt(bw, bh);
+          bolt = makeBolt(vw, vh);
           flash = .85 + Math.random() * .15;
           nextBolt = (3.2 + Math.random() * 5.5) / (.5 + storm * 1.4);
           window.Snow?.lightning?.(.7 + Math.random() * .3);
@@ -528,17 +635,15 @@ const StormStage: React.FC<StormStageProps> = ({ onActiveChapterChange }) => {
 
     const drawMist = (t: number, dt: number, scroll: number) => {
       if (!mctx) return;
-      const mw = w();
-      const mh = h();
       const s = storm;
-      const myShift = -scroll * mh * .42;
-      mctx.clearRect(0, 0, mw, mh);
+      const myShift = -scroll * vh * .42;
+      mctx.clearRect(0, 0, vw, vh);
       /* 谷间横向漂移的柔和水雾带 */
       for (let i = 0; i < 3; i++) {
-        const mx = mw * (.2 + i * .32) + Math.sin(t * (.12 + i * .04) + i) * mw * .12;
-        const my = mh * (.68 + i * .075) + myShift;
-        const rx = mw * (.34 + i * .05);
-        const ry = mh * (.07 + i * .012);
+        const mx = vw * (.2 + i * .32) + Math.sin(t * (.12 + i * .04) + i) * vw * .12;
+        const my = vh * (.68 + i * .075) + myShift;
+        const rx = vw * (.34 + i * .05);
+        const ry = vh * (.07 + i * .012);
         const g = mctx.createRadialGradient(mx, my, 0, mx, my, rx);
         const a = (.05 + s * .10) * (1 - i * .12);
         g.addColorStop(0, `rgba(176,208,228,${a.toFixed(3)})`);
@@ -554,8 +659,8 @@ const StormStage: React.FC<StormStageProps> = ({ onActiveChapterChange }) => {
       }
       /* 地面雨涟漪：随雨势生成、扩散、淡出 */
       if (!reduced && s > .25) {
-        if (ripples.length < 28 && Math.random() < s * .9) {
-          ripples.push({ x: Math.random() * mw, y: mh * (.86 + Math.random() * .14), age: 0, max: .5 + Math.random() * .5 });
+        if (ripples.length < maxRipples && animRnd() < s * .9) {
+          ripples.push({ x: animRnd() * vw, y: vh * (.86 + animRnd() * .14), age: 0, max: .5 + animRnd() * .5 });
         }
         for (let k = ripples.length - 1; k >= 0; k--) {
           const rp = ripples[k];
@@ -573,43 +678,21 @@ const StormStage: React.FC<StormStageProps> = ({ onActiveChapterChange }) => {
       /* 终章雨霁：云隙裂开，斜落两缕微光（丁达尔光柱）与光中浮尘 */
       if (clearAmt > .02) {
         const ca = clearAmt * (.90 + .10 * Math.sin(t * .6));
+        const beams = getBeamTex(vw, vh);
         mctx.save();
         mctx.globalCompositeOperation = 'screen';
-        mctx.filter = 'blur(22px)';
-        const lg = mctx.createLinearGradient(mw * .78, -mh * .08, mw * .62, mh * .95);
-        lg.addColorStop(0, `rgba(220,240,255,${(ca * .22).toFixed(3)})`);
-        lg.addColorStop(.45, `rgba(186,222,246,${(ca * .12).toFixed(3)})`);
-        lg.addColorStop(1, 'rgba(150,196,226,0)');
-        mctx.fillStyle = lg;
-        mctx.beginPath();
-        mctx.moveTo(mw * .74, -mh * .10);
-        mctx.lineTo(mw * .82, -mh * .10);
-        mctx.lineTo(mw * .76, mh * .96);
-        mctx.lineTo(mw * .54, mh * .96);
-        mctx.closePath();
-        mctx.fill();
-        const lg2 = mctx.createLinearGradient(mw * .88, -mh * .08, mw * .80, mh * .78);
-        lg2.addColorStop(0, `rgba(226,244,255,${(ca * .13).toFixed(3)})`);
-        lg2.addColorStop(1, 'rgba(150,196,226,0)');
-        mctx.fillStyle = lg2;
-        mctx.beginPath();
-        mctx.moveTo(mw * .86, -mh * .10);
-        mctx.lineTo(mw * .90, -mh * .10);
-        mctx.lineTo(mw * .86, mh * .80);
-        mctx.lineTo(mw * .76, mh * .80);
-        mctx.closePath();
-        mctx.fill();
-        mctx.filter = 'none';
-        for (let d = 0; d < 18; d++) {
-          const h1 = hash01(d * 17.3 + 5);
-          const h2 = hash01(d * 31.7 + 9);
-          const h3 = hash01(d * 53.1 + 2);
-          const dy = (h2 + t * .012 * (.5 + h3)) % 1;
-          const dx = .60 + dy * .20 + (h1 - .5) * .16 * (1 - dy * .3);
-          const da = ca * (.10 + .24 * h3) * Math.sin(Math.PI * dy) * (.6 + .4 * Math.sin(t * 1.4 + d));
+        mctx.globalAlpha = ca;
+        mctx.drawImage(beams.main, 0, 0, vw, vh);
+        mctx.drawImage(beams.side, 0, 0, vw, vh);
+        mctx.globalAlpha = 1;
+        for (let d = 0; d < DUST_SEEDS.length; d++) {
+          const seed = DUST_SEEDS[d];
+          const dy = (seed.h2 + t * .012 * (.5 + seed.h3)) % 1;
+          const dx = .60 + dy * .20 + (seed.h1 - .5) * .16 * (1 - dy * .3);
+          const da = ca * (.10 + .24 * seed.h3) * Math.sin(Math.PI * dy) * (.6 + .4 * Math.sin(t * 1.4 + d));
           mctx.fillStyle = `rgba(232,246,255,${da.toFixed(3)})`;
           mctx.beginPath();
-          mctx.arc(mw * dx, mh * (1 - dy * .86), .6 + h1 * 1.2, 0, 6.283);
+          mctx.arc(vw * dx, vh * (1 - dy * .86), .6 + seed.h1 * 1.2, 0, 6.283);
           mctx.fill();
         }
         mctx.restore();
@@ -632,8 +715,8 @@ const StormStage: React.FC<StormStageProps> = ({ onActiveChapterChange }) => {
       sp += (scrollP - sp) * Math.min(1, dt * 6);
       nextGust -= dt;
       if (nextGust <= 0) {
-        gust = (.35 + Math.random() * .65) * (.3 + storm);
-        nextGust = 1.4 + Math.random() * 3.2;
+        gust = (.35 + animRnd() * .65) * (.3 + storm);
+        nextGust = 1.4 + animRnd() * 3.2;
       }
       gust *= Math.pow(.35, dt);
       drawClouds(ts, sp);
@@ -648,22 +731,23 @@ const StormStage: React.FC<StormStageProps> = ({ onActiveChapterChange }) => {
     };
 
     const update = () => {
-      const sections = getChapters(root);
+      /* 集中读：章节几何与滚动尺寸均取自缓存 / 单次读取 */
+      const metrics = getChapterMetrics(root);
       const y = scroller ? scroller.scrollTop : window.scrollY;
-      const vh = scroller ? scroller.clientHeight : window.innerHeight;
-      const c = chapterFloat(sections, y, vh);
+      const viewH = scroller ? scroller.clientHeight : window.innerHeight;
+      const maxScroll = Math.max(1, (scroller ? scroller.scrollHeight : document.documentElement.scrollHeight) - viewH);
+      const c = chapterFloat(metrics, y, viewH);
+      /* 集中写：CSS 令牌仍保留供 WebHome.css 消费，JS 侧直接按同公式派生 */
       lastKey = setSkyVars(root, c, SKY, HAZE_NEUTRAL, 0, lastKey, { storm: true });
-      const css = getComputedStyle(root);
-      storm = parseFloat(css.getPropertyValue('--lf-storm')) || 0;
-      clearAmt = parseFloat(css.getPropertyValue('--lf-clear')) || 0;
-      const maxScroll = Math.max(1, (scroller ? scroller.scrollHeight : document.documentElement.scrollHeight) - vh);
+      storm = stormAt(c);
+      clearAmt = clearAt(c);
       scrollP = clamp(y / maxScroll, 0, 1);
       if (reduced) { sp = scrollP; drawStatic(); }
-      const active = clamp(Math.round(c), 0, Math.max(0, sections.length - 1));
+      const active = clamp(Math.round(c), 0, Math.max(0, metrics.sections.length - 1));
       if (active !== lastActive) {
         /* 进入「雷鸣」章时主动触发一次闪电，呼应叙事 */
         if (active === 3 && lastActive !== 3 && !reduced) {
-          bolt = makeBolt(w(), h());
+          bolt = makeBolt(vw, vh);
           flash = 1;
           window.Snow?.lightning?.(.85);
         }
@@ -683,16 +767,13 @@ const StormStage: React.FC<StormStageProps> = ({ onActiveChapterChange }) => {
     };
 
     const onPointerMove = (e: PointerEvent) => {
-      ptrX = (e.clientX / w() - .5) * 2;
+      ptrX = (e.clientX / vw - .5) * 2;
     };
 
     const rebuildAll = () => {
-      cloudTex = buildCloudTex(300, 180);
-      sizeCanvas(cloudsRef.current);
-      sizeCanvas(forestRef.current);
-      sizeCanvas(boltsRef.current);
-      sizeCanvas(mistRef.current);
+      resizeCanvases();
       ripples = [];
+      boltsDrawn = false;
       buildForest();
       nextBolt = 1.6 + Math.random() * 2;
       update();
@@ -736,6 +817,10 @@ const StormStage: React.FC<StormStageProps> = ({ onActiveChapterChange }) => {
       window.removeEventListener('resize', onResize);
       document.removeEventListener('visibilitychange', onVisibility);
       reducedMQ.removeEventListener?.('change', onMotionChange);
+      cctx = null;
+      fctx = null;
+      bctx = null;
+      mctx = null;
       forestLayers = [];
       leaves = [];
       ridges = [];
@@ -744,7 +829,7 @@ const StormStage: React.FC<StormStageProps> = ({ onActiveChapterChange }) => {
       bolt = null;
       clearStageVars(root);
     };
-  }, []);
+  }, [densityScale]);
 
   return (
     <div className="st-stage" ref={stageRef} aria-hidden="true">

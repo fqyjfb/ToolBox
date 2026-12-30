@@ -10,13 +10,19 @@ import Toast from './components/ui/Toast';
 import SelectionToolbar from './components/SelectionToolbar';
 import LoadingSpinner from './components/ui/LoadingSpinner';
 import { SceneLoader } from './components/home/web/ThemeToggleButton';
-import { readWebHomeTheme, WEB_LOADER_BACKGROUND } from './components/home/web/webHomeTheme';
+import { resolveWebHomeTheme, WEB_LOADER_BACKGROUND } from './components/home/web/webHomeTheme';
+import DesktopSceneBackdrop from './components/home/desktop/DesktopSceneBackdrop';
+import { isElectron } from './utils/environment';
+import { useThemeStore } from './store/themeStore';
 
-/** 模块加载时读取一次：刷新页面的加载动画与底色对应当前 Web 首页场景主题 */
-const webLoaderBackground = WEB_LOADER_BACKGROUND[readWebHomeTheme()];
+/** 模块加载时一次性落定并缓存：Web 端加载底色对应当前场景主题；Electron 不触发随机落定 */
+const webLoaderBackground = isElectron() ? undefined : WEB_LOADER_BACKGROUND[resolveWebHomeTheme()];
+const desktopInitialSceneTheme = isElectron() ? useThemeStore.getState().sceneTheme : null;
+const desktopLoaderBackground = desktopInitialSceneTheme
+  ? WEB_LOADER_BACKGROUND[desktopInitialSceneTheme]
+  : undefined;
 import ErrorBoundary from './components/ui/ErrorBoundary';
 import PluginPanels from './components/plugins/PluginPanels';
-import { useThemeStore } from './store/themeStore';
 import { useAuthStore } from './store/AuthStore';
 import { useSidebarStore } from './store/sidebarStore';
 import { useWindowModeStore } from './store/windowModeStore';
@@ -33,7 +39,6 @@ import { desktopRoutes, webRoutes, mobileRoutes, protectedRoutes, adminRoutes, R
 import { useQueryClient } from '@tanstack/react-query';
 import { websiteBookmarksQuery, websiteCategoriesQuery } from './services/websiteQueries';
 const LogsPage = React.lazy(() => import('./pages/logs/index'));
-import { isElectron } from './utils/environment';
 import { usePreloadTools } from './hooks/usePreloadTools';
 import { useFloatAiActions } from './hooks/useFloatAiActions';
 import { pluginApi } from './services/pluginApi';
@@ -235,7 +240,10 @@ function AppContent() {
   const location = useLocation();
   const navigationType = useNavigationType();
   const navigate = useRouterNavigate();
-  const { setBaseTheme } = useThemeStore(useShallow((s) => ({ setBaseTheme: s.setBaseTheme })));
+  const { setBaseTheme, sceneTheme } = useThemeStore(useShallow((s) => ({
+    setBaseTheme: s.setBaseTheme,
+    sceneTheme: s.sceneTheme,
+  })));
   const { setLastSyncTime, setStorageLocation, setSyncEnabled, setSyncModules, setSyncOnStartupEnabled } = useSyncStore(useShallow((s) => ({
     setLastSyncTime: s.setLastSyncTime,
     setStorageLocation: s.setStorageLocation,
@@ -250,7 +258,7 @@ function AppContent() {
   const addToast = useToastStore((state) => state.addToast);
   const [isInitialized, setIsInitialized] = useState(false);
   const [startupIssue, setStartupIssue] = useState<string | null>(null);
-  const [isMobileDevice, setIsMobileDevice] = useState(false);
+  const [isMobileDevice, setIsMobileDevice] = useState(() => isMobile());
   // 划词工具条开关：初始化读设置（未落库默认开启），onSettingChanged 实时同步
   const [isSelectionToolbarEnabled, setIsSelectionToolbarEnabled] = useState(true);
   // Web 端右侧抽屉：点击首页入口只切换抽屉内容，不改变地址栏，所有入口始终可再点击
@@ -564,7 +572,7 @@ function AppContent() {
     return (
       <div
         className="min-h-screen flex items-center justify-center bg-surface"
-        style={webInit ? { background: webLoaderBackground } : undefined}
+        style={webInit ? { background: webLoaderBackground } : desktopLoaderBackground ? { background: desktopLoaderBackground } : undefined}
       >
         {webInit ? <SceneLoader size="lg" /> : <LoadingSpinner size="lg" />}
       </div>
@@ -604,6 +612,9 @@ function AppContent() {
   return (
     <DrawerContext.Provider value={drawerContextValue}>
       <NavSearchProvider>
+          {isDesktopApp && !isStandaloneWindow() && sceneTheme && (
+            <DesktopSceneBackdrop theme={sceneTheme} />
+          )}
           {startupIssue && (
             <div className="flex items-center justify-center gap-3 px-4 py-2 bg-toast-warning-bg text-toast-warning-text text-xs border-b border-toast-warning-border">
               <span>{startupIssue}</span>

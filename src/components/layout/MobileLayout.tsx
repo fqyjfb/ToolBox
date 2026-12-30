@@ -1,4 +1,5 @@
 import React from 'react';
+import { useLocation } from 'react-router-dom';
 import MobileNavbar from './MobileNavbar';
 import OfflineBanner from './OfflineBanner';
 import SceneStage from '../home/web/SceneStage';
@@ -11,10 +12,13 @@ interface MobileLayoutProps {
 
 const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
   const [sceneTheme, setSceneTheme] = useSceneTheme();
+  const location = useLocation();
+  /* 仅首页挂载连续舞台动画；子页由 .mobile-shell[data-scene-theme] 保持同一套主题色板 */
+  const isHome = location.pathname === '/';
 
   return (
     <div className="mobile-shell h-screen flex flex-col overflow-hidden" data-scene-theme={sceneTheme}>
-      <SceneStage theme={sceneTheme} densityScale={0.5} />
+      {isHome && <SceneStage theme={sceneTheme} densityScale={0.5} />}
       <OfflineBanner />
       <MobileNavbar />
       <main

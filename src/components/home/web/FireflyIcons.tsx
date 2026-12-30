@@ -1,7 +1,8 @@
 import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import fireflyIconUrl from '../../../assets/firefly/firefly-icon.svg';
 import butterflyIconSvg from '../../../assets/bloom/butterfly-icon.svg?raw';
-import { getSceneRoot, getScroller } from './stageUtils';
+import { clamp, mulberry32, getSceneRoot, getScroller } from './stageUtils';
 import './FireflyIcons.css';
 
 type TickFn = (dt: number, t: number) => void;
@@ -10,15 +11,28 @@ type TickFn = (dt: number, t: number) => void;
 const tickers = new Set<TickFn>();
 let rafId = 0;
 let lastTime = 0;
+let lastRender = 0;
+let pendingDt = 0;
 let elapsed = 0;
 
-const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
+/* 粗指针（移动端）按 30fps 节流渲染帧；dt 与 elapsed 持续累加，时间积分不变；带触摸屏的桌面端仍为 60fps */
+const frameInterval = typeof window !== 'undefined'
+  && typeof window.matchMedia === 'function'
+  && window.matchMedia('(pointer: coarse)').matches
+  ? 1000 / 30
+  : 0;
 
 function frame(now: number) {
   const dt = lastTime ? clamp((now - lastTime) / 1000, 0, 0.05) : 0;
   lastTime = now;
   elapsed += dt;
-  tickers.forEach((fn) => fn(dt, elapsed));
+  pendingDt += dt;
+  if (!frameInterval || !lastRender || now - lastRender >= frameInterval - 1) {
+    lastRender = now;
+    const step = pendingDt;
+    pendingDt = 0;
+    tickers.forEach((fn) => fn(step, elapsed));
+  }
   rafId = tickers.size ? window.requestAnimationFrame(frame) : 0;
 }
 
@@ -26,11 +40,15 @@ function syncTicker() {
   const shouldRun = tickers.size > 0 && !document.hidden && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (shouldRun && !rafId) {
     lastTime = 0;
+    lastRender = 0;
+    pendingDt = 0;
     rafId = window.requestAnimationFrame(frame);
   } else if (!shouldRun && rafId) {
     cancelAnimationFrame(rafId);
     rafId = 0;
     lastTime = 0;
+    lastRender = 0;
+    pendingDt = 0;
   }
 }
 
@@ -40,17 +58,6 @@ function registerTicker(fn: TickFn): () => void {
   return () => {
     tickers.delete(fn);
     syncTicker();
-  };
-}
-
-function mulberry32(seed: number): () => number {
-  let a = seed;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
 
@@ -93,7 +100,10 @@ const DEPTH_CONFIG: Record<Depth, { count: number; size: [number, number]; opaci
   near: { count: 3, size: [60, 84], opacity: [0.80, 1.00], speed: 1.25, parallax: 0.18, tau: 0.26 },
 };
 
-function createSwarmGroups(layerRefs: React.MutableRefObject<Record<Depth, HTMLDivElement | null>>): SwarmGroup[] {
+function createSwarmGroups(
+  layerRefs: React.MutableRefObject<Record<Depth, HTMLDivElement | null>>,
+  densityScale = 1,
+): SwarmGroup[] {
   const groups: SwarmGroup[] = [];
   const depths: Depth[] = ['far', 'mid', 'near'];
   const rnd = mulberry32(20261228);
@@ -113,7 +123,8 @@ function createSwarmGroups(layerRefs: React.MutableRefObject<Record<Depth, HTMLD
       if (ch === 4) groupEl.classList.add('lf-ff-tint--star');
 
       const flies: SwarmFly[] = [];
-      for (let i = 0; i < cfg.count; i++) {
+      const count = Math.max(1, Math.round(cfg.count * densityScale));
+      for (let i = 0; i < count; i++) {
         const size = cfg.size[0] + rnd() * (cfg.size[1] - cfg.size[0]);
         const placed = placedByChapter[ch];
         /* 拒绝采样：整屏分散落位；若采样失败取间距最大的候选，避免堆叠 */
@@ -193,10 +204,12 @@ function createSwarmGroups(layerRefs: React.MutableRefObject<Record<Depth, HTMLD
 }
 
 /** 每屏萤火虫图标群飞：远 / 中 / 近三档景深 + 五章权重 */
-export const FireflySwarmLayer: React.FC = () => {
+export const FireflySwarmLayer: React.FC<{ densityScale?: number }> = ({ densityScale = 1 }) => {
   const farRef = useRef<HTMLDivElement>(null);
   const midRef = useRef<HTMLDivElement>(null);
   const nearRef = useRef<HTMLDivElement>(null);
+  const densityRef = useRef(densityScale);
+  densityRef.current = densityScale;
 
   useEffect(() => {
     const refs: React.MutableRefObject<Record<Depth, HTMLDivElement | null>> = {
@@ -204,18 +217,33 @@ export const FireflySwarmLayer: React.FC = () => {
     };
     if (!refs.current.far || !refs.current.mid || !refs.current.near) return;
 
-    const groups = createSwarmGroups(refs);
+    const groups = createSwarmGroups(refs, densityRef.current);
     const rnd = mulberry32(13579);
     const root = getSceneRoot(farRef.current);
     const scroller = getScroller(root);
+    const groupActive = new Array<boolean>(groups.length);
+    const activeFlies: SwarmFly[] = new Array(groups.reduce((sum, g) => sum + g.flies.length, 0));
+    let activeCount = 0;
+
+    let W = window.innerWidth;
+    let H = window.innerHeight;
+    let maxScroll = 1;
+    const measure = () => {
+      W = window.innerWidth;
+      H = window.innerHeight;
+      maxScroll = Math.max(1, (scroller ? scroller.scrollHeight : document.documentElement.scrollHeight) - (scroller ? scroller.clientHeight : window.innerHeight));
+    };
+    measure();
     let scrollTop = scroller ? scroller.scrollTop : window.scrollY;
 
-    const onScroll = () => { scrollTop = scroller ? scroller.scrollTop : window.scrollY; };
+    const onScroll = () => {
+      scrollTop = scroller ? scroller.scrollTop : window.scrollY;
+      measure();
+    };
     (scroller ?? window).addEventListener('scroll', onScroll, { passive: true });
 
     const layout = () => {
-      const W = window.innerWidth;
-      const H = window.innerHeight;
+      measure();
       for (const group of groups) {
         for (const f of group.flies) {
           f.x = f.homeX * W;
@@ -227,28 +255,32 @@ export const FireflySwarmLayer: React.FC = () => {
     };
 
     const render = (dt: number, t: number) => {
-      const W = window.innerWidth;
-      const H = window.innerHeight;
       const c = Number(root?.style.getPropertyValue('--lf-chapter-float'));
       const chapter = Number.isFinite(c) ? c : 0;
-      const maxScroll = Math.max(1, (scroller ? scroller.scrollHeight : document.documentElement.scrollHeight) - (scroller ? scroller.clientHeight : window.innerHeight));
       const scrollFactor = clamp(scrollTop / maxScroll, 0, 1);
 
       /* 收集全部同屏活跃图标（含章节过渡时的相邻章），统一防重叠 */
-      const activeFlies: SwarmFly[] = [];
-      for (const group of groups) {
+      activeCount = 0;
+      for (let gi = 0; gi < groups.length; gi++) {
+        const group = groups[gi];
         const w = clamp(1 - Math.abs(chapter - group.index) / 0.75, 0, 1);
         const e = w * w * (3 - 2 * w);
+        const active = w > 0;
+        groupActive[gi] = active;
         group.el.style.opacity = e.toFixed(3);
-        group.el.style.visibility = w === 0 ? 'hidden' : 'visible';
-        group.el.classList.toggle('is-active', w > 0);
-        if (w > 0) activeFlies.push(...group.flies);
+        group.el.style.visibility = active ? 'visible' : 'hidden';
+        group.el.classList.toggle('is-active', active);
+        if (active) {
+          for (let i = 0; i < group.flies.length; i++) {
+            activeFlies[activeCount++] = group.flies[i];
+          }
+        }
       }
 
       const parY = scrollFactor * 400;
-      for (const group of groups) {
-        if (!group.el.classList.contains('is-active')) continue;
-        for (const f of group.flies) {
+      for (let gi = 0; gi < groups.length; gi++) {
+        if (!groupActive[gi]) continue;
+        for (const f of groups[gi].flies) {
           /* 随机航向 + 定时转向 + 平滑噪声，轨迹与角度均不固定 */
           if (t > f.nextTurn) {
             f.angle = rnd() * 6.283;
@@ -261,17 +293,17 @@ export const FireflySwarmLayer: React.FC = () => {
           const springX = (f.homeX * W - f.x) * 0.32;
           const springY = (f.homeY * H - f.y) * 0.32;
 
-          /* 同屏柔和斥力 + 近距离硬约束，避免图标相互重叠 */
+          /* 同屏柔和斥力 + 近距离硬约束，避免图标相互重叠；平方距离初筛，命中后按原 dist 计算推力 */
           let sepX = 0;
           let sepY = 0;
-          for (let k = 0; k < activeFlies.length; k++) {
+          for (let k = 0; k < activeCount; k++) {
             const o = activeFlies[k];
             if (o === f) continue;
             const dx = f.x - o.x;
             const dy = f.y - o.y;
-            const dist = Math.hypot(dx, dy);
             const minD = (f.size + o.size) * 0.75 + 28;
-            if (dist < minD) {
+            if (dx * dx + dy * dy < minD * minD) {
+              const dist = Math.hypot(dx, dy);
               const ux = dist > 0.01 ? dx / dist : Math.cos(f.phase);
               const uy = dist > 0.01 ? dy / dist : Math.sin(f.phase);
               const push = ((minD - dist) / minD) * 150 + Math.max(0, minD * 0.7 - dist) * 1.8;
@@ -301,14 +333,16 @@ export const FireflySwarmLayer: React.FC = () => {
     };
 
     const renderStatic = () => {
+      measure();
       for (const group of groups) {
-        group.el.style.opacity = group.index === 0 ? '1' : '0';
-        group.el.style.visibility = group.index === 0 ? 'visible' : 'hidden';
-        group.el.classList.toggle('is-active', group.index === 0);
-        if (group.index !== 0) continue;
+        const active = group.index === 0;
+        group.el.style.opacity = active ? '1' : '0';
+        group.el.style.visibility = active ? 'visible' : 'hidden';
+        group.el.classList.toggle('is-active', active);
+        if (!active) continue;
         for (const f of group.flies) {
-          f.x = f.homeX * window.innerWidth;
-          f.y = f.homeY * window.innerHeight;
+          f.x = f.homeX * W;
+          f.y = f.homeY * H;
           f.el.style.transform = `translate3d(${(f.x - 32).toFixed(2)}px, ${(f.y - 32).toFixed(2)}px, 0) rotate(${f.rot.toFixed(2)}deg) scale(${f.scale.toFixed(3)})`;
         }
       }
@@ -316,6 +350,7 @@ export const FireflySwarmLayer: React.FC = () => {
 
     let resizeTimer = 0;
     const onResize = () => {
+      measure();
       window.clearTimeout(resizeTimer);
       resizeTimer = window.setTimeout(() => {
         layout();
@@ -389,8 +424,11 @@ const BUTTERFLY_PALETTES: string[][] = [
 
 const BUTTERFLY_ICONS: string[] = BUTTERFLY_PALETTES.map((colors) => {
   const map = new Map(BUTTERFLY_DEFAULT_COLORS.map((from, idx) => [from, colors[idx]]));
-  /* 单次替换避免某套配色的颜色命中其它默认色导致级联覆盖 */
-  const svg = butterflyIconSvg.replace(/#[0-9a-f]{6}/gi, (match) => map.get(match.toUpperCase()) ?? match);
+  /* 单次替换避免某套配色的颜色命中其它默认色导致级联覆盖；
+     移除 SVG 内部 4 组 CSS 动画，改由外层 transform 驱动振翅，避免每帧 SVG 重新栅格化 */
+  const svg = butterflyIconSvg
+    .replace(/#[0-9a-f]{6}/gi, (match) => map.get(match.toUpperCase()) ?? match)
+    .replace(/<style>[\s\S]*?<\/style>/, '<style>svg{width:100%;height:100%}.bf-halo{opacity:.55}</style>');
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 });
 
@@ -400,7 +438,15 @@ const HERO_CREATURE_ASSETS: Record<HeroCreatureVariant, { icon: string | string[
 };
 
 interface TitleBox { x: number; y: number; w: number; h: number }
-type HeroPhase = 'hidden' | 'wander' | 'landing' | 'landed' | 'takeoff';
+type HeroPhase = 'hidden' | 'wander' | 'hover' | 'landing' | 'landed' | 'takeoff';
+
+interface HeroAnchor {
+  x: number;
+  y: number;
+  el: HTMLElement | null;
+  unit: HTMLElement | null;
+  interactive: boolean;
+}
 
 interface HeroFly {
   el: HTMLImageElement;
@@ -424,15 +470,74 @@ interface HeroFly {
   rotNext: number;
   state: HeroPhase;
   stateStart: number;
-  anchorIdx: number;
+  perchAnchor: HeroAnchor | null;
+  prevAnchor: HeroAnchor | null;
+  targetAnchor: HeroAnchor | null;
+  settleUntil: number;
+  restUntil: number;
+  hoverX: number;
+  hoverY: number;
+  hoverDur: number;
+  perchRot: number;
   from: { x: number; y: number; vx: number; vy: number };
   to: { x: number; y: number; vx: number; vy: number };
   blendDur: number;
 }
 
-interface HeroAnchor { x: number; y: number; interactive: boolean }
+/* 桌面端首页整页组件 UI：所有可见卡片、搜索组件、时间日期文字；视口坐标只取可见部分，绝不悬空 */
+const DESKTOP_UI_SELECTORS = [
+  '.home-clock__time',
+  '.home-clock__meta',
+  '.sticky input',
+  '.sticky button',
+  '.home-sortable',
+  '.home-card',
+  '.home-icon-card',
+];
+const DESKTOP_CARD_UNIT = '.home-sortable, .home-card, .home-icon-card';
 
-/* 首屏全部文字、搜索框与按钮的停栖锚点；控件锚点标记 interactive 以禁用图标点击拦截 */
+function buildDesktopAnchors(): HeroAnchor[] {
+  const anchors: HeroAnchor[] = [];
+  const picked: Array<{ l: number; t: number; r: number; b: number; area: number }> = [];
+  const arnd = mulberry32(92417);
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const seen = new Set<HTMLElement>();
+
+  for (const selector of DESKTOP_UI_SELECTORS) {
+    document.querySelectorAll<HTMLElement>(selector).forEach((el) => {
+      if (seen.has(el) || el.closest('.lf-hero__ff')) return;
+      const r = el.getBoundingClientRect();
+      const l = Math.max(r.left, 10);
+      const t = Math.max(r.top, 10);
+      const right = Math.min(r.right, vw - 10);
+      const bottom = Math.min(r.bottom, vh - 10);
+      const w = right - l;
+      const h = bottom - t;
+      if (w < 18 || h < 10) return;
+      const area = w * h;
+      /* 卡片容器与内部卡片矩形重合时只保留一个，避免同一组件重复锚点 */
+      if (picked.some((p) => {
+        const ox = Math.max(0, Math.min(right, p.r) - Math.max(l, p.l));
+        const oy = Math.max(0, Math.min(bottom, p.b) - Math.max(t, p.t));
+        const inter = ox * oy;
+        return inter > area * 0.6 && inter > p.area * 0.6;
+      })) return;
+      const style = getComputedStyle(el);
+      if (style.visibility === 'hidden' || style.display === 'none' || style.opacity === '0') return;
+      seen.add(el);
+      picked.push({ l, t, r: right, b: bottom, area });
+      const unit = el.closest<HTMLElement>(DESKTOP_CARD_UNIT) ?? el;
+      /* 卡片沿顶沿停栖，搜索框 / 时间文字落在可见区域内部，始终贴合组件 UI */
+      const x = l + w * (0.16 + arnd() * 0.68);
+      const y = unit !== el ? t + Math.min(h * 0.14, 26) : t + h * (0.24 + arnd() * 0.52);
+      anchors.push({ x, y, el, unit, interactive: true });
+    });
+  }
+  return anchors;
+}
+
+/* Web / 手机端保持现有序章文字与控件的停栖锚点 */
 function buildHeroAnchors(inner: HTMLElement, wr: DOMRect): HeroAnchor[] {
   const anchors: HeroAnchor[] = [];
   const local = (r: DOMRect, fx: number, fy: number) => ({
@@ -453,7 +558,7 @@ function buildHeroAnchors(inner: HTMLElement, wr: DOMRect): HeroAnchor[] {
       const r = el.getBoundingClientRect();
       if (r.width < 4 || r.height < 4) return;
       for (let i = 0; i < n; i++) {
-        anchors.push({ ...local(r, 0.1 + arnd() * 0.8, 0.18 + arnd() * 0.64), interactive: false });
+        anchors.push({ ...local(r, 0.1 + arnd() * 0.8, 0.18 + arnd() * 0.64), el, unit: null, interactive: false });
       }
     });
   }
@@ -463,7 +568,7 @@ function buildHeroAnchors(inner: HTMLElement, wr: DOMRect): HeroAnchor[] {
       if (r.width < 4 || r.height < 4) return;
       /* 控件仅取边角位置，不遮挡输入内容或按钮中心 */
       for (const [fx, fy] of [[0.06, 0.14], [0.94, 0.86]] as Array<[number, number]>) {
-        anchors.push({ ...local(r, fx, fy), interactive: true });
+        anchors.push({ ...local(r, fx, fy), el, unit: null, interactive: true });
       }
     });
   }
@@ -484,16 +589,18 @@ function hermite(from: HeroFly['from'], to: HeroFly['to'], dur: number, u: numbe
 
 interface HeroTitleCreatureProps {
   variant?: HeroCreatureVariant;
+  /** 桌面端首页模式：停栖在整页卡片 / 搜索框 / 时间文字上，指针邻近惊飞 */
+  desktop?: boolean;
 }
 
-const HeroTitleCreature: React.FC<HeroTitleCreatureProps> = ({ variant = 'firefly' }) => {
+export const HeroTitleCreature: React.FC<HeroTitleCreatureProps> = ({ variant = 'firefly', desktop = false }) => {
   const overlayRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const overlay = overlayRef.current;
-    const wrap = overlay?.parentElement;
-    const title = wrap?.querySelector<HTMLElement>('.lf-hero__title');
-    if (!overlay || !wrap || !title) return;
+    const wrap = desktop ? null : overlay?.parentElement ?? null;
+    const title = desktop ? null : wrap?.querySelector<HTMLElement>('.lf-hero__title');
+    if (!overlay || (!desktop && (!wrap || !title))) return;
 
     const rnd = mulberry32(Date.now() & 0xffffffff);
     /* 每次进入首页随机 6–12 只，尺寸在 28–52px 间随机 */
@@ -539,48 +646,87 @@ const HeroTitleCreature: React.FC<HeroTitleCreatureProps> = ({ variant = 'firefl
         rotNext: 1 + rnd() * 2,
         state: 'hidden',
         stateStart: 0,
-        anchorIdx: -1,
+        perchAnchor: null,
+        prevAnchor: null,
+        targetAnchor: null,
+        settleUntil: 0,
+        restUntil: 0,
+        hoverX: 0,
+        hoverY: 0,
+        hoverDur: 0,
+        perchRot: (rnd() - 0.5) * 24,
         from: { x: 0, y: 0, vx: 0, vy: 0 },
         to: { x: 0, y: 0, vx: 0, vy: 0 },
         blendDur: 1,
       };
     });
 
+    /* 桌面端停栖最小间距与组件独占：防扎堆且每个卡片 / 控件最多一只 */
+    const MIN_PERCH_GAP = 110;
     let anchors: HeroAnchor[] = [];
+    let anchorEls = new Set<HTMLElement>();
+    let lastMeasure = 0;
     const measure = () => {
-      const wr = wrap.getBoundingClientRect();
-      box = { x: 0, y: 0, w: wr.width, h: wr.height };
-      anchors = buildHeroAnchors(wrap, wr);
+      if (desktop) {
+        box = { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight };
+        anchors = buildDesktopAnchors();
+        anchorEls = new Set(anchors.map((a) => a.el).filter((el): el is HTMLElement => !!el));
+        /* 正在接近的栖点随滚动同步坐标；滚出视口则作废，避免落向空中 */
+        flies.forEach((f) => {
+          if (f.targetAnchor) {
+            const next = anchors.find((a) => a.el === f.targetAnchor?.el) ?? null;
+            if (next) {
+              f.hoverX += next.x - f.targetAnchor.x;
+              f.hoverY += next.y - f.targetAnchor.y;
+            }
+            f.targetAnchor = next;
+          }
+        });
+      } else if (wrap) {
+        const wr = wrap.getBoundingClientRect();
+        box = { x: 0, y: 0, w: wr.width, h: wr.height };
+        anchors = buildHeroAnchors(wrap, wr);
+      }
+      lastMeasure = elapsed;
     };
 
-    const anchorPoint = (idx: number) => anchors[idx] ?? { x: box.w / 2, y: box.h / 2, interactive: true };
-
-    /* 从首屏全部文字 / 控件锚点中随机挑未被占用的最远点，避免多只停栖重叠 */
-    const pickAnchor = (f: HeroFly) => {
-      const taken = flies
-        .filter((o) => o !== f && (o.state === 'landed' || o.state === 'landing') && o.anchorIdx >= 0)
-        .map((o) => anchorPoint(o.anchorIdx));
-      const pool = anchors.map((_, idx) => idx)
-        .filter((idx) => !flies.some((o) => o !== f && (o.state === 'landed' || o.state === 'landing') && o.anchorIdx === idx));
-      const candidates = pool.length ? pool : anchors.map((_, idx) => idx);
+    /* 桌面端只从可见组件 UI 中选点并强制防扎堆，无空位则继续游走；
+       Web / 手机端保持原有序章文字与控件锚点筛法 */
+    const pickAnchor = (f: HeroFly): HeroAnchor | null => {
+      /* 从选中锚点起即预留：包含正在接近（wander）的精灵，避免并发落向同一 / 邻近位置 */
+      const occupied = flies.filter((o) => o !== f
+        && (o.state === 'landed' || o.state === 'landing' || o.state === 'hover'
+          || (o.state === 'wander' && o.targetAnchor))
+        && (o.perchAnchor || o.targetAnchor))
+        .map((o) => o.perchAnchor ?? o.targetAnchor!);
+      let candidates: HeroAnchor[];
+      if (desktop) {
+        candidates = anchors.filter((a) => a.el !== f.prevAnchor?.el
+          && !occupied.some((p) => p.el === a.el || p.unit === a.unit)
+          && occupied.every((p) => Math.hypot(a.x - p.x, a.y - p.y) >= MIN_PERCH_GAP));
+        if (!candidates.length) return null;
+      } else {
+        const free = anchors.filter((a) => a !== f.prevAnchor
+          && !occupied.some((p) => p === a));
+        const allExceptPrev = anchors.filter((a) => a !== f.prevAnchor);
+        candidates = free.length ? free : (allExceptPrev.length ? allExceptPrev : anchors);
+      }
       for (let i = candidates.length - 1; i > 0; i--) {
         const j = Math.floor(rnd() * (i + 1));
         [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
       }
-      let best = candidates[0];
-      let bestScore = -Infinity;
-      for (const idx of candidates) {
-        const p = anchorPoint(idx);
-        const score = taken.reduce((m, q) => Math.min(m, Math.hypot(p.x - q.x, p.y - q.y)), Infinity);
-        if (score > bestScore) {
-          bestScore = score;
-          best = idx;
-        }
-      }
-      return best;
+      if (!occupied.length) return candidates[0];
+      const scored = candidates.map((a) => ({
+        a,
+        gap: occupied.reduce((m, p) => Math.min(m, Math.hypot(a.x - p.x, a.y - p.y)), Infinity),
+      }));
+      /* 仅保留间距靠前的 40% 再随机择一：既分散又不会总落同一处 */
+      scored.sort((p, q) => q.gap - p.gap);
+      const top = scored.slice(0, Math.max(1, Math.ceil(scored.length * 0.4)));
+      return top[Math.floor(rnd() * top.length)].a;
     };
 
-    /* 随机航点：覆盖首屏文字、搜索框与按钮区域，自由游走无固定轨道 */
+    /* 随机航点：自由游走无固定轨道 */
     const pickWaypoint = (f: HeroFly, t: number) => {
       f.wpX = box.x + box.w * (0.04 + rnd() * 0.92);
       f.wpY = box.y + box.h * (0.06 + rnd() * 0.88);
@@ -597,7 +743,7 @@ const HeroTitleCreature: React.FC<HeroTitleCreatureProps> = ({ variant = 'firefl
       if (next === 'takeoff') f.el.style.pointerEvents = '';
     };
 
-    const startWander = (f: HeroFly, now: number, placeInitial = false) => {
+    const startWander = (f: HeroFly, now: number, placeInitial = false, afterScare = false) => {
       if (placeInitial) {
         f.x = box.x + box.w * (0.1 + rnd() * 0.8);
         f.y = box.y + box.h * (0.1 + rnd() * 0.8);
@@ -606,8 +752,11 @@ const HeroTitleCreature: React.FC<HeroTitleCreatureProps> = ({ variant = 'firefl
       }
       f.state = 'wander';
       f.stateStart = now;
-      f.wanderDone = now + 4.5 + rnd() * 2.5;
+      /* 惊飞后自由盘旋更久，再自然减速落向随机新栖点，避免立刻折返 */
+      f.wanderDone = now + (afterScare ? 6.5 + rnd() * 3.5 : 4.5 + rnd() * 2.5);
       f.hoverUntil = 0;
+      f.targetAnchor = null;
+      f.perchAnchor = null;
       pickWaypoint(f, now);
       f.el.classList.remove('is-landed');
       f.el.style.pointerEvents = '';
@@ -616,17 +765,19 @@ const HeroTitleCreature: React.FC<HeroTitleCreatureProps> = ({ variant = 'firefl
     const takeoffList = (targets: HeroFly[], now: number) => {
       let order = 0;
       targets.forEach((f) => {
-        if (f.state === 'hidden') return;
+        if (f.state === 'hidden' || f.state === 'takeoff') return;
         const delay = order++ * (0.06 + rnd() * 0.06);
-        const dur = 0.5 + rnd() * 0.25;
+        const dur = 0.62 + rnd() * 0.36;
         const entry = {
-          x: clamp(f.x + (rnd() - 0.5) * 150, box.x - box.w * 0.3, box.x + box.w * 1.3),
-          y: clamp(f.y - 55 - rnd() * 70, box.y - box.h * 0.5, box.y + box.h * 0.6),
-          vx: (rnd() - 0.5) * 55,
-          vy: -30 - rnd() * 25,
+          x: clamp(f.x + (rnd() - 0.5) * 180, box.x - box.w * 0.3, box.x + box.w * 1.3),
+          y: clamp(f.y - 55 - rnd() * 80, box.y - box.h * 0.5, box.y + box.h * 0.6),
+          vx: (rnd() - 0.5) * 65,
+          vy: -30 - rnd() * 28,
         };
+        f.prevAnchor = f.perchAnchor;
+        f.perchAnchor = null;
+        f.targetAnchor = null;
         beginBlend(f, now + delay, 'takeoff', entry, dur);
-        f.anchorIdx = -1;
         f.el.classList.remove('is-landed');
       });
     };
@@ -640,7 +791,8 @@ const HeroTitleCreature: React.FC<HeroTitleCreatureProps> = ({ variant = 'firefl
     const triggerTakeoffNear = (primary: HeroFly, now: number) => {
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       const neighbours = flies
-        .filter((f) => f !== primary && (f.state === 'landed' || f.state === 'landing') && f.el.style.pointerEvents !== 'none')
+        .filter((f) => f !== primary && (f.state === 'landed' || f.state === 'landing' || f.state === 'hover')
+          && (desktop || f.el.style.pointerEvents !== 'none'))
         .map((f) => ({ f, d: Math.hypot(f.x - primary.x, f.y - primary.y) }))
         .filter((item) => item.d < 240)
         .sort((a, b) => a.d - b.d)
@@ -650,7 +802,7 @@ const HeroTitleCreature: React.FC<HeroTitleCreatureProps> = ({ variant = 'firefl
     };
 
     const onTitleClick = () => triggerTakeoffAll(elapsed);
-    title.addEventListener('click', onTitleClick);
+    title?.addEventListener('click', onTitleClick);
     const flyHandlers = new Map<HTMLImageElement, () => void>();
     flies.forEach((f) => {
       const handler = () => {
@@ -661,34 +813,87 @@ const HeroTitleCreature: React.FC<HeroTitleCreatureProps> = ({ variant = 'firefl
       f.el.addEventListener('mouseenter', handler);
     });
 
-    const scroller = getScroller(getSceneRoot(overlay));
+    /* 桌面端停栖精灵不接收指针事件，用邻近检测触发惊飞；passive 监听不影响拖拽与点击 */
+    const onDesktopPointerMove = (e: PointerEvent) => {
+      const near = flies.find((f) => (f.state === 'landed' || f.state === 'landing' || f.state === 'hover')
+        && Math.hypot(f.x - e.clientX, f.y - e.clientY) < 34);
+      if (near) triggerTakeoffNear(near, elapsed);
+    };
+    if (desktop) window.addEventListener('pointermove', onDesktopPointerMove, { passive: true });
+
+    /* 桌面端组件分布随滚动 / DOM 变化实时刷新：捕获阶段监听可覆盖 <main> 内部滚动 */
+    let measureTimer = 0;
+    const scheduleMeasure = () => {
+      if (measureTimer) return;
+      measureTimer = window.setTimeout(() => {
+        measureTimer = 0;
+        measure();
+      }, 220);
+    };
+    if (desktop) {
+      window.addEventListener('scroll', scheduleMeasure, { capture: true, passive: true });
+    }
+    const uiObserver = desktop ? new MutationObserver(scheduleMeasure) : null;
+    uiObserver?.observe(document.body, { childList: true, subtree: true });
+
+    const scroller = desktop ? null : getScroller(getSceneRoot(overlay));
     let heroAway = false;
 
     const tick = (dt: number, t: number) => {
       if (flies[0].state === 'hidden') return;
 
-      /* 滚离首屏后再滚回：全部起飞，重新随机降落 */
-      const scrollTop = scroller ? scroller.scrollTop : window.scrollY;
-      if (scrollTop > window.innerHeight * 0.45) heroAway = true;
-      else if (heroAway && scrollTop < window.innerHeight * 0.12) {
-        heroAway = false;
-        triggerTakeoffAll(t);
+      /* 桌面端每 2s 兜底刷新一次组件锚点，覆盖布局位移与卡片增删 */
+      if (desktop && t - lastMeasure > 2) {
+        lastMeasure = t;
+        measure();
+      }
+      if (!desktop) {
+        /* 滚离首屏后再滚回：全部起飞，重新随机降落 */
+        const scrollTop = scroller ? scroller.scrollTop : window.scrollY;
+        if (scrollTop > window.innerHeight * 0.45) heroAway = true;
+        else if (heroAway && scrollTop < window.innerHeight * 0.12) {
+          heroAway = false;
+          triggerTakeoffAll(t);
+        }
+        /* 滚离首屏且全部停栖时不再逐帧写入 transform；滚回时 triggerTakeoffAll 会重新激活 */
+        if (heroAway && flies.every((f) => f.state === 'landed')) return;
       }
 
       for (const f of flies) {
         if (t < f.stateStart) continue;
 
         if (f.state === 'wander') {
-          if (t >= f.wpAt || Math.hypot(f.wpX - f.x, f.wpY - f.y) < 16) pickWaypoint(f, t);
+          /* 落点前 2.2s 进入接近段：按距悬停点距离自适应减速，自然滑近后再转入悬停 */
+          const approach = f.wanderDone - t < 2.2;
+          if (approach && !f.targetAnchor) {
+            f.targetAnchor = pickAnchor(f);
+            if (f.targetAnchor) {
+              f.hoverX = f.targetAnchor.x + (rnd() - 0.5) * 20;
+              f.hoverY = f.targetAnchor.y - 26 - rnd() * 16;
+            }
+          }
+          const approaching = approach && !!f.targetAnchor;
+          if (approaching) {
+            f.wpX = f.hoverX;
+            f.wpY = f.hoverY;
+            f.wpAt = t + 0.5;
+            f.hoverUntil = 0;
+          } else if (t >= f.wpAt || Math.hypot(f.wpX - f.x, f.wpY - f.y) < 16) {
+            pickWaypoint(f, t);
+          }
           const dx = f.wpX - f.x;
           const dy = f.wpY - f.y;
           const dist = Math.hypot(dx, dy) || 1;
-          const hovering = t < f.hoverUntil;
-          const speed = hovering
-            ? f.speedScale * 5
-            : f.speedScale * (18 + 26 * (0.5 + 0.5 * Math.sin(t * 0.85 + f.phase)));
-          const noiseX = Math.sin(t * 1.3 + f.phase) * 9 + Math.cos(t * 2.1 + f.phase * 1.7) * 4;
-          const noiseY = Math.cos(t * 1.1 + f.phase * 1.3) * 9 + Math.sin(t * 1.9 + f.phase) * 4;
+          const hovering = !approaching && t < f.hoverUntil;
+          /* 接近段速度正比于剩余距离：远处轻快、近处渐缓悬停，杜绝末段瞬移冲刺 */
+          const speed = approaching
+            ? clamp(dist * 1.35, 10, 62) * f.speedScale
+            : (hovering
+              ? f.speedScale * 5
+              : f.speedScale * (18 + 26 * (0.5 + 0.5 * Math.sin(t * 0.85 + f.phase))));
+          const jitter = approaching ? clamp(dist / 90, 0.1, 1) : 1;
+          const noiseX = (Math.sin(t * 1.3 + f.phase) * 9 + Math.cos(t * 2.1 + f.phase * 1.7) * 4) * jitter;
+          const noiseY = (Math.cos(t * 1.1 + f.phase * 1.3) * 9 + Math.sin(t * 1.9 + f.phase) * 4) * jitter;
           let sepX = 0;
           let sepY = 0;
           for (const o of flies) {
@@ -703,8 +908,8 @@ const HeroTitleCreature: React.FC<HeroTitleCreatureProps> = ({ variant = 'firefl
               sepY += (oy / od) * push;
             }
           }
-          const desiredVx = (dx / dist) * speed + noiseX + sepX;
-          const desiredVy = (dy / dist) * speed + noiseY + sepY;
+          const desiredVx = (dx / dist) * speed + noiseX + sepX * jitter;
+          const desiredVy = (dy / dist) * speed + noiseY + sepY * jitter;
           const a = 1 - Math.exp(-dt / f.tau);
           f.vx += (desiredVx - f.vx) * a;
           f.vy += (desiredVy - f.vy) * a;
@@ -713,16 +918,61 @@ const HeroTitleCreature: React.FC<HeroTitleCreatureProps> = ({ variant = 'firefl
           f.opacity = Math.min(1, f.opacity + dt / 0.8);
 
           if (t >= f.wanderDone) {
-            f.anchorIdx = pickAnchor(f);
-            const p = anchorPoint(f.anchorIdx);
-            beginBlend(f, t, 'landing', { x: p.x, y: p.y, vx: 0, vy: 0 }, 1.3 + rnd() * 0.4);
+            if (f.targetAnchor && dist <= 28) {
+              /* 已自然滑至悬停点近旁：短弧线试探后轻柔落下 */
+              f.from = { x: f.x, y: f.y, vx: f.vx * 0.35, vy: f.vy * 0.35 };
+              f.to = { x: f.hoverX, y: f.hoverY, vx: 0, vy: 0 };
+              f.blendDur = 0.85 + rnd() * 0.35;
+              f.hoverDur = 0.65 + rnd() * 0.55;
+              f.perchRot = (rnd() - 0.5) * 26;
+              f.state = 'hover';
+              f.stateStart = t;
+            } else if (f.targetAnchor) {
+              /* 距离仍远：继续平滑靠近，绝不硬切悬停造成高速冲刺 */
+              f.wanderDone = t + 0.6 + rnd() * 0.4;
+            } else {
+              /* 当前无空闲 UI 栖点：继续游走，绝不落在空中 */
+              f.wanderDone = t + 1.0 + rnd() * 1.2;
+              pickWaypoint(f, t);
+            }
+          }
+        } else if (f.state === 'hover') {
+          if (!f.targetAnchor) { startWander(f, t, false, true); continue; }
+          const px = f.x;
+          const py = f.y;
+          const u = clamp((t - f.stateStart) / f.blendDur, 0, 1);
+          if (u < 1) {
+            /* 趋近栖点上方：轻微横向盘旋与抬升弧线，端点 sway 收敛 */
+            const sway = Math.sin(Math.PI * u);
+            f.x = hermite(f.from, f.to, f.blendDur, u, 'x') + Math.sin(u * 6.283 + f.phase) * sway * 6;
+            f.y = hermite(f.from, f.to, f.blendDur, u, 'y') - sway * 10;
+          } else {
+            /* 悬停试探：随振翅微微抬落、左右小幅漂移 */
+            const ht = t - f.stateStart - f.blendDur;
+            f.x = f.hoverX + Math.sin(ht * 2.4 + f.phase) * 5 + Math.sin(ht * 5.1 + f.phase) * 1.4;
+            f.y = f.hoverY - Math.abs(Math.sin(ht * 6.2 + f.phase)) * 3.6 + Math.cos(ht * 1.9 + f.phase) * 1.8;
+          }
+          f.vx = dt > 0 ? (f.x - px) / dt : 0;
+          f.vy = dt > 0 ? (f.y - py) / dt : 0;
+          if (t - f.stateStart >= f.blendDur + f.hoverDur) {
+            /* 悬停结束：以极小初速滑向落点，触地时速度归零 */
+            f.from = { x: f.x, y: f.y, vx: f.vx * 0.25, vy: f.vy * 0.25 };
+            f.to = { x: f.targetAnchor.x, y: f.targetAnchor.y, vx: 0, vy: 0 };
+            f.blendDur = 1.05 + rnd() * 0.35;
+            f.state = 'landing';
+            f.stateStart = t;
           }
         } else if (f.state === 'landing' || f.state === 'takeoff') {
           const u = clamp((t - f.stateStart) / f.blendDur, 0, 1);
           f.x = hermite(f.from, f.to, f.blendDur, u, 'x');
           f.y = hermite(f.from, f.to, f.blendDur, u, 'y');
-          if (f.state === 'takeoff') {
-            f.y -= Math.sin(Math.PI * u) * 18;
+          const arc = Math.sin(Math.PI * u);
+          if (f.state === 'landing') {
+            /* 末段柔和收翅下沉：小幅摆动随 u→1 归零，精确贴合栖点 */
+            f.x += Math.sin(u * Math.PI * 2 + f.phase) * arc * 3.5;
+            f.y -= arc * 4;
+          } else {
+            f.y -= arc * 18;
           }
           if (u >= 1) {
             f.x = f.to.x;
@@ -730,33 +980,59 @@ const HeroTitleCreature: React.FC<HeroTitleCreatureProps> = ({ variant = 'firefl
             f.vx = f.to.vx;
             f.vy = f.to.vy;
             if (f.state === 'landing') {
+              if (!f.targetAnchor) { startWander(f, t, false, true); continue; }
               f.state = 'landed';
               f.stateStart = t;
+              f.prevAnchor = f.perchAnchor;
+              f.perchAnchor = f.targetAnchor;
+              f.targetAnchor = null;
+              f.settleUntil = t + 0.9;
+              /* 与停栖燕子一致：每次落定随机 6~18s 后自行起飞换点 */
+              f.restUntil = t + 6 + rnd() * 12;
               f.el.classList.add('is-landed');
-              f.el.style.pointerEvents = anchorPoint(f.anchorIdx).interactive ? 'none' : '';
+              f.el.style.pointerEvents = f.perchAnchor?.interactive ? 'none' : '';
             } else {
-              startWander(f, t);
+              startWander(f, t, false, true);
             }
           }
         } else if (f.state === 'landed') {
-          /* 停栖：仅极低频呼吸微动，SVG 内部 2.8s 脉动继续 */
-          f.x = f.to.x + Math.sin(t * 1.05 + f.phase) * 0.45;
-          f.y = f.to.y + Math.cos(t * 1.25 + f.phase) * 0.55;
+          /* 停栖时长到期或桌面端所栖组件滚出视口：自行起飞，盘旋后随机落到其他组件 UI */
+          if (t >= f.restUntil || (desktop && f.perchAnchor?.el && !anchorEls.has(f.perchAnchor.el))) {
+            takeoffList([f], t);
+            continue;
+          }
+          /* 停栖：落定瞬间轻微回弹衰减，之后仅极低频呼吸微动，SVG 内部 2.8s 脉动继续 */
+          const settle = clamp((f.settleUntil - t) / 0.9, 0, 1);
+          f.x = f.to.x + Math.sin(t * 1.05 + f.phase) * 0.45
+            + Math.sin((t - f.stateStart) * 10 + f.phase) * settle * 1.8;
+          f.y = f.to.y + Math.cos(t * 1.25 + f.phase) * 0.55
+            + Math.cos((t - f.stateStart) * 12 + f.phase) * settle * 1.4;
           f.vx = 0;
           f.vy = 0;
         }
 
         const bank = clamp(f.vx * 0.07, -16, 16);
-        if (f.state !== 'landed' && t > f.rotNext) {
+        const settling = f.state === 'hover' || f.state === 'landing';
+        if (settling) {
+          /* 悬停与降落时收敛到自然停栖倾角，不再随机翻滚 */
+          f.rotTarget = f.perchRot;
+        } else if (f.state !== 'landed' && t > f.rotNext) {
           f.rotTarget = (rnd() - 0.5) * 100;
           f.rotNext = t + 1.5 + rnd() * 2.0;
         }
         if (f.state !== 'landed') {
-          f.rot += (f.rotTarget - f.rot) * (1 - Math.exp(-dt / 0.7));
+          f.rot += (f.rotTarget - f.rot) * (1 - Math.exp(-dt / (settling ? 0.45 : 0.7)));
         }
-        const scale = f.scale * (f.state === 'wander' ? 0.97 + 0.06 * Math.sin(t * 0.5 + f.phase) : 1);
+        const wingBeat = settling ? 1 + Math.sin(t * 12 + f.phase) * 0.025 : 1;
+        const scale = f.scale * wingBeat * (f.state === 'wander' ? 0.97 + 0.06 * Math.sin(t * 0.5 + f.phase) : 1);
+        /* 蝶翼张合由合成层 scaleX 驱动，避免 SVG 内部动画反复栅格化 */
+        const flutter = variant === 'butterfly'
+          ? (f.state === 'landed'
+            ? 0.95 + 0.03 * Math.sin(t * 2.4 + f.phase)
+            : 0.78 + 0.22 * Math.abs(Math.sin(t * 7.2 + f.phase)))
+          : 1;
         f.el.style.opacity = f.opacity.toFixed(3);
-        f.el.style.transform = `translate3d(${(f.x - 32).toFixed(2)}px, ${(f.y - 32).toFixed(2)}px, 0) rotate(${(f.rot + bank).toFixed(2)}deg) scale(${scale.toFixed(3)})`;
+        f.el.style.transform = `translate3d(${(f.x - 32).toFixed(2)}px, ${(f.y - 32).toFixed(2)}px, 0) rotate(${(f.rot + bank).toFixed(2)}deg) scale(${(scale * flutter).toFixed(3)}, ${scale.toFixed(3)})`;
       }
     };
 
@@ -772,34 +1048,37 @@ const HeroTitleCreature: React.FC<HeroTitleCreatureProps> = ({ variant = 'firefl
     let fallbackTimer = 0;
     const onAnimEnd = (e: AnimationEvent) => {
       if (e.animationName !== 'lf-focus-in') return;
-      title.removeEventListener('animationend', onAnimEnd);
+      title?.removeEventListener('animationend', onAnimEnd);
       window.clearTimeout(fallbackTimer);
       if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) activate();
     };
-    title.addEventListener('animationend', onAnimEnd);
-    fallbackTimer = window.setTimeout(() => {
-      title.removeEventListener('animationend', onAnimEnd);
+    if (desktop) {
       if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) activate();
-    }, 2100);
+    } else {
+      title!.addEventListener('animationend', onAnimEnd);
+      fallbackTimer = window.setTimeout(() => {
+        title!.removeEventListener('animationend', onAnimEnd);
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) activate();
+      }, 2100);
+    }
 
     const renderReduced = () => {
       measure();
-      const picks = anchors
-        .map((a, idx) => ({ a, idx }))
-        .filter((item) => !item.a.interactive)
-        .slice(0, 2)
-        .map((item) => item.idx);
+      const picks = desktop
+        ? anchors.filter((a, i) => i === 0 || Math.hypot(a.x - anchors[0].x, a.y - anchors[0].y) >= 120).slice(0, 2)
+        : anchors.filter((a) => !a.interactive).slice(0, 2);
       flies.forEach((f, i) => {
         if (i >= picks.length) {
           f.el.style.display = 'none';
           return;
         }
         f.el.style.display = 'block';
-        const p = anchorPoint(picks[i]);
+        const p = picks[i];
         f.opacity = 1;
         f.state = 'landed';
+        f.perchAnchor = p;
         f.el.classList.add('is-landed');
-        f.el.style.pointerEvents = 'none';
+        f.el.style.pointerEvents = p.interactive ? 'none' : '';
         f.el.style.opacity = '1';
         f.el.style.transform = `translate3d(${(p.x - 32).toFixed(2)}px, ${(p.y - 32).toFixed(2)}px, 0) rotate(${f.rot.toFixed(2)}deg) scale(${f.scale.toFixed(3)})`;
       });
@@ -816,7 +1095,7 @@ const HeroTitleCreature: React.FC<HeroTitleCreatureProps> = ({ variant = 'firefl
     const onMotion = () => {
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         window.clearTimeout(fallbackTimer);
-        title.removeEventListener('animationend', onAnimEnd);
+        title?.removeEventListener('animationend', onAnimEnd);
         flies.forEach((f) => { f.state = 'hidden'; f.el.classList.remove('is-landed'); });
         renderReduced();
       } else {
@@ -841,16 +1120,24 @@ const HeroTitleCreature: React.FC<HeroTitleCreatureProps> = ({ variant = 'firefl
       unregister();
       window.clearTimeout(fallbackTimer);
       window.clearTimeout(resizeTimer);
-      title.removeEventListener('animationend', onAnimEnd);
-      title.removeEventListener('click', onTitleClick);
+      window.clearTimeout(measureTimer);
+      uiObserver?.disconnect();
+      title?.removeEventListener('animationend', onAnimEnd);
+      title?.removeEventListener('click', onTitleClick);
       flyHandlers.forEach((handler, el) => el.removeEventListener('mouseenter', handler));
+      if (desktop) {
+        window.removeEventListener('pointermove', onDesktopPointerMove);
+        window.removeEventListener('scroll', scheduleMeasure, { capture: true });
+      }
       window.removeEventListener('resize', onResize);
       window.matchMedia('(prefers-reduced-motion: reduce)').removeEventListener?.('change', onMotion);
       flies.forEach((f) => f.el.remove());
     };
-  }, [variant]);
+  }, [variant, desktop]);
 
-  return <div className="lf-hero__ff" ref={overlayRef} aria-hidden="true" />;
+  return desktop
+    ? createPortal(<div className="lf-hero__ff lf-hero__ff--desktop" ref={overlayRef} aria-hidden="true" />, document.body)
+    : <div className="lf-hero__ff" ref={overlayRef} aria-hidden="true" />;
 };
 
 export const HeroTitleFireflies: React.FC = () => <HeroTitleCreature variant="firefly" />;

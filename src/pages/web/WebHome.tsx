@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import SceneStage from '../../components/home/web/SceneStage';
-import ThemeToggleButton, { SnowflakeGlyph, SunspotGlyph, TideGlyph, VoyageGlyph, BloomGlyph, JiangnanGlyph, ThemeGlyph } from '../../components/home/web/ThemeToggleButton';
+import ThemeToggleButton, { SnowflakeGlyph, SunspotGlyph, TideGlyph, VoyageGlyph, StormGlyph, BloomGlyph, JiangnanGlyph, ThemeGlyph } from '../../components/home/web/ThemeToggleButton';
 import { useSceneTheme, type WebHomeTheme } from '../../components/home/web/webHomeTheme';
 import { HERO_COPY, CHAPTER_COPY, SEARCH_ENGINES } from '../../constants/sceneCopy';
 import { HeroTitleFireflies, HeroTitleButterflies } from '../../components/home/web/FireflyIcons';
 import RevealSection from '../../components/home/shared/RevealSection';
+import { scrollToChapter } from '../../components/home/shared/scrollToChapter';
 import NewsSection from '../../components/home/shared/NewsSection';
 import { useWebDrawer } from '../../components/layout/WebDrawer';
 import { useAuthStore } from '../../store/AuthStore';
@@ -147,18 +148,6 @@ const WebHome: React.FC = () => {
     else openLogin();
   };
 
-  const scrollToChapter = (index: number) => {
-    const scroller = document.querySelector('.lf-main')?.closest('main') as HTMLElement | null;
-    const sections = document.querySelectorAll<HTMLElement>('.lf-chapter');
-    const target = sections[index];
-    if (!target) return;
-    if (scroller) {
-      scroller.scrollTo({ top: target.offsetTop, behavior: 'smooth' });
-    } else {
-      target.scrollIntoView({ behavior: 'smooth' });
-    }
-  };
-
   const toggleExpanded = (key: string) => setExpandedNews((prev) => (prev === key ? null : key));
   const lanternNodes = FOREST_NAV_NODES.filter((node): node is ForestNavNode & { lantern: string } => Boolean(node.lantern));
   const heroCopy = HERO_COPY[sceneTheme];
@@ -182,7 +171,6 @@ const WebHome: React.FC = () => {
             aria-current={CHAPTER_LANTERN[activeChapter] === node.id ? 'true' : undefined}
             onClick={() => openInDrawer(node.path)}
           >
-            {/* 遨游与风暴参考页隐藏式导航 A 采用同一航点星标几何，共用 VoyageGlyph */}
             {sceneTheme === 'lumina'
               ? <LanternIcon numeral={node.lantern} />
               : sceneTheme === 'snowmirror'
@@ -195,7 +183,9 @@ const WebHome: React.FC = () => {
                       ? <BloomGlyph numeral={node.lantern} />
                       : sceneTheme === 'jiangnan'
                         ? <JiangnanGlyph numeral={node.lantern} />
-                        : <VoyageGlyph numeral={node.lantern} />}
+                        : sceneTheme === 'voyage'
+                          ? <VoyageGlyph numeral={node.lantern} />
+                          : <StormGlyph numeral={node.lantern} />}
             <span className="lf-lantern__label">{node.label}</span>
           </button>
         ))}
@@ -298,7 +288,7 @@ const WebHome: React.FC = () => {
             <p className="lf-hero__latin">TOOLBOX WEB</p>
             <p className="lf-hero__tagline">{heroCopy.tagline}</p>
             <div className="lf-actions">
-              <button type="button" className="lf-btn lf-btn--primary" onClick={() => openInDrawer('/tools')}>{heroCopy.primary}</button>
+              <button type="button" className="lf-btn lf-btn--primary" onClick={() => scrollToChapter(1)}>{heroCopy.primary}</button>
               <button type="button" className="lf-btn lf-btn--ghost" onClick={openStarmap}>打开星图</button>
             </div>
             <button type="button" className="lf-scroll-hint" onClick={() => scrollToChapter(1)} aria-label="向下滚动到热点资讯">
@@ -320,6 +310,7 @@ const WebHome: React.FC = () => {
                 <NewsSection
                   title="60 秒速览"
                   loading={newsLoading}
+                  theme={sceneTheme}
                   hasMore={(sixtySecondsData?.length ?? 0) > DISPLAY_LIMITS.WEB_SIXTY_SECONDS_NEWS}
                   expanded={expandedNews === 'sixtySeconds'}
                   onToggle={() => toggleExpanded('sixtySeconds')}
@@ -336,6 +327,7 @@ const WebHome: React.FC = () => {
                 <NewsSection
                   title="科技资讯"
                   loading={newsLoading}
+                  theme={sceneTheme}
                   hasMore={(itNewsData?.length ?? 0) > DISPLAY_LIMITS.WEB_IT_NEWS}
                   expanded={expandedNews === 'itNews'}
                   onToggle={() => toggleExpanded('itNews')}
@@ -355,6 +347,7 @@ const WebHome: React.FC = () => {
                 <NewsSection
                   title="历史今天"
                   loading={newsLoading}
+                  theme={sceneTheme}
                   hasMore={(todayInHistoryData?.length ?? 0) > DISPLAY_LIMITS.WEB_TODAY_IN_HISTORY}
                   expanded={expandedNews === 'todayInHistory'}
                   onToggle={() => toggleExpanded('todayInHistory')}

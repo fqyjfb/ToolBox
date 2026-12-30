@@ -3,6 +3,9 @@ export interface JiangnanStageOptions {
   root: HTMLElement;
   scroller: HTMLElement | null;
   onActiveChapterChange?: (active: number) => void;
+  densityScale?: number;
+  /** 桌面端背景层模式：飞燕可停落在首页卡片 / 搜索框顶沿 */
+  ambient?: boolean;
 }
 
 export function createJiangnanStage(options: JiangnanStageOptions): () => void;

@@ -252,26 +252,26 @@
 @keyframes sw-tPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.16); } }
 @keyframes sw-tGlow { 0%, 100% { opacity: .55; transform: scale(.9); } 50% { opacity: 1; transform: scale(1.18); } }
 
-/* 航点星标：doc/资料/遨游/index.html §3 同一几何，仅填充与柔光晕成形 */
-.vy-wp { display: block; width: 100%; height: 100%; overflow: visible; }
-.lf-theme-toggle .vy-wp { width: 30px; height: 30px; }
-.vy-wp__halo {
+/* 风暴风信星标 / 遨游星轨灵光：共享柔光晕与脉动节奏，仅几何区分 */
+.st-wp, .vy-orbit { display: block; width: 100%; height: 100%; overflow: visible; }
+.lf-theme-toggle .st-wp, .lf-theme-toggle .vy-orbit { width: 30px; height: 30px; }
+.st-wp__halo, .vy-orbit__halo {
   fill: var(--lf-spirit);
   filter: blur(9px);
   opacity: .10;
   transform-box: fill-box;
   transform-origin: center;
   transition: opacity var(--lf-dur-2);
-  animation: vy-wpIdle 3.6s ease-in-out infinite alternate;
+  animation: st-wpIdle 3.6s ease-in-out infinite alternate;
 }
-.vy-wp__body {
+.st-wp__body, .vy-orbit__body {
   fill: rgba(122, 184, 255, .34);
   transform-box: fill-box;
   transform-origin: center;
   transition: fill var(--lf-dur-2);
 }
-.vy-wp__inner { fill: #f8fbff; opacity: 0; transition: opacity var(--lf-dur-2); }
-.vy-wp__num {
+.st-wp__inner, .vy-orbit__inner { fill: #f8fbff; opacity: 0; transition: opacity var(--lf-dur-2); }
+.st-wp__num, .vy-orbit__num {
   font-family: var(--lf-font-hud, monospace);
   font-size: 9px;
   font-weight: 500;
@@ -280,26 +280,41 @@
   text-anchor: middle;
   transition: fill var(--lf-dur-2);
 }
-.lf-lantern:hover .vy-wp__body,
-.lf-lantern:focus-visible .vy-wp__body { fill: var(--lf-glow-soft); }
-.lf-lantern:hover .vy-wp__halo,
-.lf-lantern:focus-visible .vy-wp__halo { opacity: .55; }
-.lf-lantern[aria-current="true"] .vy-wp__body,
-.vy-wp--active .vy-wp__body { fill: var(--lf-glow); animation: vy-wpPulse 2.8s ease-in-out infinite; }
-.lf-lantern[aria-current="true"] .vy-wp__halo,
-.vy-wp--active .vy-wp__halo { animation: vy-wpGlow 2.8s ease-in-out infinite; }
-.lf-lantern[aria-current="true"] .vy-wp__inner,
-.vy-wp--active .vy-wp__inner { opacity: .72; }
-.lf-lantern[aria-current="true"] .vy-wp__num { fill: #1a2234; opacity: 1; }
-@keyframes vy-wpIdle { from { opacity: .10; } to { opacity: .28; } }
-@keyframes vy-wpPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.16); } }
-@keyframes vy-wpGlow { 0%, 100% { opacity: .55; transform: scale(.9); } 50% { opacity: 1; transform: scale(1.18); } }
+.lf-lantern:hover .st-wp__body,
+.lf-lantern:focus-visible .st-wp__body,
+.lf-lantern:hover .vy-orbit__body,
+.lf-lantern:focus-visible .vy-orbit__body { fill: var(--lf-glow-soft); }
+.lf-lantern:hover .st-wp__halo,
+.lf-lantern:focus-visible .st-wp__halo,
+.lf-lantern:hover .vy-orbit__halo,
+.lf-lantern:focus-visible .vy-orbit__halo { opacity: .55; }
+.lf-lantern[aria-current="true"] .st-wp__body,
+.st-wp--active .st-wp__body,
+.lf-lantern[aria-current="true"] .vy-orbit__body,
+.vy-orbit--active .vy-orbit__body { fill: var(--lf-glow); animation: st-wpPulse 2.8s ease-in-out infinite; }
+.lf-lantern[aria-current="true"] .st-wp__halo,
+.st-wp--active .st-wp__halo,
+.lf-lantern[aria-current="true"] .vy-orbit__halo,
+.vy-orbit--active .vy-orbit__halo { animation: st-wpGlow 2.8s ease-in-out infinite; }
+.lf-lantern[aria-current="true"] .st-wp__inner,
+.st-wp--active .st-wp__inner,
+.lf-lantern[aria-current="true"] .vy-orbit__inner,
+.vy-orbit--active .vy-orbit__inner { opacity: .72; }
+.lf-lantern[aria-current="true"] .st-wp__num,
+.lf-lantern[aria-current="true"] .vy-orbit__num { fill: #1a2234; opacity: 1; }
+@keyframes st-wpIdle { from { opacity: .10; } to { opacity: .28; } }
+@keyframes st-wpPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.16); } }
+@keyframes st-wpGlow { 0%, 100% { opacity: .55; transform: scale(.9); } 50% { opacity: 1; transform: scale(1.18); } }
 
-/* 花信星标：doc/资料/繁花/index.html §3 五瓣花几何，仅填充与柔光晕成形 */
+/* 花信星标：doc/资料/繁花/index.html §3 五瓣花几何与色板，导航、主题按钮和探索按钮共用，不随当前主题漂色 */
 .bf-blm { display: block; width: 100%; height: 100%; overflow: visible; }
 .lf-theme-toggle .bf-blm { width: 30px; height: 30px; }
+.lf-theme-toggle .bf-blm__halo,
+.lf-rune .bf-blm__halo,
+.lf-theme-toggle .bf-blm__body,
+.lf-rune .bf-blm__body { transform-origin: 24px 38px; }
 .bf-blm__halo {
-  fill: var(--lf-spirit);
+  fill: #d9488a;
   filter: blur(9px);
   opacity: .14;
   transform-box: view-box;
@@ -312,7 +327,15 @@
   transform-origin: 24px 30px;
   transition: fill var(--lf-dur-2);
 }
-.bf-blm__inner { fill: #fff7fa; opacity: 0; transition: opacity var(--lf-dur-2); }
+.bf-blm__inner {
+  fill: #fff7fa;
+  opacity: 0;
+  transform-box: view-box;
+  transform-origin: 24px 30px;
+  transition: opacity var(--lf-dur-2);
+}
+.lf-theme-toggle .bf-blm__inner,
+.lf-rune .bf-blm__inner { transform-origin: 24px 38px; }
 .bf-blm__num {
   font-family: var(--lf-font-hud, monospace);
   font-size: 9px;
@@ -322,11 +345,11 @@
   transition: fill var(--lf-dur-2);
 }
 .lf-lantern:hover .bf-blm__body,
-.lf-lantern:focus-visible .bf-blm__body { fill: var(--lf-glow); }
+.lf-lantern:focus-visible .bf-blm__body { fill: #d9488a; }
 .lf-lantern:hover .bf-blm__halo,
 .lf-lantern:focus-visible .bf-blm__halo { opacity: .55; }
 .lf-lantern[aria-current="true"] .bf-blm__body,
-.bf-blm--active .bf-blm__body { fill: var(--lf-glow); animation: bf-bPulse 2.8s ease-in-out infinite; }
+.bf-blm--active .bf-blm__body { fill: #c93d78; animation: bf-bPulse 2.8s ease-in-out infinite; }
 .lf-lantern[aria-current="true"] .bf-blm__halo,
 .bf-blm--active .bf-blm__halo { animation: bf-bGlow 2.8s ease-in-out infinite; }
 .lf-lantern[aria-current="true"] .bf-blm__inner,
@@ -344,16 +367,23 @@
   filter: blur(9px);
   opacity: .14;
   transform-box: view-box;
-  transform-origin: 24px 30px;
+  transform-origin: 24px 38px;
   animation: jn-dIdle 3.6s ease-in-out infinite alternate;
 }
+.jn-drop--numeral .jn-drop__halo { transform-origin: 24px 30px; }
 .jn-drop__body {
   fill: rgba(78, 122, 118, .32);
   transform-box: view-box;
   transform-origin: 24px 30px;
   transition: fill var(--lf-dur-2);
 }
-.jn-drop__inner { fill: #fbf7ef; opacity: 0; transition: opacity var(--lf-dur-2); }
+.jn-drop__inner {
+  fill: #fbf7ef;
+  opacity: 0;
+  transform-box: view-box;
+  transform-origin: 24px 35px;
+  transition: opacity var(--lf-dur-2);
+}
 .jn-drop__num {
   font-family: var(--lf-font-hud, monospace);
   font-size: 9px;
@@ -392,9 +422,12 @@
   .sw-tide__halo,
   .sw-tide--active .sw-tide__body,
   .sw-tide--active .sw-tide__halo,
-  .vy-wp__halo,
-  .vy-wp--active .vy-wp__body,
-  .vy-wp--active .vy-wp__halo,
+  .st-wp__halo,
+  .st-wp--active .st-wp__body,
+  .st-wp--active .st-wp__halo,
+  .vy-orbit__halo,
+  .vy-orbit--active .vy-orbit__body,
+  .vy-orbit--active .vy-orbit__halo,
   .bf-blm__halo,
   .bf-blm--active .bf-blm__body,
   .bf-blm--active .bf-blm__halo,
@@ -408,7 +441,8 @@
   .ls-flk--active .ls-flk__halo,
   .ld-spot--active .ld-spot__halo,
   .sw-tide--active .sw-tide__halo,
-  .vy-wp--active .vy-wp__halo,
+  .st-wp--active .st-wp__halo,
+  .vy-orbit--active .vy-orbit__halo,
   .bf-blm--active .bf-blm__halo,
   .jn-drop--active .jn-drop__halo { opacity: .9; transform: scale(1); }
   .ls-flk--active .ls-flk__dust,
@@ -444,7 +478,7 @@
 .scene-glyph-loader--ls-flk { --glyph-loader-glow: rgba(168, 228, 255, .32); }
 .scene-glyph-loader--ld-spot { --glyph-loader-glow: rgba(255, 214, 152, .34); }
 .scene-glyph-loader--sw-tide { --glyph-loader-glow: rgba(159, 224, 224, .34); }
-.scene-glyph-loader--vy-wp { --glyph-loader-glow: rgba(122, 184, 255, .34); }
+.scene-glyph-loader--vy-orbit { --glyph-loader-glow: rgba(122, 184, 255, .34); }
 .scene-glyph-loader--st-storm { --glyph-loader-glow: rgba(168, 228, 255, .36); }
 .scene-glyph-loader--bf-blm { --glyph-loader-glow: rgba(217, 72, 138, .32); }
 .scene-glyph-loader--jn-drop { --glyph-loader-glow: rgba(166, 58, 46, .28); }
@@ -545,4 +579,22 @@
 }
 .lf-theme-toggle--touch .lf-theme-toggle__option.is-active {
   box-shadow: 0 0 .8rem color-mix(in srgb, var(--lf-glow) 30%, transparent);
+}
+
+/* 隐藏的主题选项暂停内部灵光动画，展开时恢复；不影响悬停 / 触屏展开过渡与当前主题球 */
+.lf-theme-toggle__options svg,
+.lf-theme-toggle__options svg *,
+.lf-theme-toggle__options .lf-theme-toggle__firefly {
+  animation-play-state: paused;
+}
+.lf-theme-toggle:hover .lf-theme-toggle__options svg,
+.lf-theme-toggle:hover .lf-theme-toggle__options svg *,
+.lf-theme-toggle:hover .lf-theme-toggle__options .lf-theme-toggle__firefly,
+.lf-theme-toggle:focus-within .lf-theme-toggle__options svg,
+.lf-theme-toggle:focus-within .lf-theme-toggle__options svg *,
+.lf-theme-toggle:focus-within .lf-theme-toggle__options .lf-theme-toggle__firefly,
+.lf-theme-toggle--touch.is-expanded .lf-theme-toggle__options svg,
+.lf-theme-toggle--touch.is-expanded .lf-theme-toggle__options svg *,
+.lf-theme-toggle--touch.is-expanded .lf-theme-toggle__options .lf-theme-toggle__firefly {
+  animation-play-state: running;
 }

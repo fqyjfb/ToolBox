@@ -97,3 +97,13 @@
   line-height: 1.4;
   color: var(--color-text-secondary);
 }
+
+/* 雪境主题：时间文字字形级积雪，canvas 不接收指针事件；卡片 / 搜索框积雪由 snow.min.js 承载 */
+:is(.home-clock__time, .home-clock__meta)[data-snow-letters] {
+  position: relative;
+}
+:is(.home-clock__time, .home-clock__meta) > .lf-snow-letters-canvas {
+  position: absolute;
+  pointer-events: none;
+  z-index: 2;
+}

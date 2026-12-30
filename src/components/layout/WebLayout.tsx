@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import WebNavbar from './WebNavbar';
 import OfflineBanner from './OfflineBanner';
 import { useWebDrawer } from './WebDrawer';
+import { useSceneTheme, WEB_LOADER_BACKGROUND } from '../home/web/webHomeTheme';
 
 interface WebLayoutProps {
   children: React.ReactNode;
@@ -11,13 +12,14 @@ interface WebLayoutProps {
 const WebLayout: React.FC<WebLayoutProps> = ({ children }) => {
   const location = useLocation();
   const { background } = useWebDrawer();
+  const [sceneTheme] = useSceneTheme();
   // 首页全屏动画模式：抽屉打开时背景仍按首页路径保持全屏，无导航头部与页脚
   const isImmersiveHome = (background?.pathname ?? location.pathname) === '/';
 
   return (
     <div
       className="h-screen flex flex-col overflow-hidden web-page"
-      style={isImmersiveHome ? { backgroundColor: 'var(--lf-sky-1, #0a1a28)' } : {
+      style={isImmersiveHome ? { background: WEB_LOADER_BACKGROUND[sceneTheme] } : {
         backgroundColor: 'var(--color-bg-primary)',
         backgroundImage: 'radial-gradient(circle, var(--color-border-light) 1px, transparent 1px)',
         backgroundSize: '24px 24px',

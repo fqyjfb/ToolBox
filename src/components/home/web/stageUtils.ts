@@ -1,10 +1,11 @@
-/* 自定义 Web 首页舞台共享工具：滚动管线与随机种子唯一实现，供萤森 / 雪镜 / 晨曦 / 听海 / 遨游 / 风暴 / 繁花 / 江南舞台共用 */
+/* 自定义 Web 首页舞台共享工具：滚动管线、随机种子、画布与派生数值唯一实现，供八套场景主题共用 */
 
 export type SkyStops = Array<[[number, number, number], [number, number, number], [number, number, number]]>;
 export type SeaStops = SkyStops;
 export type HazeStops = Array<[number, number, number]>;
 
 export const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
+export const smoothstep = (w: number) => w * w * (3 - 2 * w);
 
 /** 带种子的伪随机：刷新后舞台形态稳定 */
 export function mulberry32(seed: number): () => number {
@@ -18,6 +19,36 @@ export function mulberry32(seed: number): () => number {
   };
 }
 
+/** 全屏画布统一缩放：按 dpr 上限设置像素尺寸并重置变换，返回复用的 2D 上下文 */
+export function sizeCanvas(canvas: HTMLCanvasElement | null, dprCap = 2): CanvasRenderingContext2D | null {
+  if (!canvas) return null;
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return ctx;
+}
+
+/** 与 setSkyVars 写入精度完全一致的派生数值（供舞台 JS 直接计算，避免逐帧 getComputedStyle 回读） */
+export const warmthAt = (c: number, skyLength: number) => parseFloat(clamp(c / (skyLength - 2 + 0.4), 0, 1).toFixed(3));
+export const daylightAt = (c: number) => ({
+  sunlit: parseFloat(clamp(1 - Math.abs(c - 2) / 2.2, 0.18, 1).toFixed(3)),
+  gold: parseFloat((clamp((c - 2.1) / 1.5, 0, 1) * clamp((4.2 - c) / 1.2, 0, 1)).toFixed(3)),
+  night: parseFloat(clamp((c - 3.1) / 0.9, 0, 1).toFixed(3)),
+});
+export const warpAt = (c: number) => parseFloat(clamp((c - 2.9) / 1.1, 0, 1).toFixed(3));
+export const stormAt = (c: number) => parseFloat(clamp(c < 3 ? .18 + c * .275 : .99 - (c - 3) * .90, 0, 1).toFixed(3));
+export const clearAt = (c: number) => parseFloat(clamp((c - 3) / 1, 0, 1).toFixed(3));
+export const bloomAt = (c: number) => parseFloat(clamp(c < 2 ? .15 + c * .42 : (c < 3.2 ? 1 : 1 - (c - 3.2) * .58), 0, 1).toFixed(3));
+export const warmAt = (c: number) => parseFloat(clamp((c - 3) / 1, 0, 1).toFixed(3));
+export const rainAt = (c: number) => ({
+  rain: parseFloat((c < 3.1 ? (1 - c * .08) : clamp(1 - (c - 3.1) * .48, .33, 1)).toFixed(3)),
+  dusk: parseFloat(clamp((c - 3.0) / 1.0, 0, 1).toFixed(3)),
+});
+
 /** 实际滚动容器：WebLayout / MobileLayout 的 <main>；舞台挂在 .mobile-shell 下时回退查同容器内的 main */
 export function getScroller(origin: Element | null): HTMLElement | null {
   return (origin?.closest('main') as HTMLElement | null)
@@ -25,23 +56,110 @@ export function getScroller(origin: Element | null): HTMLElement | null {
     ?? null;
 }
 
-/** 场景主题根容器：Web 首页 .web-home 与手机端 .mobile-shell 共用同一套 --lf-* 令牌 */
+/** 场景主题根容器：Web 首页 .web-home、桌面背景层与手机端 .mobile-shell 共用同一套 --lf-* 令牌 */
 export function getSceneRoot(origin: Element | null): HTMLElement | null {
-  return (origin?.closest('.web-home, .mobile-shell') as HTMLElement | null) ?? null;
+  return (origin?.closest('.web-home, .mobile-shell, .desktop-scene-backdrop') as HTMLElement | null) ?? null;
 }
 
-/** 章节节点：手机端首页为懒加载，舞台挂载时章节可能尚未渲染，故按帧实时查询 */
+export interface ChapterMetrics {
+  sections: HTMLElement[];
+  tops: number[];
+  heights: number[];
+}
+
+interface ChapterCache {
+  metrics: ChapterMetrics;
+  dirty: boolean;
+  initialized: boolean;
+  ro: ResizeObserver | null;
+  mo: MutationObserver | null;
+}
+
+const chapterCaches = new WeakMap<HTMLElement, ChapterCache>();
+
+const sameSections = (a: HTMLElement[], b: HTMLElement[]) => a.length === b.length && a.every((el, i) => el === b[i]);
+
+/** 仅在章节节点列表变化时重建监听，避免 ResizeObserver 初次回调造成反复失效 */
+function observeChapterCache(root: HTMLElement, cache: ChapterCache): void {
+  cache.ro?.disconnect();
+  cache.mo?.disconnect();
+  cache.ro = null;
+  cache.mo = null;
+  const scroller = getScroller(root);
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(() => { cache.dirty = true; });
+    if (scroller) ro.observe(scroller);
+    cache.metrics.sections.forEach((s) => ro.observe(s));
+    cache.ro = ro;
+  }
+  if (typeof MutationObserver !== 'undefined') {
+    const mo = new MutationObserver((records) => {
+      if (records.some((r) => r.type === 'childList')) cache.dirty = true;
+    });
+    mo.observe(root, { childList: true, subtree: true });
+    cache.mo = mo;
+  }
+}
+
+/* 桌面端背景层无 Web 章节节点：雪境 / 晨曦 / 听海固定呈现终章氛围，Web / 手机端不受影响 */
+const DESKTOP_FINAL_CHAPTER_THEMES = new Set(['snowmirror', 'daybreak', 'seawatch']);
+
+/** 缓存章节节点与几何：RO 监听章节/滚动容器尺寸变化，MO 兜底手机端懒加载与资讯展开 */
+export function getChapterMetrics(root: HTMLElement): ChapterMetrics {
+  if (root.classList.contains('desktop-scene-backdrop')
+    && DESKTOP_FINAL_CHAPTER_THEMES.has(document.documentElement.getAttribute('data-scene-theme') ?? '')) {
+    /* 与五段 SKY 终章下标 4 对齐：chapterFloat 在此几何下恒返回 4 */
+    const h = window.innerHeight;
+    return {
+      sections: [root, root, root, root, root],
+      tops: [0, 0, 0, 0, 0],
+      heights: [0, 0, 0, 0, h],
+    };
+  }
+  let cache = chapterCaches.get(root);
+  if (!cache) {
+    cache = {
+      metrics: { sections: [], tops: [], heights: [] },
+      dirty: true,
+      initialized: false,
+      ro: null,
+      mo: null,
+    };
+    chapterCaches.set(root, cache);
+  }
+  if (cache.dirty) {
+    const sections = Array.from(root.querySelectorAll<HTMLElement>('.lf-chapter'));
+    if (!cache.initialized || !sameSections(cache.metrics.sections, sections)) {
+      cache.metrics = {
+        sections,
+        tops: sections.map((s) => s.offsetTop),
+        heights: sections.map((s) => s.offsetHeight),
+      };
+      observeChapterCache(root, cache);
+      cache.initialized = true;
+    } else {
+      cache.metrics.tops = sections.map((s) => s.offsetTop);
+      cache.metrics.heights = sections.map((s) => s.offsetHeight);
+    }
+    cache.dirty = false;
+  }
+  return cache.metrics;
+}
+
+/** 章节节点：保持旧调用签名，内部复用缓存 */
 export function getChapters(root: HTMLElement): HTMLElement[] {
-  return Array.from(root.querySelectorAll<HTMLElement>('.lf-chapter'));
+  return getChapterMetrics(root).sections;
 }
 
-/** 连续章节浮点进度，与两主题参考页同一公式 */
-export function chapterFloat(sections: HTMLElement[], top: number, viewHeight: number): number {
+/** 连续章节浮点进度，与两主题参考页同一公式；接受缓存几何以避免逐帧布局读 */
+export function chapterFloat(input: HTMLElement[] | ChapterMetrics, top: number, viewHeight: number): number {
+  const sections = Array.isArray(input) ? input : input.sections;
+  const tops = Array.isArray(input) ? null : input.tops;
+  const heights = Array.isArray(input) ? null : input.heights;
   const mid = top + viewHeight / 2;
   for (let i = 0; i < sections.length; i++) {
-    const s = sections[i];
-    const t = s.offsetTop;
-    const h = s.offsetHeight;
+    const t = tops ? tops[i] : sections[i].offsetTop;
+    const h = heights ? heights[i] : sections[i].offsetHeight;
     if (mid < t + h) return clamp(i + (mid - t) / h - 0.5, 0, sections.length - 1);
   }
   return Math.max(0, sections.length - 1);
@@ -64,6 +182,8 @@ export interface SkyVarOptions {
   storm?: boolean;
   /** 繁花：写入 --lf-bloom（花海繁盛度）与 --lf-warm（终章薄金暖阳） */
   bloom?: boolean;
+  /** 江南：写入 --lf-rain / --lf-dusk（雨量与暮色） */
+  rain?: boolean;
 }
 
 /** 按章节插值写入天幕 / 雾色 / 星点密度；返回本帧色彩指纹以避免重复写样式 */
@@ -95,34 +215,35 @@ export function setSkyVars(
   const stars = options.starsMode === 'fade'
     ? starBase * (1 - clamp(c / (sky.length - 2), 0, 1))
     : starBase + (1 - starBase) * c / (sky.length - 1);
-  const warmth = options.warmth ? clamp(c / (sky.length - 2 + 0.4), 0, 1) : null;
-  const sunlit = options.daylight ? clamp(1 - Math.abs(c - 2) / 2.2, 0.18, 1) : null;
-  const gold = options.daylight ? clamp((c - 2.1) / 1.5, 0, 1) * clamp((4.2 - c) / 1.2, 0, 1) : null;
-  const night = options.daylight ? clamp((c - 3.1) / 0.9, 0, 1) : null;
-  const warp = options.warp ? clamp((c - 2.9) / 1.1, 0, 1) : null;
-  const stormStrength = options.storm ? clamp(c < 3 ? .18 + c * .275 : .99 - (c - 3) * .90, 0, 1) : null;
-  const clear = options.storm ? clamp((c - 3) / 1, 0, 1) : null;
-  const bloomDensity = options.bloom ? clamp(c < 2 ? .15 + c * .42 : (c < 3.2 ? 1 : 1 - (c - 3.2) * .58), 0, 1) : null;
-  const warm = options.bloom ? clamp((c - 3) / 1, 0, 1) : null;
-  const key = out.join('|') + '|' + hz.join(',') + '|' + stars.toFixed(3)
+  const warmth = options.warmth ? warmthAt(c, sky.length) : null;
+  const day = options.daylight ? daylightAt(c) : null;
+  const warp = options.warp ? warpAt(c) : null;
+  const stormStrength = options.storm ? stormAt(c) : null;
+  const clear = options.storm ? clearAt(c) : null;
+  const bloomDensity = options.bloom ? bloomAt(c) : null;
+  const warm = options.bloom ? warmAt(c) : null;
+  const rainState = options.rain ? rainAt(c) : null;
+  const starsStr = stars.toFixed(3);
+  const key = out.join('|') + '|' + hz.join(',') + '|' + starsStr
     + (warmth === null ? '' : '|' + warmth.toFixed(3))
     + (sea.length ? '|' + sea.join('|') : '')
-    + (night === null ? '' : '|' + sunlit!.toFixed(3) + gold!.toFixed(3) + night.toFixed(3))
+    + (day === null ? '' : '|' + day.sunlit.toFixed(3) + day.gold.toFixed(3) + day.night.toFixed(3))
     + (warp === null ? '' : '|' + warp.toFixed(3))
     + (stormStrength === null ? '' : '|' + stormStrength.toFixed(3) + clear!.toFixed(3))
-    + (bloomDensity === null ? '' : '|' + bloomDensity.toFixed(3) + warm!.toFixed(3));
+    + (bloomDensity === null ? '' : '|' + bloomDensity.toFixed(3) + warm!.toFixed(3))
+    + (rainState === null ? '' : '|' + rainState.rain.toFixed(3) + rainState.dusk.toFixed(3));
   if (key === lastKey) return lastKey;
   root.style.setProperty('--lf-sky-1', out[0]);
   root.style.setProperty('--lf-sky-2', out[1]);
   root.style.setProperty('--lf-sky-3', out[2]);
   root.style.setProperty('--lf-haze', hz.join(','));
-  root.style.setProperty('--lf-stars', stars.toFixed(3));
+  root.style.setProperty('--lf-stars', starsStr);
   if (warmth !== null) root.style.setProperty('--lf-warmth', warmth.toFixed(3));
   if (sea.length) sea.forEach((value, index) => root.style.setProperty(`--lf-sea-${index + 1}`, value));
-  if (sunlit !== null) {
-    root.style.setProperty('--lf-sunlit', sunlit.toFixed(3));
-    root.style.setProperty('--lf-gold', gold!.toFixed(3));
-    root.style.setProperty('--lf-night', night!.toFixed(3));
+  if (day !== null) {
+    root.style.setProperty('--lf-sunlit', day.sunlit.toFixed(3));
+    root.style.setProperty('--lf-gold', day.gold.toFixed(3));
+    root.style.setProperty('--lf-night', day.night.toFixed(3));
   }
   if (warp !== null) root.style.setProperty('--lf-warp', warp.toFixed(3));
   if (stormStrength !== null) {
@@ -133,7 +254,68 @@ export function setSkyVars(
     root.style.setProperty('--lf-bloom', bloomDensity.toFixed(3));
     root.style.setProperty('--lf-warm', warm!.toFixed(3));
   }
+  if (rainState !== null) {
+    root.style.setProperty('--lf-rain', rainState.rain.toFixed(3));
+    root.style.setProperty('--lf-dusk', rainState.dusk.toFixed(3));
+  }
   return key;
+}
+
+/** 风暴同款鼠标跟随：平滑视差位移写入舞台根元素，桌面 / Web / 手机端共用同一实现 */
+export function attachPointerParallax(stage: HTMLElement | null): () => void {
+  if (!stage) return () => {};
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let tx = 0;
+  let ty = 0;
+  let x = 0;
+  let y = 0;
+  let raf = 0;
+  let last = 0;
+  const frame = (now: number) => {
+    const dt = last ? Math.min((now - last) / 1000, .05) : .016;
+    last = now;
+    const k = Math.min(1, dt * 4);
+    x += (tx - x) * k;
+    y += (ty - y) * k;
+    stage.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) scale(1.05)`;
+    if (Math.abs(tx - x) > .1 || Math.abs(ty - y) > .1) {
+      raf = window.requestAnimationFrame(frame);
+    } else {
+      raf = 0;
+      last = 0;
+    }
+  };
+  const start = () => {
+    if (!raf && !reduced.matches && !document.hidden) raf = window.requestAnimationFrame(frame);
+  };
+  const onPointerMove = (e: PointerEvent) => {
+    tx = -((e.clientX / window.innerWidth - .5) * 2) * window.innerWidth * .018;
+    ty = -((e.clientY / window.innerHeight - .5) * 2) * window.innerHeight * .012;
+    start();
+  };
+  const onLeave = () => { tx = 0; ty = 0; start(); };
+  const onMotion = () => {
+    if (reduced.matches) {
+      if (raf) { window.cancelAnimationFrame(raf); raf = 0; }
+      stage.style.transform = '';
+      x = y = tx = ty = 0;
+    }
+  };
+  const onVisibility = () => { if (!document.hidden) start(); };
+  window.addEventListener('pointermove', onPointerMove, { passive: true });
+  document.addEventListener('pointerleave', onLeave);
+  window.addEventListener('blur', onLeave);
+  document.addEventListener('visibilitychange', onVisibility);
+  reduced.addEventListener?.('change', onMotion);
+  return () => {
+    if (raf) window.cancelAnimationFrame(raf);
+    stage.style.transform = '';
+    window.removeEventListener('pointermove', onPointerMove);
+    document.removeEventListener('pointerleave', onLeave);
+    window.removeEventListener('blur', onLeave);
+    document.removeEventListener('visibilitychange', onVisibility);
+    reduced.removeEventListener?.('change', onMotion);
+  };
 }
 
 /** 舞台卸载时清除写入根元素的内联变量，避免切主题后残留覆盖 CSS 令牌 */
@@ -142,6 +324,6 @@ export function clearStageVars(root: HTMLElement): void {
     '--lf-sky-1', '--lf-sky-2', '--lf-sky-3', '--lf-haze', '--lf-stars', '--lf-warmth',
     '--lf-sea-1', '--lf-sea-2', '--lf-sea-3', '--lf-sunlit', '--lf-gold', '--lf-night', '--lf-warp',
     '--lf-storm', '--lf-clear', '--lf-flash', '--lf-bloom', '--lf-warm', '--lf-rain', '--lf-dusk',
-    '--lf-moon-x', '--lf-moon-y', '--lf-chapter-float',
+    '--lf-moon-x', '--lf-moon-y', '--lf-chapter-float', '--lf-par', '--lf-par-rev',
   ].forEach((name) => root.style.removeProperty(name));
 }

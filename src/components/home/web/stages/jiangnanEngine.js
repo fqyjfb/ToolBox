@@ -1,17 +1,21 @@
-import { clamp, mulberry32, chapterFloat, clearStageVars } from '../stageUtils';
+import { clamp, mulberry32, getChapters, getChapterMetrics, chapterFloat, clearStageVars } from '../stageUtils';
 
 /** 江南烟雨舞台引擎：按 doc/资料/江南/index.html 画布分层移植，由 JiangnanStage.tsx 驱动生命周期 */
 export function createJiangnanStage(options) {
-  const { root, scroller, onActiveChapterChange } = options;
+  const { root, scroller, onActiveChapterChange, densityScale = 1, ambient = false } = options;
+  const desktop = !!ambient;
+  const lowDensity = densityScale < 1;
+  const dprCap = lowDensity ? 1.25 : 2;
   const scrollTop = () => (scroller ? scroller.scrollTop : window.scrollY);
   const scrollHeight = () => (scroller ? scroller.scrollHeight : document.documentElement.scrollHeight);
   const viewHeight = () => (scroller ? scroller.clientHeight : window.innerHeight);
   let lastActive = -1;
   let tickingRaf = 0;
+  let disposed = false;
   var lerp = function (a, b, t) { return a + (b - a) * t; };
   var $ = function (s, c) { return (c || root).querySelector(s); };
-  var $$ = function (s, c) { return Array.prototype.slice.call((c || root).querySelectorAll(s)); };
-  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var reducedMQ = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var reduced = reducedMQ.matches;
 
   /* 固定种子 PRNG + 稳定哈希：刷新后山形/建筑稳定，粒子不随帧闪烁 */
   function hash01(n) { var x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
@@ -43,17 +47,19 @@ export function createJiangnanStage(options) {
     [[180,202,200], [212,224,218], [240,236,224]],  /* 第三章：拂岸荷风 */
     [[128,150,158], [174,188,190], [226,214,196]]   /* 终章：归舟暮色 */
   ];
-  var rainAmt = 1, duskAmt = 0;
+  var rainAmt = 1, duskAmt = 0, lastPaletteKey = '';
   function setPalette(c) {
     var i = clamp(Math.floor(c), 0, SKY.length - 1), j = clamp(i + 1, 0, SKY.length - 1), f = clamp(c - i, 0, 1);
-    for (var k = 0; k < 3; k++) {
-      var rgb = mixRgb(SKY[i][k], SKY[j][k], f);
-      root.style.setProperty('--lf-sky-' + (k + 1), 'rgb(' + rgb.join(',') + ')');
-    }
     rainAmt = c < 3.1 ? (1 - c * .08) : clamp(1 - (c - 3.1) * .48, .33, 1);
     duskAmt = clamp((c - 3.0) / 1.0, 0, 1);
-    root.style.setProperty('--lf-rain', rainAmt.toFixed(3));
-    root.style.setProperty('--lf-dusk', duskAmt.toFixed(3));
+    var rainStr = rainAmt.toFixed(3), duskStr = duskAmt.toFixed(3), skyStr = [];
+    for (var k = 0; k < 3; k++) skyStr.push('rgb(' + mixRgb(SKY[i][k], SKY[j][k], f).join(',') + ')');
+    var key = rainStr + '|' + duskStr + '|' + skyStr.join('|');
+    if (key === lastPaletteKey) return;
+    lastPaletteKey = key;
+    for (var k2 = 0; k2 < 3; k2++) root.style.setProperty('--lf-sky-' + (k2 + 1), skyStr[k2]);
+    root.style.setProperty('--lf-rain', rainStr);
+    root.style.setProperty('--lf-dusk', duskStr);
   }
 
   /* =========================================================
@@ -72,6 +78,7 @@ export function createJiangnanStage(options) {
       { base: .595, amp: .074, col: [88,120,126],  alpha: .54, freq: 3.9, ph: 5.1, np: 6, shade: .16 },
       { base: .655, amp: .048, col: [68,100,108],  alpha: .62, freq: 5.0, ph: 7.4, np: 7, shade: .19 }
     ];
+    if (lowDensity) cfg = [cfg[0], cfg[3]];
     for (var r = 0; r < cfg.length; r++) {
       var C = cfg[r], pts = [], n = 220;
       /* 高斯主峰包络：错落主次峰与山坳，摒弃均匀正弦波 */
@@ -172,22 +179,23 @@ export function createJiangnanStage(options) {
   }
   function sizeFar() {
     fw = window.innerWidth; fh = window.innerHeight;
-    fdpr = Math.min(window.devicePixelRatio || 1, 2);
+    fdpr = Math.min(window.devicePixelRatio || 1, dprCap);
     faCanvas.width = fw * fdpr; faCanvas.height = fh * fdpr;
     fctx.setTransform(fdpr, 0, 0, fdpr, 0, 0);
     buildFar();
   }
   function drawFar(t, sp) {
-    fctx.clearRect(0, 0, fw, fh);
     var py = -sp * fh * .04;
-    /* 天光：偏右上柔光，终章染上淡暮暖 */
+    /* 天光：偏右上柔光，终章染上淡暮暖；以 copy 合成覆盖全屏，兼作清屏 */
     var sunX = fw * (.74 + Math.sin(t * .04) * .012), sunY = fh * (.20 - duskAmt * .04);
     var sunR = Math.min(fw, fh) * (.52 + duskAmt * .10);
     var sg = fctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, sunR);
     sg.addColorStop(0, 'rgba(252,248,236,' + (.34 - duskAmt * .14).toFixed(3) + ')');
     sg.addColorStop(.45, 'rgba(236,240,234,' + (.14 - duskAmt * .04).toFixed(3) + ')');
     sg.addColorStop(1, 'rgba(220,230,228,0)');
+    fctx.globalCompositeOperation = 'copy';
     fctx.fillStyle = sg; fctx.fillRect(0, 0, fw, fh);
+    fctx.globalCompositeOperation = 'source-over';
     /* 四层黛山：各层独立视差，山体含皴染纹理与入雾山脚 */
     for (var r = 0; r < farCaches.length; r++) {
       var shiftY = -sp * fh * (.02 + r * .018);
@@ -454,7 +462,7 @@ export function createJiangnanStage(options) {
   }
   function sizeTown() {
     tw = window.innerWidth; th = window.innerHeight;
-    tdpr = Math.min(window.devicePixelRatio || 1, 2);
+    tdpr = Math.min(window.devicePixelRatio || 1, dprCap);
     toCanvas.width = tw * tdpr; toCanvas.height = th * tdpr;
     tctx.setTransform(tdpr, 0, 0, tdpr, 0, 0);
     buildTown();
@@ -506,7 +514,7 @@ export function createJiangnanStage(options) {
   var waCanvas = $('.jn-water'), wctx = waCanvas.getContext('2d');
   var ww = 0, wh = 0, wdpr = 1, ripples = [], boats = [], kois = [], waterLines = [];
   function addRipple(x, y, strength) {
-    if (ripples.length > 64) ripples.shift();
+    if (ripples.length > (lowDensity ? 32 : 64)) ripples.shift();
     ripples.push({ x: x, y: y, r: 1.5, life: 1, s: strength || 1 });
   }
   function buildWater() {
@@ -527,7 +535,7 @@ export function createJiangnanStage(options) {
     });
     kois = [];
     var kcols = [[212,92,66], [238,164,96], [242,236,224], [196,74,62]];
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < (lowDensity ? 2 : 4); i++) {
       var depth = (.34 + rnd() * .46), cruise = 9 + rnd() * 8;
       kois.push({
         x: rnd() * ww, y: depth * (wh - bankY),
@@ -544,7 +552,7 @@ export function createJiangnanStage(options) {
   }
   function sizeWater() {
     ww = window.innerWidth; wh = window.innerHeight;
-    wdpr = Math.min(window.devicePixelRatio || 1, 2);
+    wdpr = Math.min(window.devicePixelRatio || 1, dprCap);
     waCanvas.width = ww * wdpr; waCanvas.height = wh * wdpr;
     wctx.setTransform(wdpr, 0, 0, wdpr, 0, 0);
     buildWater();
@@ -724,7 +732,7 @@ export function createJiangnanStage(options) {
     wctx.fillRect(-10, top, ww + 20, wh - top + 60);
     /* 水中倒影：以 bankY 为轴翻转的建筑与拱桥，细密横切 + 多频水波扰动，与拱洞合成一轮水月 */
     if (reflectCache) {
-      var slice = 2, startY = Math.max(0, Math.floor(top));
+      var slice = lowDensity ? 4 : 2, startY = Math.max(0, Math.floor(top));
       var rpx = -(ptx * 2 * tw * .004);
       var rpy = top - bankY; /* 跟随水面视差 */
       for (var y = startY; y < th; y += slice) {
@@ -964,7 +972,8 @@ export function createJiangnanStage(options) {
       }
       /* 柳丝沿枝连续垂挂：由前段至梢端渐密，疏密有致、长短参差，杜绝光秃 */
       function addAlongBranch(G, step, minLen, maxLen, leafMin) {
-        for (var u = .14; u <= 1.001; u += step) {
+        var stride = lowDensity ? step * 1.5 : step;
+        for (var u = .14; u <= 1.001; u += stride) {
           var p = bez3(G.p0, G.c1, G.c2, G.p1, u);
           var rhythm = .5 + .5 * Math.sin(u * 12 + G.p0.x * .02);
           var cnt = (u > .66 || rhythm > .58) ? 2 : 1;
@@ -975,7 +984,8 @@ export function createJiangnanStage(options) {
               len: lh * (minLen + rnd() * (maxLen - minLen)) * (.70 + u * .44) * sc,
               bend: 0, phase: rnd() * 6.283, freq: .46 + rnd() * .52,
               lean: s * (.01 + rnd() * .055),
-              leafN: leafMin + Math.floor(rnd() * 6), dripPh: rnd() * 6.283
+              leafN: Math.max(1, Math.round((leafMin + Math.floor(rnd() * 6)) * (lowDensity ? .6 : 1))),
+              dripPh: rnd() * 6.283
             });
           }
         }
@@ -995,7 +1005,7 @@ export function createJiangnanStage(options) {
     ];
     for (var p = 0; p < patches.length; p++) {
       var P = patches[p];
-      for (i = 0; i < P.n; i++) {
+      for (i = 0; i < (lowDensity ? Math.round(P.n / 2) : P.n); i++) {
         var lx = (P.x + (rnd() - .5) * .18) * lw;
         var ly = (P.y + (rnd() - .5) * .10) * lh;
         lotus.push({
@@ -1017,7 +1027,7 @@ export function createJiangnanStage(options) {
     ];
     for (var rg = 0; rg < reedGroups.length; rg++) {
       var G = reedGroups[rg];
-      for (i = 0; i < G.n; i++) {
+      for (i = 0; i < (lowDensity ? Math.round(G.n / 2) : G.n); i++) {
         reeds.push({
           x: (G.x0 + rnd() * G.xr) * lw,
           y: lh * (G.y0 + rnd() * G.yr),
@@ -1043,13 +1053,13 @@ export function createJiangnanStage(options) {
     }
     umbrella = {
       x: ux, y: uy, r: ur,
-      spin: 0, ph: rnd() * 6.283, dripPh: rnd() * 6.283,
+      ph: rnd() * 6.283, dripPh: rnd() * 6.283,
       tilt: -.18 - Math.PI / 12  /* 逆时针 30° 后顺时针回调 15°，净逆时针 15° */
     };
   }
   function sizeFlora() {
     lw = window.innerWidth; lh = window.innerHeight;
-    ldpr = Math.min(window.devicePixelRatio || 1, 2);
+    ldpr = Math.min(window.devicePixelRatio || 1, dprCap);
     flCanvas.width = lw * ldpr; flCanvas.height = lh * ldpr;
     lctx.setTransform(ldpr, 0, 0, ldpr, 0, 0);
     buildFlora();
@@ -1399,12 +1409,13 @@ export function createJiangnanStage(options) {
   /* =========================================================
      6. 飞鸟置顶层：白鹭掠水 + 飞燕剪尾（振翅—滑翔包络，掠水点起涟漪）
      ========================================================= */
-  var biCanvas = $('.jn-birds'), bctx = biCanvas.getContext('2d');
+  var biCanvas = (desktop ? document.querySelector('.jn-birds--desktop') : null) || $('.jn-birds'), bctx = biCanvas.getContext('2d');
   var bw = 0, bh = 0, bdpr = 1, birds = [];
   function buildBirds() {
     var rnd = mulberry32(4171);
     birds = [];
-    for (var i = 0; i < 3; i++) birds.push({
+    var nBird = lowDensity ? 2 : 3;
+    for (var i = 0; i < nBird; i++) birds.push({
       kind: 'egret',
       x: rnd() * bw, y: bh * (.44 + rnd() * .26),
       size: 20 + rnd() * 10,
@@ -1414,7 +1425,7 @@ export function createJiangnanStage(options) {
       glideFreq: .26 + rnd() * .18, glidePh: rnd() * 6.283,
       bobPh: rnd() * 6.283, dipCd: 0
     });
-    for (var j = 0; j < 3; j++) birds.push({
+    for (var j = 0; j < nBird; j++) birds.push({
       kind: 'swallow',
       x: rnd() * bw, y: bh * (.22 + rnd() * .24),
       size: 8 + rnd() * 3,
@@ -1427,9 +1438,10 @@ export function createJiangnanStage(options) {
   }
   function sizeBirds() {
     bw = window.innerWidth; bh = window.innerHeight;
-    bdpr = Math.min(window.devicePixelRatio || 1, 2);
+    bdpr = Math.min(window.devicePixelRatio || 1, dprCap);
     biCanvas.width = bw * bdpr; biCanvas.height = bh * bdpr;
     bctx.setTransform(bdpr, 0, 0, bdpr, 0, 0);
+    measureDesktopAnchors();
     buildBirds();
     buildPerchedSwallows();
   }
@@ -1540,21 +1552,17 @@ export function createJiangnanStage(options) {
          ========================================================= */
   var swallows = [], mouseX = -9999, mouseY = -9999;
   /* 标题「江」「南」横笔画真实坐标：Range 取单字精确字位 + 离屏像素扫描检测横画，
-     使燕子脚爪落在黑色笔画上；随滚动/视差每帧重算，绝不悬空 */
-  var glyphCache = null;
-  function heroGlyph() {
-    var el = $('.lf-hero__title'); if (!el) return null;
+     使燕子脚爪落在黑色笔画上。字形带仅在 font/lineHeight 变化时重建，
+     屏幕位置缓存仅在 scroll/resize/fonts.ready 时刷新，逐帧直接复用 */
+  var glyphCache = null, glyphLayout = null;
+  function measureHeroGlyph() {
+    var el = $('.lf-hero__title');
+    if (!el) { glyphLayout = null; return; }
     var cs = getComputedStyle(el);
     var fs = parseFloat(cs.fontSize) || 120;
     var font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
     var node = el.firstChild;
-    if (!node || node.nodeType !== 3 || node.nodeValue.length < 2) return null;
-    var rAll = document.createRange(); rAll.selectNodeContents(el);
-    var tr = rAll.getBoundingClientRect();
-    var visible = tr.bottom > -fs && tr.top < bh + fs;
-    var rJ = document.createRange(); rJ.setStart(node, 0); rJ.setEnd(node, 1);
-    var rN = document.createRange(); rN.setStart(node, 1); rN.setEnd(node, 2);
-    var jr = rJ.getBoundingClientRect(), nr = rN.getBoundingClientRect();
+    if (!node || node.nodeType !== 3 || node.nodeValue.length < 2) { glyphLayout = null; return; }
     if (!glyphCache || glyphCache.font !== font || glyphCache.lh !== cs.lineHeight) {
       var c = document.createElement('canvas');
       c.width = Math.ceil(fs * 1.6); c.height = Math.ceil(fs * 1.6);
@@ -1573,15 +1581,15 @@ export function createJiangnanStage(options) {
           }
           if (best > fs * .24) rows.push({ y: y - base, x0: bs - xoff, x1: be - xoff, len: best });
         }
-        var bands = [], cur = null;
+        var bands = [], cur2 = null;
         for (var i = 0; i < rows.length; i++) {
           var r = rows[i];
-          if (cur && r.y - cur.yEnd <= 3) {
-            cur.yEnd = r.y; cur.x0 = Math.min(cur.x0, r.x0);
-            cur.x1 = Math.max(cur.x1, r.x1); cur.len = Math.max(cur.len, r.len);
-          } else { if (cur) bands.push(cur); cur = { y0: r.y, yEnd: r.y, x0: r.x0, x1: r.x1, len: r.len }; }
+          if (cur2 && r.y - cur2.yEnd <= 3) {
+            cur2.yEnd = r.y; cur2.x0 = Math.min(cur2.x0, r.x0);
+            cur2.x1 = Math.max(cur2.x1, r.x1); cur2.len = Math.max(cur2.len, r.len);
+          } else { if (cur2) bands.push(cur2); cur2 = { y0: r.y, yEnd: r.y, x0: r.x0, x1: r.x1, len: r.len }; }
         }
-        if (cur) bands.push(cur);
+        if (cur2) bands.push(cur2);
         return bands.map(function (b) { return { y0: b.y0, y1: b.yEnd, x0: b.x0, x1: b.x1, len: b.len }; });
       }
       /* 真实基线：空 inline-block 探针底边即当前行基线。
@@ -1594,19 +1602,26 @@ export function createJiangnanStage(options) {
       glyphCache = { font: font, lh: cs.lineHeight, baseRel: baseRel,
         jiang: detect('江'), nan: detect('南') };
     }
+    var rAll = document.createRange(); rAll.selectNodeContents(el);
+    var tr = rAll.getBoundingClientRect();
+    var visible = tr.bottom > -fs && tr.top < bh + fs;
+    var rJ = document.createRange(); rJ.setStart(node, 0); rJ.setEnd(node, 1);
+    var rN = document.createRange(); rN.setStart(node, 1); rN.setEnd(node, 2);
+    var jr = rJ.getBoundingClientRect(), nr = rN.getBoundingClientRect();
     var elRect = el.getBoundingClientRect();
     var baseline = elRect.top + glyphCache.baseRel;
     function toScreen(bands, left) {
       var out = [];
-      for (var i = 0; i < bands.length; i++) {
-        var b = bands[i];
-        out.push({ x0: left + b.x0, x1: left + b.x1, y0: baseline + b.y0, y1: baseline + b.y1, len: b.len });
+      for (var i2 = 0; i2 < bands.length; i2++) {
+        var b2 = bands[i2];
+        out.push({ x0: left + b2.x0, x1: left + b2.x1, y0: baseline + b2.y0, y1: baseline + b2.y1, len: b2.len });
       }
       return out;
     }
-    return { fs: fs, visible: visible,
+    glyphLayout = { fs: fs, visible: visible,
       jiang: toScreen(glyphCache.jiang, jr.left), nan: toScreen(glyphCache.nan, nr.left) };
   }
+  function heroGlyph() { return glyphLayout; }
   /* 柳枝停落候选：沿枝干上缘取点，脚落在枝背、避开柳丝飘荡区；
      只保留首屏可见范围（画外枝条不取，避免燕子停在屏幕外白等） */
   function willowCandidates() {
@@ -1629,17 +1644,83 @@ export function createJiangnanStage(options) {
     if (!list.length) list.push({ kind: 'willow', x: lw * .16, y: lh * .34, face: 1 });
     return list;
   }
-  /* 栖点实时屏幕坐标：柳枝随近景视差、文字笔画随标题 rect 动态贴合 */
+  /* 桌面端首页 UI 栖点：卡片与搜索框顶沿，以元素为键缓存屏幕坐标，
+     仅在 resize / scroll / 卡片增删时重测，逐帧复用零布局读取 */
+  var desktopAnchorMap = new Map();
+  var DESKTOP_UI_SELECTOR = '.home-card, .home-icon-card, .sticky .relative';
+  function measureDesktopAnchors() {
+    desktopAnchorMap.clear();
+    if (!desktop) return;
+    var nodes = document.querySelectorAll(DESKTOP_UI_SELECTOR);
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (el.closest('[aria-hidden="true"]')) continue;
+      var cs = getComputedStyle(el);
+      if (cs.visibility === 'hidden' || cs.display === 'none' || parseFloat(cs.opacity) < .05) continue;
+      var r = el.getBoundingClientRect();
+      if (r.width < 40 || r.height < 16 || r.bottom < 0 || r.top > bh || r.right < 0 || r.left > bw) continue;
+      var inset = Math.min(24, r.width * .2);
+      desktopAnchorMap.set(el, { x0: r.left + inset, x1: r.right - inset, y: r.top - 1, face: i % 2 ? 1 : -1 });
+    }
+  }
+  function desktopCandidates() {
+    var list = [];
+    desktopAnchorMap.forEach(function (a, el) {
+      list.push({ kind: 'ui', el: el, t: .18 + Math.random() * .64, face: a.face });
+    });
+    return list;
+  }
+  /* 桌面端专用于卡片 / 搜索框的择位：保证首页 UI 有稳定停栖配额而非全落柳枝 */
+  function pickDesktopUiPerch(existing) {
+    var pool = desktopCandidates();
+    for (var tries = 0; tries < 32 && pool.length; tries++) {
+      var c = pool[Math.floor(Math.random() * pool.length)];
+      var pt = perchXY(c, null);
+      if (!pt) continue;
+      var ok = true;
+      for (var i = 0; i < existing.length; i++) {
+        var o = perchXY(existing[i].perch, null);
+        if (o && Math.hypot(o.x - pt.x, o.y - pt.y) < 26) { ok = false; break; }
+      }
+      if (ok) return c;
+    }
+    return null;
+  }
+  function refreshDesktopAnchors() {
+    if (!desktop || !swallows.length) { measureDesktopAnchors(); return; }
+    var hadAnchors = desktopAnchorMap.size > 0;
+    measureDesktopAnchors();
+    if (!desktopAnchorMap.size) return;
+    var uiCount = 0;
+    for (var i = 0; i < swallows.length; i++) if (swallows[i].perch.kind === 'ui') uiCount++;
+    /* 仅当首次发现 UI 锚点或 UI 停栖明显不足时改派，避免滚动时频繁惊飞 */
+    if (hadAnchors && uiCount >= Math.ceil(swallows.length * .35)) return;
+    var quota = Math.ceil(swallows.length * .6);
+    for (var j = 0; j < swallows.length && uiCount < quota; j++) {
+      var A = swallows[j];
+      if (A.perch.kind === 'ui') continue;
+      var P = pickDesktopUiPerch(swallows);
+      if (!P) break;
+      if (launchFlight(A, P, null, false)) uiCount++;
+      else { A.state = 'away'; A.t = 0; A.timer = .1 + Math.random() * .8; uiCount++; }
+    }
+  }
+  /* 栖点实时屏幕坐标：柳枝随近景视差、文字笔画随标题 rect、桌面卡片随缓存坐标贴合 */
   function perchXY(P, gl) {
     if (P.kind === 'willow') {
       return { x: P.x - ptx * 3 * lw * .006, y: P.y - sp * lh * .05 };
+    }
+    if (P.kind === 'ui') {
+      var a = desktopAnchorMap.get(P.el);
+      if (!a) return null;
+      return { x: lerp(a.x0, a.x1, P.t), y: a.y };
     }
     if (!gl || !gl.visible) return null;
     var bands = P.kind === 'jiang' ? gl.jiang : gl.nan;
     var b = bands[P.idx]; if (!b) return null;
     return { x: lerp(b.x0, b.x1, P.t), y: (b.y0 + b.y1) * .5 - 1 };
   }
-  function pickPerch(gl, existing) {
+  function pickPerch(gl, existing, skip) {
     /* 按类别加权而非按候选数量，避免柳枝过多淹没文字栖点：
        柳枝 ~55%、「江」上横 ~22%、「南」横笔画 ~23% */
     var willow = willowCandidates(), jiang = [], nan = [];
@@ -1650,17 +1731,26 @@ export function createJiangnanStage(options) {
         nan.push({ kind: 'nan', idx: ni, t: .18 + Math.random() * .64, face: ni % 2 ? 1 : -1 });
       }
     }
-    var groups = [willow, jiang, nan], weights = [.55, .22, .23];
-    for (var tries = 0; tries < 14; tries++) {
-      var r = Math.random(), gi = r < weights[0] ? 0 : r < weights[0] + weights[1] ? 1 : 2;
+    /* 桌面端首页有向卡片 / 搜索框投栖的权重，其余三端保持柳枝 /「江」/「南」原分配 */
+    var groups = desktop ? [willow, desktopCandidates(), jiang, nan] : [willow, jiang, nan];
+    var weights = desktop ? [.35, .55, .05, .05] : [.55, .22, .23];
+    for (var tries = 0; tries < (desktop ? 32 : 14); tries++) {
+      var r = Math.random(), gi = 0;
+      for (var wi = 0; wi < weights.length; wi++) {
+        gi = wi;
+        if (r < weights[wi]) break;
+        r -= weights[wi];
+      }
       var pool = groups[gi];
       if (!pool.length) pool = willow;
       var c = pool[Math.floor(Math.random() * pool.length)];
       var pt = perchXY(c, gl); if (!pt) continue;
       var ok = true;
       for (var i = 0; i < existing.length; i++) {
+        if (existing[i] === skip) continue;
         var o = perchXY(existing[i].perch, gl);
-        if (o && Math.hypot(o.x - pt.x, o.y - pt.y) < 34) { ok = false; break; }
+        var minGap = desktop ? 26 : 34;
+        if (o && Math.hypot(o.x - pt.x, o.y - pt.y) < minGap) { ok = false; break; }
       }
       if (ok) return c;
     }
@@ -1685,22 +1775,42 @@ export function createJiangnanStage(options) {
              tail: p.tail + (Math.random() - .5) * .08,
              puff: p.puff };
   }
+  /* 停栖微动作节奏：每只燕子独立随机张望速度/幅度，以及眨眼、鸣叫、轻跳的触发间隔 */
+  function randomMotion() {
+    return {
+      lookSpeed: .45 + Math.random() * .95,
+      lookPhase: Math.random() * 6.283,
+      lookAmp: .12 + Math.random() * .20,
+      blinkCd: 1.5 + Math.random() * 4.5, blink: 0,
+      chirpCd: 2 + Math.random() * 6, chirp: 0,
+      hopCd: 3 + Math.random() * 7, hop: 0
+    };
+  }
+  /* 三端统一的随机停栖时长：每次落定独立随机 6~18 秒，避免齐进齐出 */
+  function randomPerchHold() { return 6 + Math.random() * 12; }
   function buildPerchedSwallows() {
     swallows = [];
-    var n = 6 + Math.floor(Math.random() * 7); /* 6~12 只 */
+    /* 桌面首页按 0.6 密度渲染背景，停栖燕群独立维持 8~15 只，
+       避免受 lowDensity 的 3~6 只上限影响而显得稀疏；Web / 手机端数量不变 */
+    var n = desktop ? 8 + Math.floor(Math.random() * 8)
+      : lowDensity ? 3 + Math.floor(Math.random() * 4) : 6 + Math.floor(Math.random() * 7);
     var gl = heroGlyph();
+    /* 桌面端先为首页卡片 / 搜索框预留 65% 停栖配额，其余与柳枝加权混排 */
+    var uiQuota = desktop ? Math.ceil(n * .65) : 0;
     for (var i = 0; i < n; i++) {
-      var P = pickPerch(gl, swallows);
+      var P = i < uiQuota ? (pickDesktopUiPerch(swallows) || pickPerch(gl, swallows)) : pickPerch(gl, swallows);
       swallows.push({
         perch: P, state: reduced ? 'perched' : 'away',
-        timer: reduced ? 0 : .25 + Math.random() * 3.2,
-        t: 0, dur: 1, u: 0, hold: 4 + Math.random() * 8,
+        timer: reduced ? 0 : desktop ? .15 + Math.random() * 1.4 : .25 + Math.random() * 3.2,
+        t: 0, dur: 1, u: 0, hold: randomPerchHold(),
         sx: 0, sy: 0, cx: 0, cy: 0, ex: 0, ey: 0,
         x: 0, y: 0, face: P.face || 1, ang: 0,
         S: 12 + Math.random() * 4, ph: Math.random() * 6.283,
         flap: 15 + Math.random() * 6, scared: false,
         pose: randomPose(), land: 0,
-        preen: 0, preenCd: 2 + Math.random() * 5
+        preen: 0, preenCd: 2 + Math.random() * 5,
+        motion: randomMotion(), playT: 0, playDur: 0,
+        playCd: 3 + Math.random() * 8, playDir: 0, playPhase: 0, playRole: 0
       });
     }
   }
@@ -1744,17 +1854,27 @@ export function createJiangnanStage(options) {
     ctx.restore();
   }
   /* 停栖家燕：以脚爪 (0,0) 扣住枝/横，短腿贴枝、修长斜立纺锤身（非圆球）。
-     pose 驱动身体倾角/高度/头向/收翼/尾开合/蓬羽，land 为落定瞬间的收翅余动 */
-  function drawPerchedSwallow(ctx, S, t, ph, face, alpha, preen, pose, land) {
+     pose 驱动身体倾角/高度/头向/收翼/尾开合/蓬羽，land 为落定瞬间的收翅余动，
+     actor 提供每只燕子独立的张望 / 眨眼 / 鸣叫 / 轻跳与邻近嬉戏动作 */
+  function drawPerchedSwallow(ctx, S, t, ph, face, alpha, preen, pose, land, actor) {
     if (alpha <= .01) return;
     var P = pose || swallowPoses[0], L = land || 0;
-    ctx.save(); ctx.scale(face, 1);
-    var bob = Math.sin(t * 1.8 + ph) * .30;
-    var look = Math.sin(t * .7 + ph * 1.9) * .16;
-    var flick = Math.sin(t * 2.6 + ph * 3.1) * .09 + preen * .20;
-    var puff = P.puff + preen * .06;
+    var M = actor ? actor.motion : null;
+    var play = actor && actor.playT > 0 ? Math.sin(Math.PI * (1 - actor.playT / actor.playDur)) : 0;
+    var pdir = actor ? actor.playDir : 0, pphase = actor ? actor.playPhase : 0;
+    var chirp = M ? M.chirp : 0, hop = M ? M.hop : 0;
+    var bounce = play * Math.abs(Math.sin(pphase));
+    ctx.save();
+    if (bounce) ctx.translate(pdir * bounce * S * .38, 0); /* 嬉戏时朝同伴轻挪 */
+    ctx.scale(face, 1);
+    var bob = Math.sin(t * 1.8 + ph) * .30 - hop * S * .50 - bounce * S * .48;
+    var look = Math.sin(t * (M ? M.lookSpeed : .7) + (M ? M.lookPhase : ph * 1.9)) * (M ? M.lookAmp : .16)
+      + play * Math.sin(pphase) * .30 - chirp * .18;
+    var flick = Math.sin(t * 2.6 + ph * 3.1) * .09 + preen * .20 + play * Math.sin(pphase * 1.4) * .24;
+    var puff = P.puff + preen * .06 + play * .04;
     var by = -S * (P.lift + L * .10) + bob; /* 身体中心贴枝矮立，腿短 */
-    var wingEnd = P.wing + L * .26, tailLen = P.tail + L * .14;
+    var wingEnd = P.wing + L * .26 + play * (.28 + .30 * Math.sin(pphase * 2)) + hop * .12;
+    var tailLen = P.tail + L * .14;
     var blue = 'rgba(28,42,56,' + alpha.toFixed(3) + ')';
     var blueHi = 'rgba(52,76,94,' + alpha.toFixed(3) + ')';
     var throat = 'rgba(176,86,62,' + alpha.toFixed(3) + ')';
@@ -1812,30 +1932,60 @@ export function createJiangnanStage(options) {
     ctx.strokeStyle = 'rgba(96,124,142,' + (alpha * .42).toFixed(3) + ')'; ctx.lineWidth = .55;
     ctx.beginPath(); ctx.moveTo(S * .16, -S * .12);
     ctx.quadraticCurveTo(-S * .30, -S * .12, -S * (we - .06), S * .14); ctx.stroke();
-    /* 头：以头心为原点随 pose.head 转动（张望/回顾/低头理羽），尖喙亮眼 */
+    /* 头：以头心为原点随 pose.head 转动（张望/回顾/低头理羽/鸣叫/嬉戏歪头），尖喙亮眼 */
     ctx.save(); ctx.translate(S * (.56 - puff * .12), -S * .10);
-    ctx.rotate(P.head + look * .22 + preen * .45); /* 理羽时低头，常态喙平或略收低 */
+    ctx.rotate(P.head + look * .22 + preen * .45 + play * Math.sin(pphase) * .26 - chirp * .30);
     ctx.fillStyle = blue;
     ctx.beginPath(); ctx.ellipse(0, 0, S * .14 * (1 + puff * .2), S * .12 * (1 + puff * .2), -.2, 0, 6.283); ctx.fill();
     ctx.fillStyle = throat;
     ctx.beginPath(); ctx.ellipse(S * .04, S * .05, S * .085, S * .06, -.2, 0, 6.283); ctx.fill();
     ctx.fillStyle = 'rgba(36,38,40,' + alpha.toFixed(3) + ')';
     ctx.beginPath(); ctx.moveTo(S * .12, -S * .02); ctx.lineTo(S * .32, S * .02); ctx.lineTo(S * .12, S * .05); ctx.closePath(); ctx.fill();
+    if (chirp > .08) {
+      ctx.beginPath(); ctx.moveTo(S * .12, S * .05);
+      ctx.lineTo(S * .30, S * .05 + chirp * S * .09); ctx.lineTo(S * .12, S * .08); ctx.closePath(); ctx.fill();
+    }
     ctx.fillStyle = 'rgba(246,244,236,' + alpha.toFixed(3) + ')';
-    ctx.beginPath(); ctx.arc(S * .05, -S * .04, Math.max(.5, S * .032), 0, 6.283); ctx.fill();
+    ctx.beginPath(); ctx.arc(S * .05, -S * .04, Math.max(.3, S * .032 * (1 - (M ? M.blink : 0) * .85)), 0, 6.283); ctx.fill();
     ctx.restore();
     ctx.restore(); ctx.restore();
+  }
+  /* 统一起飞：从当前栖点沿随机弧线直飞另一处栖点，惊飞更快、弧线更高 */
+  function launchFlight(A, next, gl, scared) {
+    var pt = perchXY(next, gl);
+    if (!pt) return false;
+    A.perch = next; A.pose = randomPose();
+    A.sx = A.x; A.sy = A.y;
+    A.cx = (A.sx + pt.x) * .5 + (Math.random() - .5) * Math.min(bw * .32, 170);
+    A.cy = Math.min(A.sy, pt.y) - bh * ((scared ? .16 : .10) + Math.random() * (scared ? .20 : .16));
+    if (Math.random() < .22) A.cy = Math.max(A.sy, pt.y) + bh * (.05 + Math.random() * .08);
+    A.cy = clamp(A.cy, 20, bh - 20);
+    A.u = 0; A.t = 0; A.dur = scared ? (.95 + Math.random() * .55) : (1.35 + Math.random() * .95);
+    A.state = 'arriving'; A.scared = scared; A.playT = 0; A.playCd = 2 + Math.random() * 6;
+    return true;
+  }
+  /* 择一处不同的栖点（卡片 / 树枝 / 搜索框等）直接飞过去，不再统一飞出屏幕再折返 */
+  function startFlightToNext(A, gl, scared) {
+    for (var tries = 0; tries < 12; tries++) {
+      var cand = pickPerch(gl, swallows, A);
+      var pt = perchXY(cand, gl);
+      if (!pt) continue;
+      if (Math.hypot(pt.x - A.x, pt.y - A.y) >= 42 || tries === 11) {
+        return launchFlight(A, cand, gl, scared);
+      }
+    }
+    return false;
   }
   function drawPerchedSwallows(t, dt) {
     if (!swallows.length) return;
     var gl = heroGlyph();
     for (var i = 0; i < swallows.length; i++) {
       var A = swallows[i], P = A.perch, dest = perchXY(P, gl);
-      /* 标题滚出视口：文字栖点失效，立即惊飞改择柳枝 */
-      if (!reduced && P.kind !== 'willow' && gl && !gl.visible) {
-        A.state = 'leaving'; A.t = 0; A.dur = 1.1; A.scared = true;
-        A.sx = A.x; A.sy = A.y; A.ex = -80; A.ey = A.y - 120;
-        A.cx = (A.sx + A.ex) * .5; A.cy = Math.min(A.sy, A.ey) - bh * .08;
+      /* 栖点失效（标题滚出视口 / 桌面卡片移出或移除）：惊飞直择新栖处 */
+      if (!reduced && P.kind !== 'willow' && (A.state === 'perched' || A.state === 'arriving')
+        && ((P.kind === 'ui' && !dest) || (P.kind !== 'ui' && gl && !gl.visible))) {
+        if (!startFlightToNext(A, gl, true)) { A.state = 'away'; A.timer = .4 + Math.random() * .8; }
+        continue;
       }
       if (!reduced) {
         if (A.state === 'away') {
@@ -1862,8 +2012,9 @@ export function createJiangnanStage(options) {
           A.face = vx >= 0 ? 1 : -1;
           A.ang = clamp(Math.atan2(vy, Math.abs(vx) + 1) * .55, -.5, .5);
           if (A.u >= 1) {
-            A.state = 'perched'; A.t = 0; A.hold = 4 + Math.random() * 8;
-            A.land = 1; A.preenCd = 2 + Math.random() * 5; A.ang = 0;
+            A.state = 'perched'; A.t = 0; A.hold = randomPerchHold();
+            A.land = 1; A.preenCd = 2 + Math.random() * 5; A.ang = 0; A.scared = false;
+            A.motion = randomMotion(); A.playT = 0; A.playCd = 2 + Math.random() * 6;
             if (dest) { A.x = dest.x; A.y = dest.y; }
             A.face = A.perch.face || 1;
           }
@@ -1873,42 +2024,54 @@ export function createJiangnanStage(options) {
           A.land = Math.max(0, A.land - dt * 1.6); /* 落定后收翅余动渐消 */
           var bdY = A.y - A.S * A.pose.lift;
           if (Math.hypot(mouseX - A.x, mouseY - bdY) < A.S * 1.9 + 14) {
-            A.state = 'leaving'; A.t = 0; A.dur = 1.25; A.scared = true;
-            A.sx = A.x; A.sy = A.y;
-            var s2 = A.x < bw * .5 ? 1 : -1;
-            A.ex = s2 > 0 ? bw + 80 : -80;
-            A.ey = A.y - bh * (.12 + Math.random() * .22);
-            A.cx = (A.sx + A.ex) * .5; A.cy = Math.min(A.sy, A.ey) - bh * .10;
+            if (!startFlightToNext(A, gl, true)) { A.state = 'away'; A.timer = .6 + Math.random() * 1.2; }
           } else if (A.t >= A.hold) {
-            A.state = 'leaving'; A.t = 0; A.dur = 1.5; A.scared = false;
-            A.sx = A.x; A.sy = A.y;
-            var s3 = Math.random() < .5 ? 1 : -1;
-            A.ex = s3 > 0 ? bw + 80 : -80;
-            A.ey = A.y - bh * (.08 + Math.random() * .18);
-            A.cx = (A.sx + A.ex) * .5; A.cy = Math.min(A.sy, A.ey) - bh * .07;
+            if (!startFlightToNext(A, gl, false)) { A.state = 'away'; A.timer = 1.6 + Math.random() * 3.4; }
           }
+          if (A.state !== 'perched') continue;
           A.preenCd -= dt;
           if (A.preenCd <= 0) { A.preen = 1; A.preenCd = 3 + Math.random() * 6; }
           if (A.preen > 0) A.preen = Math.max(0, A.preen - dt * .8);
-        } else if (A.state === 'leaving') {
-          A.t += dt; A.u = clamp(A.t / A.dur, 0, 1);
-          var f = A.scared ? (1 - Math.pow(1 - A.u, 3)) : (A.u * A.u);
-          A.x = (1 - f) * (1 - f) * A.sx + 2 * (1 - f) * f * A.cx + f * f * A.ex;
-          A.y = (1 - f) * (1 - f) * A.sy + 2 * (1 - f) * f * A.cy + f * f * A.ey;
-          var fvx = 2 * (1 - f) * (A.cx - A.sx) + 2 * f * (A.ex - A.cx);
-          var fvy = 2 * (1 - f) * (A.cy - A.sy) + 2 * f * (A.ey - A.cy);
-          A.face = fvx >= 0 ? 1 : -1;
-          A.ang = clamp(Math.atan2(fvy, Math.abs(fvx) + 1) * .55, -.55, .55);
-          if (A.u >= 1) { A.state = 'away'; A.timer = 1.6 + Math.random() * 3.4; A.scared = false; }
+          var M = A.motion;
+          M.blinkCd -= dt;
+          if (M.blinkCd <= 0) { M.blink = 1; M.blinkCd = 1.8 + Math.random() * 4.5; }
+          M.blink = Math.max(0, M.blink - dt * 7);
+          M.chirpCd -= dt;
+          if (M.chirpCd <= 0) { M.chirp = 1; M.chirpCd = 3 + Math.random() * 7; }
+          M.chirp = Math.max(0, M.chirp - dt * 3.5);
+          M.hopCd -= dt;
+          if (M.hopCd <= 0) { M.hop = 1; M.hopCd = 3.5 + Math.random() * 8; }
+          M.hop = Math.max(0, M.hop - dt * 4);
+          /* 邻近停栖同伴：随机触发一次短暂嬉戏打闹（互相轻跃、扑翼、歪头），带冷却防频繁 */
+          A.playCd = Math.max(0, A.playCd - dt);
+          if (A.playT > 0) {
+            A.playT = Math.max(0, A.playT - dt);
+            A.playPhase = (A.playDur - A.playT) * 9 + A.playRole * Math.PI;
+          } else if (A.playCd <= 0) {
+            for (var j2 = i + 1; j2 < swallows.length; j2++) {
+              var B = swallows[j2];
+              if (B.state !== 'perched' || B.playT > 0 || B.playCd > 0) continue;
+              if (Math.hypot(A.x - B.x, A.y - B.y) < 52) {
+                var pdur = 1.1 + Math.random() * 1.1;
+                A.playT = B.playT = pdur; A.playDur = B.playDur = pdur;
+                A.playCd = B.playCd = 6 + Math.random() * 11;
+                A.playDir = B.x >= A.x ? 1 : -1; B.playDir = -A.playDir;
+                A.playPhase = 0; B.playPhase = 0; A.playRole = 0; B.playRole = 1;
+                break;
+              }
+            }
+          }
         }
       }
       if (reduced && A.state === 'perched' && dest) { A.x = dest.x; A.y = dest.y; }
       if (A.state === 'away') continue;
       var alpha = 1, scale = 1;
-      if (A.state === 'arriving') { alpha = lerp(.42, 1, A.u); scale = lerp(.55, 1, A.u); }
-      else if (A.state === 'leaving') { alpha = lerp(1, .35, A.u); scale = lerp(1, .55, A.u); }
+      /* 仅首次从画外入场时淡入；栖点间直飞保持完整体型 */
+      if (A.state === 'arriving' && (A.sx < -50 || A.sx > bw + 50)) {
+        alpha = lerp(.42, 1, A.u); scale = lerp(.55, 1, A.u);
+      }
       bctx.save(); bctx.translate(A.x, A.y);
-      var wing = .5 + .5 * Math.sin(t * A.flap + A.ph);
+      var wing = .5 + .5 * Math.sin(t * (A.flap + (A.state === 'arriving' && A.scared ? 9 : 0)) + A.ph);
       if (A.state === 'arriving' && A.u > .80) {
         var k = (A.u - .80) / .20;
         bctx.save(); bctx.translate(0, -A.S * A.pose.lift * k);
@@ -1916,7 +2079,7 @@ export function createJiangnanStage(options) {
         bctx.restore();
         drawPerchedSwallow(bctx, A.S, t, A.ph, A.face, alpha * k, 0, A.pose, 1);
       } else if (A.state === 'perched') {
-        drawPerchedSwallow(bctx, A.S, t, A.ph, A.face, alpha, A.preen, A.pose, A.land);
+        drawPerchedSwallow(bctx, A.S, t, A.ph, A.face, alpha, A.preen, A.pose, A.land, A);
       } else {
         drawFlyingSwallow(bctx, A.S * scale, wing, alpha, A.ang, A.face);
       }
@@ -1931,7 +2094,7 @@ export function createJiangnanStage(options) {
   var mw = 0, mh = 0, mdpr = 1;
   function sizeMist() {
     mw = window.innerWidth; mh = window.innerHeight;
-    mdpr = Math.min(window.devicePixelRatio || 1, 2);
+    mdpr = Math.min(window.devicePixelRatio || 1, dprCap);
     miCanvas.width = mw * mdpr; miCanvas.height = mh * mdpr;
     mctx.setTransform(mdpr, 0, 0, mdpr, 0, 0);
   }
@@ -1977,12 +2140,16 @@ export function createJiangnanStage(options) {
   /* =========================================================
      8. 主循环 + 连续柔和阵风模型
      ========================================================= */
-  var loopId = 0, lastT = 0, gust = 0;
+  var loopId = 0, lastT = 0, gust = 0, desktopRefreshT = 0;
   function loop(t) {
-    if (reduced || document.hidden) { loopId = 0; return; }
+    if (disposed || reduced || document.hidden) { loopId = 0; return; }
     var dt = lastT ? Math.min((t - lastT) / 1000, .05) : .016;
     lastT = t;
     var ts = t / 1000;
+    if (desktop) {
+      desktopRefreshT += dt;
+      if (desktopRefreshT >= 2) { desktopRefreshT = 0; refreshDesktopAnchors(); }
+    }
     ptx += (ptrX - ptx) * Math.min(1, dt * 4);
     sp += (scrollP - sp) * Math.min(1, dt * 6);
     /* 连续柔和阵风：多频正弦叠加，平滑无跳变，杜绝柳丝摆动的顿挫感 */
@@ -2000,9 +2167,10 @@ export function createJiangnanStage(options) {
     loopId = window.requestAnimationFrame(loop);
   }
   function startLoop() {
-    if (!reduced && !loopId) { lastT = 0; loopId = window.requestAnimationFrame(loop); }
+    if (!disposed && !reduced && !loopId) { lastT = 0; loopId = window.requestAnimationFrame(loop); }
   }
   function drawStatic() {
+    if (disposed) return;
     drawFar(0, sp); drawTown(0, 0, sp); drawWater(0, 0, sp);
     drawFlora(0, 0, 0, sp); drawBirds(0, 0, sp); drawPerchedSwallows(0, 0); drawMist(0, sp);
   }
@@ -2011,10 +2179,13 @@ export function createJiangnanStage(options) {
      9. 滚动驱动：色带 / 烟雨浓度 / 暮色灯火 / 导航高亮
      ========================================================= */
   function update() {
-    var sections = $$('.lf-chapter');
+    if (disposed) return;
+    var metrics = getChapterMetrics(root);
+    var sections = getChapters(root);
     var vh = viewHeight();
-    var c = chapterFloat(sections, scrollTop(), vh);
+    var c = chapterFloat(metrics, scrollTop(), vh);
     setPalette(c);
+    measureHeroGlyph(); /* 标题屏幕位置随滚动刷新，字形带保持缓存 */
     var maxScroll = Math.max(1, scrollHeight() - vh);
     scrollP = clamp(scrollTop() / maxScroll, 0, 1);
     if (reduced) { sp = scrollP; drawStatic(); }
@@ -2025,52 +2196,106 @@ export function createJiangnanStage(options) {
   var onScroll = function () {
     if (!ticking) {
       ticking = true;
-      tickingRaf = window.requestAnimationFrame(function () { ticking = false; tickingRaf = 0; update(); });
+      tickingRaf = window.requestAnimationFrame(function () {
+        ticking = false; tickingRaf = 0;
+        refreshDesktopAnchors();
+        update();
+      });
     }
   };
 
 
   /* 尺寸变化与可见性 */
   function rebuildAll() {
+    if (disposed) return;
+    measureHeroGlyph();
     sizeFar(); sizeTown(); sizeWater(); sizeFlora(); sizeBirds(); sizeMist();
     update();
-    if (reduced) drawStatic();
   }
   var rzTimer = 0;
   var onResize = function () { clearTimeout(rzTimer); rzTimer = setTimeout(rebuildAll, 150); };
   var onVisibility = function () { if (!document.hidden) startLoop(); };
+  var onReducedChange = function (e) {
+    if (disposed) return;
+    reduced = e.matches;
+    if (reduced) {
+      if (loopId) { window.cancelAnimationFrame(loopId); loopId = 0; }
+      drawStatic();
+    } else startLoop();
+  };
 
 
   var onLoad = function () {
-    update();
     /* 字体就绪后字形变化：清空笔画检测缓存并重建停落燕群，保证脚爪贴合横笔画 */
     if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(function () { glyphCache = null; buildPerchedSwallows(); if (reduced) drawStatic(); });
+      document.fonts.ready.then(function () {
+        if (disposed) return;
+        glyphCache = null;
+        measureHeroGlyph();
+        measureDesktopAnchors();
+        buildPerchedSwallows();
+        if (reduced) drawStatic();
+      });
     }
   };
   rebuildAll();
   startLoop();
   if (document.readyState === 'complete') onLoad();
   else window.addEventListener('load', onLoad);
-  (scroller || window).addEventListener('scroll', onScroll, { passive: true });
+  /* 桌面端滚动发生在 <main> 内且不冒泡到 window，需捕获阶段监听 */
+  window.addEventListener('scroll', onScroll, { passive: true, capture: true });
   window.addEventListener('pointermove', onPointerMove, { passive: true });
   window.addEventListener('pointerleave', onPointerLeave);
   window.addEventListener('resize', onResize);
   document.addEventListener('visibilitychange', onVisibility);
+  reducedMQ.addEventListener('change', onReducedChange);
+  /* 桌面端首页卡片增删 / 重排时刷新 UI 栖点缓存 */
+  var cardObserver = null;
+  if (desktop && typeof MutationObserver !== 'undefined') {
+    var grid = document.querySelector('.home-mixed-grid');
+    if (grid) {
+      var isCardNode = function (node) {
+        return node instanceof Element
+          && (node.matches(DESKTOP_UI_SELECTOR) || Boolean(node.querySelector(DESKTOP_UI_SELECTOR)));
+      };
+      cardObserver = new MutationObserver(function (records) {
+        for (var i = 0; i < records.length; i++) {
+          var rec = records[i];
+          if (Array.prototype.some.call(rec.addedNodes, isCardNode)
+            || Array.prototype.some.call(rec.removedNodes, isCardNode)) {
+            refreshDesktopAnchors();
+            if (reduced) drawStatic();
+            return;
+          }
+        }
+      });
+      cardObserver.observe(grid, { childList: true, subtree: true });
+    }
+  }
 
   return function () {
+    disposed = true;
     if (loopId) window.cancelAnimationFrame(loopId);
     if (tickingRaf) window.cancelAnimationFrame(tickingRaf);
     window.clearTimeout(rzTimer);
     window.removeEventListener('load', onLoad);
-    (scroller || window).removeEventListener('scroll', onScroll);
+    window.removeEventListener('scroll', onScroll, true);
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerleave', onPointerLeave);
     window.removeEventListener('resize', onResize);
     document.removeEventListener('visibilitychange', onVisibility);
+    reducedMQ.removeEventListener('change', onReducedChange);
+    if (cardObserver) cardObserver.disconnect();
+    desktopAnchorMap.clear();
+    [faCanvas, toCanvas, waCanvas, flCanvas, miCanvas, biCanvas].forEach(function (cv) {
+      cv.width = 0; cv.height = 0;
+    });
     farCaches = [];
     townCache = null;
     reflectCache = null;
+    glyphCache = null;
+    glyphLayout = null;
+    swallows = [];
     clearStageVars(root);
   };
 }

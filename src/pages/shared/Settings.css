@@ -22,3 +22,45 @@
 .theme-option-gradient {
   background: linear-gradient(to top, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0) 60%);
 }
+
+/* 场景主题卡：色值全部取自 sceneThemes.css 的 --lf-*，不复制第二份色板 */
+.theme-scene-card__bg {
+  background:
+    radial-gradient(90% 70% at 72% 24%, color-mix(in srgb, var(--lf-glow-soft) 38%, transparent), transparent 70%),
+    linear-gradient(180deg, var(--lf-sky-1) 0%, var(--lf-sky-2) 52%, var(--lf-sky-3) 100%);
+}
+
+.theme-scene-card__glyph {
+  position: absolute;
+  left: 50%;
+  top: calc(50% - 12px);
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  pointer-events: none;
+}
+
+.theme-scene-card__glyph svg,
+.theme-scene-card__glyph svg * {
+  animation-play-state: paused !important;
+}
+
+.theme-scene-card .theme-option-gradient {
+  background: linear-gradient(to top, color-mix(in srgb, var(--lf-glass-strong) 82%, transparent) 0%, transparent 62%);
+}
+
+.theme-scene-card .theme-option-label {
+  color: var(--lf-ink);
+}
+
+.theme-scene-card.theme-option-selected {
+  outline: 1px solid var(--lf-glow);
+  outline-offset: -1px;
+}
+
+/* 场景模式下 html.dark 随场景明暗变化，基础卡底部为深色渐变，统一白字保证浅色场景可读 */
+:root[data-scene-mode="active"] .theme-option-bg .theme-option-label {
+  color: #fff;
+}

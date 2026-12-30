@@ -1,10 +1,12 @@
 import React, { useEffect, useRef } from 'react';
-import { clamp, mulberry32, chapterFloat, getChapters, getScroller, getSceneRoot, setSkyVars, clearStageVars, type SkyStops, type HazeStops } from '../stageUtils';
+import { clamp, smoothstep, mulberry32, chapterFloat, getChapterMetrics, getScroller, getSceneRoot, setSkyVars, clearStageVars, warmthAt, type SkyStops, type HazeStops } from '../stageUtils';
 import './DaybreakStage.css';
 
 interface DaybreakStageProps {
   /** 仅当整数章节变化时回调，供章节导航 aria-current 使用 */
   onActiveChapterChange?: (active: number) => void;
+  /** 移动端降档系数（<1 时缩减 canvas 粒子数与 DPR 上限） */
+  densityScale?: number;
 }
 
 interface RidgeConfig {
@@ -200,6 +202,40 @@ function bakePuffSprite(seed: number, tint: [number, number, number]): HTMLCanva
   return c;
 }
 
+/* 模块级缓存：当前章节浮点进度供画布直接派生暖度，避免每帧 getComputedStyle 回读；零阵风力复用 */
+let curC = 0;
+const ZERO_GUST = { x: 0, y: 0, thin: 0 };
+
+/* 30 张 FBM 云贴图模块级缓存：key 含视口宽度档位/种子/色调，跨 StrictMode 双挂载与切主题复用 */
+const PUFF_TINTS: Array<[number, number, number]> = [
+  [196, 192, 218],
+  [255, 253, 249],
+  [150, 146, 176],
+];
+const puffSpriteCache = new Map<string, HTMLCanvasElement>();
+const puffSpriteSets = new Map<string, PuffSprites[]>();
+const puffTier = (w: number) => (w < 700 ? 'sm' : 'lg');
+function getPuffSpriteSets(tier: string): PuffSprites[] {
+  const cached = puffSpriteSets.get(tier);
+  if (cached) return cached;
+  const list: PuffSprites[] = [];
+  for (let i = 0; i < 10; i++) {
+    const seed = i * 3 + 1;
+    const get = (tint: [number, number, number]) => {
+      const key = `${tier}|128|${seed}|${tint.join(',')}`;
+      let c = puffSpriteCache.get(key);
+      if (!c) {
+        c = bakePuffSprite(seed, tint);
+        puffSpriteCache.set(key, c);
+      }
+      return c;
+    };
+    list.push({ cool: get(PUFF_TINTS[0]), warm: get(PUFF_TINTS[1]), shade: get(PUFF_TINTS[2]) });
+  }
+  puffSpriteSets.set(tier, list);
+  return list;
+}
+
 function ridgePath(W: number, H: number, L: RidgeConfig, rnd: () => number): string {
   const ph = L.seed * 1.37 + rnd() * .6;
   const steps = 56;
@@ -264,7 +300,7 @@ function buildStars(stage: HTMLElement): void {
   });
 }
 
-const DaybreakStage: React.FC<DaybreakStageProps> = ({ onActiveChapterChange }) => {
+const DaybreakStage: React.FC<DaybreakStageProps> = ({ onActiveChapterChange, densityScale = 1 }) => {
   const stageRef = useRef<HTMLDivElement>(null);
   const callbackRef = useRef(onActiveChapterChange);
   callbackRef.current = onActiveChapterChange;
@@ -279,7 +315,11 @@ const DaybreakStage: React.FC<DaybreakStageProps> = ({ onActiveChapterChange }) 
     const scroller = getScroller(stage);
     const heroInner = root.querySelector<HTMLElement>('.lf-hero__inner');
     const layerEls = RIDGES.map((L) => ({ el: document.getElementById(L.id), L }));
-    const scenes = Array.from(stage.querySelectorAll<HTMLElement>('.ld-scene'));
+    const scenes = Array.from(stage.querySelectorAll<HTMLElement>('.ld-scene')).map((el) => ({
+      el,
+      ch: Number(el.getAttribute('data-ch')),
+      active: false,
+    }));
     const sunWrap = stage.querySelector<HTMLElement>('.ld-sun-wrap');
     const birdsEl = stage.querySelector<HTMLElement>('.ld-birds');
     const summitEl = stage.querySelector<HTMLElement>('.ld-summit');
@@ -297,6 +337,9 @@ const DaybreakStage: React.FC<DaybreakStageProps> = ({ onActiveChapterChange }) 
     if (!cfCanvas || !hfCanvas || !mtCanvas || !bdCanvas || !moteCanvas ||
         !cfCtx || !hfCtx || !mtCtx || !bdCtx || !moteCtx) return;
 
+    const particleScale = densityScale < 1 ? clamp(densityScale, .35, 1) : 1;
+    const dprCap = densityScale < 1 ? 1.5 : 2;
+    const maxMeteors = densityScale < 1 ? 2 : 3;
     let cfW = 0, cfH = 0, cfDpr = 1;
     let mtW = 0, mtH = 0, mtDpr = 1;
     let bdW = 0, bdH = 0, bdDpr = 1;
@@ -304,36 +347,32 @@ const DaybreakStage: React.FC<DaybreakStageProps> = ({ onActiveChapterChange }) 
     let puffs: Puff[] = [];
     let frontPuffs: FrontPuff[] = [];
     let gusts: Gust[] = [];
-    const sprites: PuffSprites[] = [];
+    let sprites: PuffSprites[] = [];
     let meteors: Meteor[] = [];
     let mtNext = 0;
+    let mtDirty = false;
+    let meteorRnd = mulberry32(733);
     let flock: Bird[] = [];
+    let birdRnd = mulberry32(419);
     let motes: Mote[] = [];
     let curAp = 0;
-    let curC = 0;
     let lastSky = '';
     let lastActive = -1;
+    let lastHfOpacity = '';
     let rafId = 0;
+    let deferredId = 0;
     let loopId = 0;
     let ticking = false;
     let lastT = 0;
     let resizeTimer = 0;
+    let disposed = false;
 
     const scrollTop = () => (scroller ? scroller.scrollTop : window.scrollY);
     const viewHeight = () => (scroller ? scroller.clientHeight : window.innerHeight);
     const scrollTotal = () => (scroller ? scroller.scrollHeight : document.documentElement.scrollHeight);
-    const warmth = () => parseFloat(getComputedStyle(root).getPropertyValue('--lf-warmth')) || 0;
 
     const initSprites = () => {
-      if (sprites.length) return;
-      for (let i = 0; i < 10; i++) {
-        const seed = i * 3 + 1;
-        sprites.push({
-          cool: bakePuffSprite(seed, [196, 192, 218]),
-          warm: bakePuffSprite(seed, [255, 253, 249]),
-          shade: bakePuffSprite(seed, [150, 146, 176]),
-        });
-      }
+      sprites = getPuffSpriteSets(puffTier(window.innerWidth));
     };
 
     const spawnPuff = (pre: boolean): Puff => {
@@ -370,11 +409,11 @@ const DaybreakStage: React.FC<DaybreakStageProps> = ({ onActiveChapterChange }) 
       hfCanvas.style.height = `${cfH}px`;
       hfCtx.setTransform(cfDpr, 0, 0, cfDpr, 0, 0);
       initSprites();
-      const n = cfW < 700 ? 54 : 118;
+      const n = Math.max(1, Math.round((cfW < 700 ? 54 : 118) * particleScale));
       puffs = [];
       for (let i = 0; i < n; i++) puffs.push(spawnPuff(true));
       frontPuffs = [];
-      const fn = cfW < 700 ? 5 : 9;
+      const fn = Math.max(1, Math.round((cfW < 700 ? 5 : 9) * particleScale));
       const hr = heroInner?.getBoundingClientRect();
       const bandTop = hr ? hr.top + hr.height * .14 : cfH * .22;
       const bandH = hr ? hr.height * .48 : cfH * .40;
@@ -394,6 +433,7 @@ const DaybreakStage: React.FC<DaybreakStageProps> = ({ onActiveChapterChange }) 
         });
       }
       gusts = [];
+      lastHfOpacity = '';
     };
 
     const addDissolve = (x: number, y: number, r: number, strength: number) => {
@@ -403,6 +443,7 @@ const DaybreakStage: React.FC<DaybreakStageProps> = ({ onActiveChapterChange }) 
     };
 
     const gustForce = (x: number, y: number) => {
+      if (!gusts.length) return ZERO_GUST;
       let gx = 0, gy = 0, thin = 0;
       for (const G of gusts) {
         const prog = clamp(G.spent / G.dur, 0, 1);
@@ -444,9 +485,9 @@ const DaybreakStage: React.FC<DaybreakStageProps> = ({ onActiveChapterChange }) 
     };
 
     const drawCloudfield = (t: number, dt: number, ap: number) => {
+      if (!cfW) return;
       cfCtx.clearRect(0, 0, cfW, cfH);
-      hfCtx.clearRect(0, 0, cfW, cfH);
-      const wm = warmth();
+      const wm = warmthAt(curC, SKY.length);
       const density = 1 - ap * .22;
       cfCtx.globalCompositeOperation = 'source-over';
       for (let i = 0; i < puffs.length; i++) {
@@ -470,8 +511,14 @@ const DaybreakStage: React.FC<DaybreakStageProps> = ({ onActiveChapterChange }) 
 
       /* 前景云雾：只聚焦序章，飘过「晨曦」文字形成遮挡层次，可被拨散 */
       const foreFocus = clamp(1 - curC / 1.05, 0, 1);
-      hfCanvas.style.opacity = foreFocus.toFixed(3);
-      if (foreFocus > .002) {
+      const foreVisible = foreFocus > .002;
+      const foreStr = foreVisible ? foreFocus.toFixed(3) : '0';
+      if (foreStr !== lastHfOpacity) {
+        hfCanvas.style.opacity = foreStr;
+        lastHfOpacity = foreStr;
+      }
+      if (foreVisible) {
+        hfCtx.clearRect(0, 0, cfW, cfH);
         for (const Q of frontPuffs) {
           if (!reduced) {
             Q.x += Q.vx * dt;
@@ -496,15 +543,17 @@ const DaybreakStage: React.FC<DaybreakStageProps> = ({ onActiveChapterChange }) 
     const sizeMeteors = () => {
       mtW = window.innerWidth;
       mtH = window.innerHeight;
-      mtDpr = Math.min(window.devicePixelRatio || 1, 2);
+      mtDpr = Math.min(window.devicePixelRatio || 1, dprCap);
       mtCanvas.width = mtW * mtDpr;
       mtCanvas.height = mtH * mtDpr;
       mtCtx.setTransform(mtDpr, 0, 0, mtDpr, 0, 0);
       meteors = [];
+      meteorRnd = mulberry32(733);
       mtNext = .35 + Math.random() * .6;
+      mtDirty = false;
     };
     const spawnMeteor = () => {
-      const r = Math.random;
+      const r = meteorRnd;
       const long = r() < .4;
       const x = mtW * (long ? .55 + r() * .43 : .34 + r() * .62);
       const y = mtH * (long ? .01 + r() * .15 : .02 + r() * .28);
@@ -524,10 +573,14 @@ const DaybreakStage: React.FC<DaybreakStageProps> = ({ onActiveChapterChange }) 
       });
     };
     const drawMeteors = (dt: number) => {
+      if (!mtW || reduced || curC > 1.1) {
+        if (mtDirty) { mtCtx.clearRect(0, 0, mtW, mtH); mtDirty = false; }
+        return;
+      }
+      mtDirty = true;
       mtCtx.clearRect(0, 0, mtW, mtH);
-      if (reduced || curC > 1.1) return;
       mtNext -= dt;
-      if (mtNext <= 0 && meteors.length < 3) {
+      if (mtNext <= 0 && meteors.length < maxMeteors) {
         spawnMeteor();
         mtNext = .55 + Math.random() * 1.9;
       }
@@ -611,12 +664,13 @@ const DaybreakStage: React.FC<DaybreakStageProps> = ({ onActiveChapterChange }) 
     const sizeBirds = () => {
       bdW = window.innerWidth;
       bdH = window.innerHeight;
-      bdDpr = Math.min(window.devicePixelRatio || 1, 2);
+      bdDpr = Math.min(window.devicePixelRatio || 1, dprCap);
       bdCanvas.width = bdW * bdDpr;
       bdCanvas.height = bdH * bdDpr;
       bdCtx.setTransform(bdDpr, 0, 0, bdDpr, 0, 0);
-      const rnd = mulberry32(419);
-      const n = bdW < 700 ? 6 : 10;
+      birdRnd = mulberry32(419);
+      const rnd = birdRnd;
+      const n = Math.max(1, Math.round((bdW < 700 ? 6 : 10) * particleScale));
       flock = [];
       for (let i = 0; i < n; i++) {
         const b = {} as Bird;
@@ -664,6 +718,7 @@ const DaybreakStage: React.FC<DaybreakStageProps> = ({ onActiveChapterChange }) 
       bdCtx.restore();
     };
     const drawBirds = (t: number, dt: number) => {
+      if (!bdW || (birdsEl && parseFloat(birdsEl.style.opacity) === 0)) return;
       bdCtx.clearRect(0, 0, bdW, bdH);
       const ts = t / 1000;
       if (reduced) {
@@ -672,7 +727,7 @@ const DaybreakStage: React.FC<DaybreakStageProps> = ({ onActiveChapterChange }) 
       }
       for (const b of flock) {
         b.prog += dt / b.dur;
-        if (b.prog >= 1) initBird(b, Math.random, false);
+        if (b.prog >= 1) initBird(b, birdRnd, false);
         placeBird(b);
         drawBird(b, ts);
       }
@@ -682,12 +737,12 @@ const DaybreakStage: React.FC<DaybreakStageProps> = ({ onActiveChapterChange }) 
     const sizeMotes = () => {
       mw = window.innerWidth;
       mh = window.innerHeight;
-      mdpr = Math.min(window.devicePixelRatio || 1, 2);
+      mdpr = Math.min(window.devicePixelRatio || 1, dprCap);
       moteCanvas.width = mw * mdpr;
       moteCanvas.height = mh * mdpr;
       moteCtx.setTransform(mdpr, 0, 0, mdpr, 0, 0);
       const rnd = mulberry32(307);
-      const n = mw < 700 ? 34 : 68;
+      const n = Math.max(1, Math.round((mw < 700 ? 34 : 68) * particleScale));
       motes = [];
       for (let i = 0; i < n; i++) {
         motes.push({
@@ -702,8 +757,9 @@ const DaybreakStage: React.FC<DaybreakStageProps> = ({ onActiveChapterChange }) 
       }
     };
     const drawMotes = (t: number, dt: number) => {
+      if (!mw) return;
       moteCtx.clearRect(0, 0, mw, mh);
-      const alpha = .18 + .62 * warmth();
+      const alpha = .18 + .62 * warmthAt(curC, SKY.length);
       for (const m of motes) {
         if (!reduced) {
           m.y += m.vy * dt;
@@ -721,54 +777,65 @@ const DaybreakStage: React.FC<DaybreakStageProps> = ({ onActiveChapterChange }) 
     };
 
     const update = () => {
-      const sections = getChapters(root);
+      /* 集中读：章节几何来自缓存，滚动与视口尺寸一次读取 */
+      const metrics = getChapterMetrics(root);
+      const sections = metrics.sections;
       const y = scrollTop();
       const vh = viewHeight();
       const max = Math.max(1, scrollTotal() - vh);
+
+      /* 计算 */
       const p = clamp(y / max, 0, 1);
-      const c = chapterFloat(sections, y, vh);
+      const c = chapterFloat(metrics, y, vh);
       const cp = clamp(c / 4, 0, 1);
-      const ap = cp * cp * (3 - 2 * cp);
+      const ap = smoothstep(cp);
       curAp = ap;
       curC = c;
 
-      lastSky = setSkyVars(root, c, SKY, HAZE, .68, lastSky, { starsMode: 'fade', warmth: true });
-
-      if (!reduced) {
-        for (const { el, L } of layerEls) {
-          if (!el) continue;
-          el.style.transform = `translate3d(0,${(-p * L.travel).toFixed(2)}vh,0) scale(${(1 + p * L.zoom).toFixed(4)})`;
-        }
-        if (sunWrap) {
-          const sunY = 22 - 70 * ap;
-          sunWrap.style.transform = `translate(-50%,-50%) translate3d(0,${sunY.toFixed(2)}vh,0)`;
-          sunWrap.style.opacity = (.52 + .48 * Math.pow(ap, .6)).toFixed(3);
-        }
-        if (birdsEl) birdsEl.style.opacity = clamp((c - 1.3) / 1.0, 0, 1).toFixed(3);
-      } else if (sunWrap) {
-        sunWrap.style.transform = 'translate(-50%,-50%) translate3d(0,-14vh,0)';
-        sunWrap.style.opacity = '1';
-        if (birdsEl) birdsEl.style.opacity = '1';
-      }
+      const ridgeTransforms = !reduced
+        ? layerEls.map(({ L }) => `translate3d(0,${(-p * L.travel).toFixed(2)}vh,0) scale(${(1 + p * L.zoom).toFixed(4)})`)
+        : null;
+      const sunTransform = reduced
+        ? 'translate(-50%,-50%) translate3d(0,-14vh,0)'
+        : `translate(-50%,-50%) translate3d(0,${(22 - 70 * ap).toFixed(2)}vh,0)`;
+      const sunOpacity = reduced ? '1' : (.52 + .48 * Math.pow(ap, .6)).toFixed(3);
+      const birdsOpacity = reduced ? '1' : clamp((c - 1.3) / 1.0, 0, 1).toFixed(3);
 
       /* 终章山巅岩景：仅在终章屏显现，随滚动自下而上视差升入 */
-      if (summitEl) {
-        const w4 = clamp(1 - Math.abs(c - 4) / .7, 0, 1);
-        summitEl.style.opacity = (w4 * w4 * (3 - 2 * w4)).toFixed(3);
-        if (!reduced && sections[4]) {
-          const ch4 = sections[4];
-          const pp = clamp((y + vh - ch4.offsetTop) / (vh + ch4.offsetHeight), 0, 1);
-          summitEl.style.transform = `translate3d(0,${((1 - pp) * 12 - 1).toFixed(2)}vh,0) scale(${(.93 + .07 * pp).toFixed(4)})`;
-        }
+      const summitOpacity = smoothstep(clamp(1 - Math.abs(c - 4) / .7, 0, 1)).toFixed(3);
+      let summitTransform = '';
+      if (summitEl && !reduced && sections[4]) {
+        const pp = clamp((y + vh - metrics.tops[4]) / (vh + metrics.heights[4]), 0, 1);
+        summitTransform = `translate3d(0,${((1 - pp) * 12 - 1).toFixed(2)}vh,0) scale(${(.93 + .07 * pp).toFixed(4)})`;
       }
-
-      for (const sc of scenes) {
-        const sd = c - Number(sc.getAttribute('data-ch'));
-        const sw = clamp(1 - Math.abs(sd) / .85, 0, 1);
-        sc.style.opacity = (sw * sw * (3 - 2 * sw)).toFixed(3);
-      }
-
+      const sceneStates = scenes.map(({ ch }) => {
+        const sw = clamp(1 - Math.abs(c - ch) / .85, 0, 1);
+        return { opacity: smoothstep(sw).toFixed(3), active: sw > .002 };
+      });
       const active = clamp(Math.round(c), 0, Math.max(0, sections.length - 1));
+
+      /* 集中写 */
+      lastSky = setSkyVars(root, c, SKY, HAZE, .68, lastSky, { starsMode: 'fade', warmth: true });
+      if (ridgeTransforms) {
+        layerEls.forEach(({ el }, i) => { if (el) el.style.transform = ridgeTransforms[i]; });
+      }
+      if (sunWrap) {
+        sunWrap.style.transform = sunTransform;
+        sunWrap.style.opacity = sunOpacity;
+      }
+      if (birdsEl) birdsEl.style.opacity = birdsOpacity;
+      if (summitEl) {
+        summitEl.style.opacity = summitOpacity;
+        if (summitTransform) summitEl.style.transform = summitTransform;
+      }
+      scenes.forEach((sc, i) => {
+        const st = sceneStates[i];
+        sc.el.style.opacity = st.opacity;
+        if (st.active !== sc.active) {
+          sc.active = st.active;
+          sc.el.classList.toggle('is-active', st.active);
+        }
+      });
       if (active !== lastActive) {
         lastActive = active;
         callbackRef.current?.(active);
@@ -803,18 +870,34 @@ const DaybreakStage: React.FC<DaybreakStageProps> = ({ onActiveChapterChange }) 
       });
     };
 
-    const rebuildAll = () => {
-      RIDGES.forEach(buildRidge);
-      buildStars(stage);
+    const cancelDeferred = () => {
+      if (deferredId) window.cancelAnimationFrame(deferredId);
+      deferredId = 0;
+    };
+    const finishBuild = () => {
       sizeCloudfield();
       sizeMeteors();
       sizeBirds();
       sizeMotes();
-      update();
       if (reduced) {
         drawMotes(0, 0);
         drawBirds(0, 0);
         drawCloudfield(0, 0, .45);
+      }
+    };
+    const rebuildAll = () => {
+      cancelDeferred();
+      RIDGES.forEach(buildRidge);
+      buildStars(stage);
+      update(); /* 静态首帧：天幕、山脊与场景先出 */
+      if (puffSpriteSets.has(puffTier(window.innerWidth))) {
+        finishBuild(); /* 贴图已缓存，直接补齐粒子 */
+      } else {
+        deferredId = window.requestAnimationFrame(() => {
+          deferredId = 0;
+          if (disposed) return;
+          finishBuild();
+        });
       }
     };
     const onResize = () => {
@@ -828,6 +911,8 @@ const DaybreakStage: React.FC<DaybreakStageProps> = ({ onActiveChapterChange }) 
         layerEls.forEach((o) => { if (o.el) o.el.style.transform = ''; });
         if (summitEl) summitEl.style.transform = '';
         update();
+        mtCtx.clearRect(0, 0, mtW, mtH);
+        mtDirty = false;
         drawMotes(0, 0);
         drawBirds(0, 0);
         drawCloudfield(0, 0, .45);
@@ -865,7 +950,9 @@ const DaybreakStage: React.FC<DaybreakStageProps> = ({ onActiveChapterChange }) 
     reducedMQ.addEventListener?.('change', onMotionChange);
 
     return () => {
+      disposed = true;
       window.clearTimeout(resizeTimer);
+      cancelDeferred();
       if (rafId) window.cancelAnimationFrame(rafId);
       stopLoop();
       (scroller ?? window).removeEventListener('scroll', request);
@@ -876,7 +963,7 @@ const DaybreakStage: React.FC<DaybreakStageProps> = ({ onActiveChapterChange }) 
       reducedMQ.removeEventListener?.('change', onMotionChange);
       clearStageVars(root);
     };
-  }, []);
+  }, [densityScale]);
 
   const orbStyle = (orb: typeof ORBS[number]) => ({
     ['--orb-x' as string]: orb.x,
