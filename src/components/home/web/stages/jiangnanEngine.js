@@ -350,7 +350,7 @@ export function createJiangnanStage(options) {
     var bx = tw * .74, bw = tw * .21, by = bankY;
     var cx = bx + bw * .5, archR = bw * .30, archCy = by + th * .006;
     var footY = by + th * .018;
-    var deckEnd = by - th * .014, crownY = by - th * .104;
+    var crownY = by - th * .104;
     var deckCtrl = 2 * crownY - footY; /* 桥面二次贝塞尔控制点：两端落 footY、中央达 crownY */
     var railH = 13, railCtrl = deckCtrl - railH;
     /* 桥洞内景：透过拱洞的天光水色，顶部受桥腹遮阴，与水中倒影合成一轮水月 */
@@ -512,7 +512,7 @@ export function createJiangnanStage(options) {
      4. 枕水层：碧波水纹 + 雨落涟漪 + 乌篷船摇橹 + 锦鲤（借鉴 inkpond 水波与 ink.boat）
      ========================================================= */
   var waCanvas = $('.jn-water'), wctx = waCanvas.getContext('2d');
-  var ww = 0, wh = 0, wdpr = 1, ripples = [], boats = [], kois = [], waterLines = [];
+  var ww = 0, wh = 0, wdpr = 1, ripples = [], boats = [], kois = [], schools = [], waterLines = [];
   function addRipple(x, y, strength) {
     if (ripples.length > (lowDensity ? 32 : 64)) ripples.shift();
     ripples.push({ x: x, y: y, r: 1.5, life: 1, s: strength || 1 });
@@ -531,24 +531,71 @@ export function createJiangnanStage(options) {
       scale: i === 0 ? 1.0 : .72,
       dir: i === 0 ? 1 : -1,
       speed: (i === 0 ? 9 : 7) * (ww / 1440 + .4),
-      ph: rnd() * 6.283, oarPh: rnd() * 6.283
+      ph: rnd() * 6.283, oarPh: rnd() * 6.283,
+      pushVel: 0, rock: 0, rockVel: 0, oarBoost: 0, rippleCd: 0
     });
     kois = [];
     var kcols = [[212,92,66], [238,164,96], [242,236,224], [196,74,62]];
-    for (i = 0; i < (lowDensity ? 2 : 4); i++) {
-      var depth = (.34 + rnd() * .46), cruise = 9 + rnd() * 8;
+    var koiCount = Math.round((6 + Math.floor(rnd() * 7)) * (lowDensity ? .5 : 1));
+    for (i = 0; i < koiCount; i++) {
+      var depth = (.24 + rnd() * .58), cruise = 8 + rnd() * 8;
       kois.push({
         x: rnd() * ww, y: depth * (wh - bankY),
-        size: (10 + rnd() * 7) * (ww / 1440 + .5),
+        size: (9 + rnd() * 7) * (ww / 1440 + .5),
         col: kcols[i % kcols.length],
-        /* 连续航向角 + 随机行为：cruise 安静巡游 / dart 受惊急窜 / turn 平滑转向，绝不镜像翻转图案 */
+        /* 连续航向角 + 随机行为：cruise 巡游 / dart 急窜 / turn 转向 / dive 潜入深水渐隐 / gone 待重新游入 */
         heading: rnd() * 6.283, targetH: rnd() * 6.283,
-        sp: cruise, cruiseSp: cruise, dartSp: 36 + rnd() * 30,
+        sp: cruise, cruiseSp: cruise, dartSp: 34 + rnd() * 28,
         state: 'cruise', timer: .8 + rnd() * 3.2,
-        ph: rnd() * 6.283, wanderPh: rnd() * 6.283, rippleCd: 0
+        ph: rnd() * 6.283, wanderPh: rnd() * 6.283, rippleCd: 0,
+        alpha: 1, diveT: 0
+      });
+    }
+    /* 随机数量的小鱼群：成群巡游、受惊散开后回聚 */
+    schools = [];
+    var scCount = Math.round((2 + Math.floor(rnd() * 3)) * (lowDensity ? .6 : 1));
+    for (i = 0; i < scCount; i++) {
+      var fishN = 4 + Math.floor(rnd() * 6);
+      if (lowDensity) fishN = Math.max(3, Math.round(fishN * .65));
+      var members = [];
+      for (var m = 0; m < fishN; m++) members.push({
+        ox: (rnd() - .5) * 54, oy: (rnd() - .5) * 26,
+        sx: 0, sy: 0, ph: rnd() * 6.283,
+        size: (3.0 + rnd() * 2.2) * (ww / 1440 + .55), shade: rnd()
+      });
+      var baseSp = 14 + rnd() * 10;
+      schools.push({
+        x: rnd() * ww, y: (.18 + rnd() * .52) * Math.max(1, wh - bankY),
+        heading: rnd() * 6.283, targetH: rnd() * 6.283,
+        sp: baseSp, baseSp: baseSp, timer: 1.2 + rnd() * 2.4,
+        ph: rnd() * 6.283, alarm: 0, rippleCd: 0, members: members
       });
     }
     ripples = [];
+  }
+  /* 锦鲤重新入场：随机从画面外游入，或从荷叶下方钻出，带入水涟漪与渐显 */
+  function spawnKoi(K, top) {
+    var rnd = Math.random, span = Math.max(1, wh - top);
+    var yLo = span * .14, yHi = span * .82;
+    if (lotus.length && rnd() < .48) {
+      var L = lotus[Math.floor(rnd() * lotus.length)];
+      K.x = L.x + (rnd() - .5) * L.r * .7;
+      K.y = L.y - top;
+      K.heading = (K.x < ww * .5 ? -.35 : Math.PI + .35) + (rnd() - .5) * .7;
+      addRipple(K.x, top + K.y, .24);
+    } else {
+      var side = Math.floor(rnd() * 3);
+      if (side === 0) { K.x = -28; K.y = yLo + rnd() * (yHi - yLo); K.heading = (rnd() - .5) * .5; }
+      else if (side === 1) { K.x = ww + 28; K.y = yLo + rnd() * (yHi - yLo); K.heading = Math.PI + (rnd() - .5) * .5; }
+      else { K.x = rnd() * ww; K.y = span + 22; K.heading = -Math.PI * .5 + (rnd() - .5) * .9; }
+    }
+    K.targetH = K.heading;
+    K.alpha = .01;
+    K.state = 'enter';
+    K.timer = 1.0 + rnd() * 1.8;
+    K.sp = K.cruiseSp * (.8 + rnd() * .3);
+    K.rippleCd = 0;
+    K.ph = rnd() * 6.283;
   }
   function sizeWater() {
     ww = window.innerWidth; wh = window.innerHeight;
@@ -560,8 +607,8 @@ export function createJiangnanStage(options) {
   function drawBoat(ctx, B, t, dusk) {
     var S = B.scale * (ww / 1440 + .45);
     var L = 152 * S, H = 20 * S;
-    var bob = Math.sin(t * 1.45 + B.ph) * 1.8 * S;
-    var tilt = Math.sin(t * .92 + B.ph) * .015;
+    var bob = Math.sin(t * 1.45 + B.ph) * 1.8 * S + Math.abs(B.rock) * 14 * S;
+    var tilt = Math.sin(t * .92 + B.ph) * .015 + B.rock;
     /* 船舷上缘曲线：两端微翘、中段平缓吃水；船篷脚与船娘立足点均以此为准，保证严密衔接 */
     function gy(x) {
       var u = (x + L * .50) / (L * 1.02);
@@ -678,7 +725,7 @@ export function createJiangnanStage(options) {
     ctx.strokeStyle = 'rgba(22,32,34,.52)'; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(hoodX0 + .8, gy(hoodX0)); ctx.lineTo(hoodX0 + hoodW * .045, topY(hoodX0 + hoodW * .045)); ctx.stroke();
     /* 船娘：立于篷前敞舱，斗笠 + 蓑衣 + 摇橹（后舱，周期性划动），躯干立于船舷之上可见 */
-    var oar = Math.sin(t * 2.0 + B.oarPh);
+    var oar = Math.sin(B.oarPh);
     var px = -L * .30, py = gy(px);
     /* 蓑衣躯干：从斗笠下延至船舷，明显高出舷缘，避免只剩斗笠浮在船上 */
     ctx.fillStyle = 'rgba(62,66,56,.96)';
@@ -789,72 +836,167 @@ export function createJiangnanStage(options) {
         wctx.beginPath(); wctx.ellipse(px + R.x, R.y, R.r * .62, R.r * .16, 0, 0, 6.283); wctx.stroke();
       }
     }
-    /* 锦鲤：连续航向角二维随机游动，平滑转弧不掉头镜像，安静巡游与受惊急窜交替 */
+    /* 小鱼群：成群缓游，鼠标划过受惊散开并轻泛涟漪，随后弹性回聚 */
+    var gSpan = Math.max(1, wh - top);
+    for (var s = 0; s < schools.length; s++) {
+      var G = schools[s];
+      if (!reduced) {
+        G.timer -= dt;
+        G.alarm = Math.max(0, G.alarm - dt * .85);
+        if (G.timer <= 0) {
+          G.timer = 1.4 + Math.random() * 2.6;
+          G.targetH = G.heading + (Math.random() - .5) * 1.4;
+        }
+        if (G.x < 36 || G.x > ww - 36 || G.y < gSpan * .10 || G.y > gSpan * .88) {
+          G.targetH = Math.atan2(gSpan * .48 - G.y, ww * .5 - G.x) + (Math.random() - .5) * .5;
+        }
+        if (ptrPVX || ptrPVY) {
+          var gdx = px + G.x - mouseX, gdy = top + G.y - mouseY;
+          var gr = 125, gd2 = gdx * gdx + gdy * gdy;
+          if (gd2 < gr * gr) {
+            var gu = 1 - Math.sqrt(gd2) / gr;
+            G.alarm = Math.max(G.alarm, .55 + gu * .75);
+            G.targetH = Math.atan2(gdy, gdx) + (Math.random() - .5) * .45;
+            G.timer = .6 + Math.random() * .5;
+            if (G.rippleCd <= 0) { addRipple(G.x, top + G.y, .22); G.rippleCd = .35; }
+          }
+        }
+        G.rippleCd = Math.max(0, G.rippleCd - dt);
+        var gTgt = G.baseSp * (1 + G.alarm * 2.1);
+        G.sp += (gTgt - G.sp) * Math.min(1, dt * (G.alarm > .2 ? 6 : 2));
+        var gDh = Math.atan2(Math.sin(G.targetH - G.heading), Math.cos(G.targetH - G.heading));
+        var gTurn = (1.0 + G.alarm * 3.2) * dt;
+        G.heading += clamp(gDh, -gTurn, gTurn);
+        G.x += Math.cos(G.heading) * G.sp * dt;
+        G.y += Math.sin(G.heading) * G.sp * .62 * dt;
+        G.x = clamp(G.x, -40, ww + 40);
+        G.y = clamp(G.y, gSpan * .06, gSpan * .92);
+        G.ph += (5.2 + G.sp * .22) * dt;
+        for (var m = 0; m < G.members.length; m++) {
+          var M = G.members[m];
+          var scatter = G.alarm * G.alarm * 22;
+          M.sx += (Math.cos(M.ph * 1.7 + m) * scatter - M.sx) * Math.min(1, dt * 3.2);
+          M.sy += (Math.sin(M.ph * 1.3 + m * 2.1) * scatter * .6 - M.sy) * Math.min(1, dt * 3.2);
+        }
+      }
+      var gDepth = clamp(G.y / gSpan, 0, 1);
+      var gVis = (.16 + (1 - gDepth) * .18) * (1 - duskAmt * .25);
+      for (var f = 0; f < G.members.length; f++) {
+        var F = G.members[f];
+        var fx = px + G.x + F.ox + F.sx, fy = top + G.y + F.oy + F.sy;
+        if (fx < -20 || fx > ww + 20 || fy < top - 12 || fy > wh + 12) continue;
+        var fz = F.size, wig = Math.sin(G.ph + F.ph) * .32;
+        wctx.save();
+        wctx.translate(fx, fy);
+        wctx.rotate(G.heading + wig * .12);
+        wctx.fillStyle = 'rgba(226,240,236,' + (gVis * (.7 + F.shade * .3)).toFixed(3) + ')';
+        wctx.beginPath();
+        wctx.moveTo(fz, 0);
+        wctx.quadraticCurveTo(fz * .1, -fz * .34, -fz * .75, wig * fz * .45);
+        wctx.quadraticCurveTo(fz * .1, fz * .34, fz, 0);
+        wctx.closePath();
+        wctx.moveTo(-fz * .72, wig * fz * .45);
+        wctx.lineTo(-fz * 1.35, -fz * .32 + wig * fz * .35);
+        wctx.lineTo(-fz * 1.35, fz * .32 + wig * fz * .35);
+        wctx.closePath();
+        wctx.fill();
+        wctx.restore();
+      }
+    }
+    /* 锦鲤：连续航向二维游动 + 划尾行波 + 入水/潜深消失循环，平滑转弧不镜像翻转 */
     for (var k = 0; k < kois.length; k++) {
       var K = kois[k];
       if (!reduced) {
         var whSpan = Math.max(1, wh - top);
         var yLo = whSpan * .12, yHi = whSpan * .90, xLo = 24, xHi = ww - 24;
         K.timer -= dt;
-        if (K.timer <= 0) {
+        if (K.state === 'gone') {
+          if (K.timer <= 0) spawnKoi(K, top);
+          continue;
+        }
+        if (K.state === 'enter') {
+          K.alpha = Math.min(1, K.alpha + dt * .55);
+          if (K.alpha >= 1 && K.timer <= 0) { K.state = 'cruise'; K.timer = 1.0 + Math.random() * 2.2; }
+        } else if (K.state === 'dive') {
+          /* 潜入深水：朝深处缓游并渐隐，淡出后待机再由荷叶下方或画面外游入 */
+          K.alpha = Math.max(0, K.alpha - dt * .46);
+          if (K.alpha <= 0) { K.state = 'gone'; K.timer = 1.4 + Math.random() * 3.2; continue; }
+        } else if (K.timer <= 0) {
           var r = Math.random();
-          if (r < .20) {
-            /* 受惊急窜：随机大幅改向 + 骤加速 */
+          if (r < .13) {
+            K.state = 'dive';
+            K.targetH = Math.PI * .5 + (Math.random() - .5) * .8;
+            K.timer = 1.8 + Math.random() * 1.2;
+          } else if (r < .31) {
             K.state = 'dart';
             K.targetH = K.heading + (Math.random() < .5 ? 1 : -1) * (.9 + Math.random() * 1.9);
             K.timer = .35 + Math.random() * .65;
-          } else if (r < .38) {
-            /* 平滑转向：换一个方向缓游 */
+          } else if (r < .49) {
             K.state = 'turn';
             K.targetH = K.heading + (Math.random() - .5) * 2.4;
             K.timer = 1.0 + Math.random() * 1.4;
           } else {
-            /* 安静巡游：小幅漫游改向 */
             K.state = 'cruise';
             K.targetH = K.heading + (Math.random() - .5) * .8;
             K.timer = 1.2 + Math.random() * 2.6;
           }
         }
-        /* 边界引导：平滑转向水面内部，不硬碰壁、不瞬移回绕 */
-        if (K.x < xLo || K.x > xHi || K.y < yLo || K.y > yHi) {
+        /* 边界引导：潜深与入场不折返，其余平滑转回水面内部 */
+        if (K.state !== 'dive' && K.state !== 'enter' && (K.x < xLo || K.x > xHi || K.y < yLo || K.y > yHi)) {
           K.targetH = Math.atan2((yLo + yHi) * .5 - K.y, (xLo + xHi) * .5 - K.x) + (Math.random() - .5) * .5;
           K.state = 'turn';
         }
+        /* 鼠标划过水面：附近锦鲤顺划动方向受惊急窜并泛起涟漪 */
+        if (ptrPVX || ptrPVY) {
+          var fdx = mouseX - (K.x + px), fdy = mouseY - (top + K.y);
+          var fr = 90 + K.size * 2.2;
+          if (fdx * fdx + fdy * fdy < fr * fr) {
+            K.state = 'dart';
+            K.alpha = Math.max(K.alpha, .35);
+            K.targetH = Math.atan2(ptrPVY * .62, ptrPVX) + (Math.random() - .5) * .7;
+            K.timer = .35 + Math.random() * .45;
+            K.sp = Math.max(K.sp, K.dartSp * .72);
+            if (K.rippleCd <= 0) { addRipple(K.x, top + K.y, .45); K.rippleCd = .22; }
+          }
+        }
         /* 速度：巡游舒缓、受惊骤快、转向略缓，平滑加减速形成时快时慢 */
-        var tgt = K.state === 'dart' ? K.dartSp : K.state === 'turn' ? K.cruiseSp * .72 : K.cruiseSp;
+        var tgt = K.state === 'dart' ? K.dartSp : (K.state === 'turn' || K.state === 'dive') ? K.cruiseSp * .72 : K.cruiseSp;
         var ease = K.state === 'dart' ? 7.5 : 2.0;
         K.sp += (tgt - K.sp) * Math.min(1, ease * dt);
         /* 航向沿最短弧平滑逼近目标，转身是连续弧线而非镜像翻转 */
         var dh = Math.atan2(Math.sin(K.targetH - K.heading), Math.cos(K.targetH - K.heading));
         var turnRate = (K.state === 'dart' ? 4.2 : K.state === 'turn' ? 2.6 : .9) * dt;
         K.heading += clamp(dh, -turnRate, turnRate);
-        /* 二维位移：垂直分量按水面透视略微压扁 */
+        /* 划尾—滑行脉动：位移微幅起伏，摆脱匀速平移的机械感 */
         var mvH = K.heading + Math.sin(K.ph * .5 + K.wanderPh) * .05;
-        K.x += Math.cos(mvH) * K.sp * dt;
-        K.y += Math.sin(mvH) * K.sp * .62 * dt;
-        K.x = clamp(K.x, -14, ww + 14);
-        K.y = clamp(K.y, yLo * .7, yHi + 12);
+        var glide = 1 + Math.sin(K.ph) * .10;
+        K.x += Math.cos(mvH) * K.sp * glide * dt;
+        K.y += Math.sin(mvH) * K.sp * .62 * glide * dt;
+        K.x = clamp(K.x, -30, ww + 30);
+        K.y = clamp(K.y, yLo * .7, yHi + 24);
         /* 摆尾相位随速度累积，频率与幅度联动，冲刺更急促 */
         K.ph += (3.2 + K.sp * .26) * dt;
-        /* 受惊急窜时偶发淡涟漪 */
-        if (K.state === 'dart') {
-          K.rippleCd -= dt;
-          if (K.rippleCd <= 0) { addRipple(K.x, top + K.y, .28); K.rippleCd = .18 + Math.random() * .14; }
-        }
+        if (K.state === 'dart' && K.rippleCd <= 0) { addRipple(K.x, top + K.y, .28); K.rippleCd = .18 + Math.random() * .14; }
+        K.rippleCd = Math.max(0, K.rippleCd - dt);
       }
+      if (K.alpha <= .01) continue;
       var ky = top + K.y;
-      if (ky < top + 4 || ky > wh + 6) continue;
+      if (ky < top - 24 || ky > wh + 30) continue;
       var kcol = K.col.join(',');
-      var tail = Math.sin(K.ph) * K.size * (.24 + Math.min(.20, K.sp / 240));
-      /* 水深越靠下越淡、越溶入碧色：水下可见度 */
-      var vis = .34 + (1 - clamp(K.y / Math.max(1, wh - top), 0, 1)) * .24;
+      var depth = clamp(K.y / Math.max(1, wh - top), 0, 1);
+      var wave = Math.sin(K.ph), wave2 = Math.sin(K.ph - 1.1);
+      var tailAmp = K.size * (.22 + Math.min(.18, K.sp / 260));
+      var tail = wave * tailAmp, mid = wave2 * tailAmp * .34;
+      /* 水深越靠下越淡、越溶入碧色，潜深渐隐由 alpha 承载 */
+      var vis = (.34 + (1 - depth) * .24) * K.alpha;
       /* 水下柔和暗影：世界坐标固定在鱼身下方，不随航向翻转 */
       wctx.fillStyle = 'rgba(22,54,58,' + (vis * .26).toFixed(3) + ')';
       wctx.beginPath(); wctx.ellipse(px + K.x, ky + K.size * .42, K.size * 1.05, K.size * .26, 0, 0, 6.283); wctx.fill();
       wctx.save();
       wctx.translate(px + K.x, ky);
-      /* 连续航向旋转 + 随摆尾的轻微身体偏航，游动扭摆自然 */
-      wctx.rotate(K.heading + Math.sin(K.ph) * .035);
+      wctx.rotate(K.heading + wave2 * .018);
+      wctx.scale(1, .90 + (1 - depth) * .10);
+      /* 鱼身行波：头稳、中段滞后微摆、尾柄摆幅最大，呈连续 S 形扭动 */
       var kg = wctx.createLinearGradient(K.size, 0, -K.size, 0);
       kg.addColorStop(0, 'rgba(' + kcol + ',' + (vis * .92).toFixed(3) + ')');
       kg.addColorStop(.55, 'rgba(' + kcol + ',' + (vis * .78).toFixed(3) + ')');
@@ -862,36 +1004,65 @@ export function createJiangnanStage(options) {
       wctx.fillStyle = kg;
       wctx.beginPath();
       wctx.moveTo(K.size, 0);
-      wctx.bezierCurveTo(K.size * .55, -K.size * .36, -K.size * .35, -K.size * .32, -K.size * .88, 0);
-      wctx.bezierCurveTo(-K.size * .35, K.size * .32, K.size * .55, K.size * .36, K.size, 0);
+      wctx.bezierCurveTo(K.size * .55, -K.size * .36, -K.size * .32, -K.size * .30 + mid, -K.size * .88, tail * .55);
+      wctx.bezierCurveTo(-K.size * .32, K.size * .30 + mid, K.size * .55, K.size * .36, K.size, 0);
       wctx.closePath(); wctx.fill();
-      /* 分叉尾鳍：随摆尾轻摆 */
+      /* 分叉尾鳍：滞后于尾柄摆动，张合更柔和 */
+      var finWave = Math.sin(K.ph - .75) * tailAmp;
       wctx.fillStyle = 'rgba(' + kcol + ',' + (vis * .68).toFixed(3) + ')';
       wctx.beginPath();
-      wctx.moveTo(-K.size * .78, 0);
-      wctx.quadraticCurveTo(-K.size * 1.24, -K.size * .20 + tail * .5, -K.size * 1.52, -K.size * .40 + tail);
-      wctx.quadraticCurveTo(-K.size * 1.26, tail * .7, -K.size * 1.52, K.size * .40 + tail);
-      wctx.quadraticCurveTo(-K.size * 1.24, K.size * .20 + tail * .5, -K.size * .78, 0);
+      wctx.moveTo(-K.size * .78, tail * .55);
+      wctx.quadraticCurveTo(-K.size * 1.24, -K.size * .20 + finWave * .5, -K.size * 1.52, -K.size * .40 + finWave);
+      wctx.quadraticCurveTo(-K.size * 1.26, finWave * .7, -K.size * 1.52, K.size * .40 + finWave);
+      wctx.quadraticCurveTo(-K.size * 1.24, K.size * .20 + finWave * .5, -K.size * .78, tail * .55);
       wctx.closePath(); wctx.fill();
-      /* 胸鳍与背脊微光 */
+      /* 胸鳍：根植鳃后、向后外侧舒展，左右镜像对称并随划尾轻划 */
+      var finRow = wave * .14;
       wctx.fillStyle = 'rgba(246,250,238,' + (vis * .52).toFixed(3) + ')';
-      wctx.beginPath();
-      wctx.ellipse(K.size * .15, K.size * .22, K.size * .26, K.size * .09, .5, 0, 6.283);
-      wctx.ellipse(K.size * .15, -K.size * .22, K.size * .26, K.size * .09, -.5, 0, 6.283);
-      wctx.fill();
+      for (var side = -1; side <= 1; side += 2) {
+        var row = finRow * side;
+        var rootX = K.size * .36, rootY = side * K.size * .20;
+        var tipX = K.size * (.02 + row * .30);
+        var tipY = side * K.size * (.52 + Math.sin(K.ph + (side > 0 ? 0 : .9)) * .04);
+        wctx.beginPath();
+        wctx.moveTo(rootX, rootY);
+        wctx.quadraticCurveTo(K.size * .26, side * K.size * (.42 + row * .20), tipX, tipY);
+        wctx.quadraticCurveTo(K.size * .04, side * K.size * .36, rootX - K.size * .20, rootY + side * K.size * .04);
+        wctx.closePath();
+        wctx.fill();
+      }
       wctx.strokeStyle = 'rgba(248,252,240,' + (vis * .38).toFixed(3) + ')'; wctx.lineWidth = .7;
-      wctx.beginPath(); wctx.moveTo(K.size * .72, 0); wctx.lineTo(-K.size * .52, 0); wctx.stroke();
+      wctx.beginPath(); wctx.moveTo(K.size * .72, 0); wctx.lineTo(-K.size * .52, mid * .4); wctx.stroke();
       wctx.restore();
     }
-    /* 乌篷船：随波起伏、摇橹缓行，触边回绕 */
+    /* 乌篷船：随波起伏、摇橹缓行，鼠标划过推晃船身并加快摇橹 */
     for (var b = 0; b < boats.length; b++) {
       var B = boats[b];
       if (!reduced) {
-        B.x += B.dir * B.speed * dt;
+        var bx = px + B.x, by = top + (B.y - bankY);
+        if (ptrPVX || ptrPVY) {
+          var bdx = mouseX - bx, bdy = mouseY - by;
+          var br = 95 + 60 * B.scale, bd2 = bdx * bdx + bdy * bdy;
+          if (bd2 < br * br) {
+            var bu = 1 - Math.sqrt(bd2) / br;
+            var bPush = clamp(ptrPVX * .0018, -4.5, 4.5) * bu * bu * (3 - 2 * bu);
+            B.pushVel += bPush * 26;
+            B.rockVel += bPush * .55;
+            B.oarBoost = Math.min(2.4, B.oarBoost + Math.abs(bPush) * .7);
+            if (B.rippleCd <= 0) { addRipple(bx, by + 10, .32); B.rippleCd = .28; }
+          }
+        }
+        B.rippleCd = Math.max(0, B.rippleCd - dt);
+        B.oarBoost *= Math.exp(-dt * 1.8);
+        B.pushVel *= Math.exp(-dt * 2.2);
+        B.rockVel += (-B.rock * 12 - B.rockVel * 3.4) * dt;
+        B.rock = clamp(B.rock + B.rockVel * dt, -.09, .09);
+        B.oarPh += (2.0 + B.oarBoost) * dt;
+        B.x += B.dir * B.speed * dt + B.pushVel * dt;
         if (B.dir > 0 && B.x > ww * .92) B.x = -ww * .12;
         if (B.dir < 0 && B.x < -ww * .12) B.x = ww * .92;
       }
-      drawBoat(wctx, { x: px + B.x, y: top + (B.y - bankY), scale: B.scale, dir: B.dir, ph: B.ph, oarPh: B.oarPh }, t, duskAmt);
+      drawBoat(wctx, { x: px + B.x, y: top + (B.y - bankY), scale: B.scale, dir: B.dir, ph: B.ph, oarPh: B.oarPh, rock: B.rock }, t, duskAmt);
     }
   }
 
@@ -982,7 +1153,7 @@ export function createJiangnanStage(options) {
               x: p.x + (rnd() - .5) * lw * .008 * sc,
               y: p.y + (rnd() - .5) * 5 * sc,
               len: lh * (minLen + rnd() * (maxLen - minLen)) * (.70 + u * .44) * sc,
-              bend: 0, phase: rnd() * 6.283, freq: .46 + rnd() * .52,
+              bend: 0, vel: 0, phase: rnd() * 6.283, freq: .46 + rnd() * .52,
               lean: s * (.01 + rnd() * .055),
               leafN: Math.max(1, Math.round((leafMin + Math.floor(rnd() * 6)) * (lowDensity ? .6 : 1))),
               dripPh: rnd() * 6.283
@@ -1358,7 +1529,22 @@ export function createJiangnanStage(options) {
       for (var i = 0; i < W.strands.length; i++) {
         var S = W.strands[i];
         var target = Math.sin(t * S.freq + S.phase) * (.04 + gust * .10) + gust * .07 + S.lean;
-        S.bend += (target - S.bend) * Math.min(1, dt * 3.0);
+        /* 鼠标划过柳丝：按到丝段中点的距离施加拨动冲量，欠阻尼回弹 */
+        if (dt > 0 && ptrPVX) {
+          var sdx = mouseX - (S.x + Math.sin(S.bend) * S.len * .5 + px);
+          var sdy = mouseY - (S.y + S.len * .5 + py);
+          var sr = 34 + S.len * .16, sd2 = sdx * sdx + sdy * sdy;
+          if (sd2 < sr * sr) {
+            var su = 1 - Math.sqrt(sd2) / sr;
+            var sFall = su * su * (3 - 2 * su);
+            var sPush = clamp(ptrPVX * .0012, -4, 4) * sFall * (.8 + S.len / lh * .4);
+            S.bend = clamp(S.bend + sPush * .035, -.75, .75);
+            S.vel += sPush * 2.4;
+          }
+        }
+        var sAcc = (target - S.bend) * 9 - S.vel * 3.0;
+        S.vel += sAcc * dt;
+        S.bend = clamp(S.bend + S.vel * dt, -.75, .75);
         var tx = S.x + Math.sin(S.bend) * S.len, ty = S.y + Math.cos(S.bend) * S.len;
         var midX = S.x + Math.sin(S.bend) * S.len * .32;
         var midY = S.y + S.len * .50;
@@ -2128,13 +2314,21 @@ export function createJiangnanStage(options) {
     }
   }
 
-  /* 指针视差 + 滚动视差进度（远慢近快，营造穿行长卷的纵深） */
+  /* 指针视差 + 帧内划动速度（柳丝与锦鲤互动）+ 滚动视差进度 */
   var ptrX = 0, ptx = 0, scrollP = 0, sp = 0;
+  var ptrDX = 0, ptrDY = 0, ptrPVX = 0, ptrPVY = 0;
   var onPointerMove = function (e) {
     ptrX = (e.clientX / window.innerWidth - .5) * 2;
+    if (mouseX > -1e3) {
+      ptrDX += e.clientX - mouseX;
+      ptrDY += e.clientY - mouseY;
+    }
     mouseX = e.clientX; mouseY = e.clientY;
   };
-  var onPointerLeave = function () { mouseX = -9999; mouseY = -9999; };
+  var onPointerLeave = function () {
+    mouseX = -9999; mouseY = -9999;
+    ptrDX = 0; ptrDY = 0; ptrPVX = 0; ptrPVY = 0;
+  };
 
 
   /* =========================================================
@@ -2152,6 +2346,9 @@ export function createJiangnanStage(options) {
     }
     ptx += (ptrX - ptx) * Math.min(1, dt * 4);
     sp += (scrollP - sp) * Math.min(1, dt * 6);
+    ptrPVX = clamp(ptrDX / dt, -3000, 3000);
+    ptrPVY = clamp(ptrDY / dt, -3000, 3000);
+    ptrDX = 0; ptrDY = 0;
     /* 连续柔和阵风：多频正弦叠加，平滑无跳变，杜绝柳丝摆动的顿挫感 */
     gust = (.28 + .22 * Math.sin(ts * .58)
                  + .14 * Math.sin(ts * .27 + 1.7)
