@@ -11,8 +11,6 @@
   background: var(--ms-surface-strong);
   border-bottom: 1px solid var(--ms-border);
   box-shadow: 0 8px 30px -22px color-mix(in srgb, #000 55%, transparent);
-  transform: translateZ(0);
-  will-change: transform;
 }
 
 .mobile-shell .mobile-navbar__bottom {
@@ -24,8 +22,6 @@
   background: var(--ms-surface-strong);
   border-top: 1px solid var(--ms-border);
   box-shadow: 0 -12px 34px -24px color-mix(in srgb, #000 60%, transparent);
-  transform: translateZ(0);
-  will-change: transform;
 }
 .mobile-shell .mobile-navbar__bottom-inner {
   display: flex;
