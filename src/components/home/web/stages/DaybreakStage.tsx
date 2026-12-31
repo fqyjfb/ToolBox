@@ -966,6 +966,7 @@ const DaybreakStage: React.FC<DaybreakStageProps> = ({ onActiveChapterChange, de
       window.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('visibilitychange', onVisibility);
       reducedMQ.removeEventListener?.('change', onMotionChange);
+      [cfCanvas, hfCanvas, mtCanvas, bdCanvas, moteCanvas].forEach((cv) => { cv.width = 0; cv.height = 0; });
       clearStageVars(root);
     };
   }, [densityScale]);

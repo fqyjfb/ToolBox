@@ -267,9 +267,10 @@ const StormStage: React.FC<StormStageProps> = ({ onActiveChapterChange, densityS
   callbackRef.current = onActiveChapterChange;
 
   useEffect(() => {
-    const root = getSceneRoot(stageRef.current);
-    if (!root) return;
-    const scroller = getScroller(stageRef.current);
+    const stage = stageRef.current;
+    const root = getSceneRoot(stage);
+    if (!root || !stage) return;
+    const scroller = getScroller(stage);
     const reducedMQ = window.matchMedia('(prefers-reduced-motion: reduce)');
     let reduced = reducedMQ.matches;
 
@@ -828,6 +829,7 @@ const StormStage: React.FC<StormStageProps> = ({ onActiveChapterChange, densityS
       birds = [];
       ripples = [];
       bolt = null;
+      stage.querySelectorAll('canvas').forEach((cv) => { cv.width = 0; cv.height = 0; });
       clearStageVars(root);
     };
   }, [densityScale]);

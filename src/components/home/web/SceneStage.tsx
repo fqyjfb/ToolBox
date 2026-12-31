@@ -45,11 +45,11 @@ const SceneStage: React.FC<SceneStageProps> = React.memo(({
   mobile = false,
 }) => {
   useEffect(() => {
-    if (mobile) return;
+    if (mobile || ambient) return;
     const selector = POINTER_PARALLAX_STAGE[theme];
     if (!selector) return;
     return attachPointerParallax(document.querySelector<HTMLElement>(selector));
-  }, [theme, mobile]);
+  }, [theme, mobile, ambient]);
 
   /* 章节文字滚动视差：与主题解耦的共享管线，八套主题共用，切主题只换舞台、文字位移连续不重建 */
   useEffect(() => {

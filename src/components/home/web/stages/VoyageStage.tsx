@@ -838,6 +838,7 @@ const VoyageStage: React.FC<VoyageStageProps> = ({ onActiveChapterChange, densit
       worldsCtx = null;
       meteorsCtx = null;
       motesCtx = null;
+      stage.querySelectorAll('canvas').forEach((cv) => { cv.width = 0; cv.height = 0; });
       clearStageVars(root);
     };
   }, [densityScale]);

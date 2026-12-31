@@ -14,6 +14,8 @@ const getSystemInfoService = () => {
   return _systemInfoService;
 };
 const { getFloatWindow } = require('./floatWindow.cjs');
+const { getWallWindow } = require('./stickyNoteWallWindow.cjs');
+const { getPanelWindow } = require('./floatPanelWindow.cjs');
 // 延迟加载：iconExtractor 仅在文件图标相关 IPC 时才会用到，不在启动期阻塞
 let _iconExtractor = null;
 const getIconExtractor = () => {
@@ -447,8 +449,9 @@ const isDisableShortcuts = (shortcut) => {
   return true;
 };
 
-// ── 内存优化：只在「全部窗口隐藏且持续 60s」时回收，每 10 分钟最多一次 ──
-// 提醒弹窗/锁屏窗口可见时不算全隐藏，天然跳过；主进程 Full GC 也就不会与提醒弹出撞车。
+// ── 内存优化：只在「交互窗口全部隐藏且持续 60s」时回收，每 10 分钟最多一次 ──
+// 悬浮球 / 桌面便签墙 / AI 面板属于常驻透明辅助层，不计入「用户正在使用」；
+// 提醒弹窗/锁屏窗口可见时仍算忙碌，主进程 Full GC 不会与提醒弹出撞车。
 const MEMORY_CHECK_INTERVAL_MS = 30 * 1000;
 const MEMORY_IDLE_DELAY_MS = 60 * 1000;
 const MEMORY_COLLECT_INTERVAL_MS = 10 * 60 * 1000;
@@ -493,7 +496,9 @@ const startMemoryOptimization = () => {
   memoryCleanupTimer = setInterval(() => {
     const now = Date.now();
     const windows = BrowserWindow.getAllWindows();
-    const busy = windows.length === 0 || windows.some((win) => !win.isDestroyed() && (win.isVisible() || win.isFocused()));
+    const ambientWindows = new Set([getFloatWindow(), getWallWindow(), getPanelWindow()].filter(Boolean));
+    const busy = windows.length === 0
+      || windows.some((win) => !win.isDestroyed() && !ambientWindows.has(win) && (win.isVisible() || win.isFocused()));
     if (busy) {
       memoryIdleSince = 0;
       return;
@@ -1053,7 +1058,6 @@ const createWindow = (onReadyCallback, showOnReady = true, options = {}) => {
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: true,
-      backgroundThrottling: false,
       nativeWindowOpen: true,
     },
   });

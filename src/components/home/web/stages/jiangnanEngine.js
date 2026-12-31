@@ -3388,11 +3388,21 @@ export function createJiangnanStage(options) {
   /* =========================================================
      8. 主循环 + 连续柔和阵风模型
      ========================================================= */
-  var loopId = 0, lastT = 0, gust = 0, desktopRefreshT = 0;
+  var loopId = 0, lastT = 0, lastRender = 0, pendingDt = 0, gust = 0, desktopRefreshT = 0;
+  /* 低密度档（桌面背景 / 手机端）按 30fps 渲染并累加 dt，动画速度与 60fps 完全一致 */
+  var frameInterval = lowDensity ? 1000 / 30 : 0;
   function loop(t) {
     if (disposed || reduced || document.hidden) { loopId = 0; return; }
-    var dt = lastT ? Math.min((t - lastT) / 1000, .05) : .016;
+    if (!lastT) lastT = t;
+    pendingDt += Math.min((t - lastT) / 1000, .05);
     lastT = t;
+    if (frameInterval && lastRender && t - lastRender < frameInterval - 1) {
+      loopId = window.requestAnimationFrame(loop);
+      return;
+    }
+    lastRender = t;
+    var dt = pendingDt || .016;
+    pendingDt = 0;
     var ts = t / 1000;
     if (desktop) {
       desktopRefreshT += dt;
@@ -3419,7 +3429,7 @@ export function createJiangnanStage(options) {
     loopId = window.requestAnimationFrame(loop);
   }
   function startLoop() {
-    if (!disposed && !reduced && !loopId) { lastT = 0; loopId = window.requestAnimationFrame(loop); }
+    if (!disposed && !reduced && !loopId) { lastT = 0; lastRender = 0; pendingDt = 0; loopId = window.requestAnimationFrame(loop); }
   }
   function drawStatic() {
     if (disposed) return;

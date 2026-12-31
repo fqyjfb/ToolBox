@@ -31,7 +31,6 @@
   transform-origin: center;
   pointer-events: none;
 }
-.lf-ff-group.is-active .lf-ff-item,
 .lf-hero__ff .lf-ff-item { will-change: transform, opacity; }
 .lf-ff-layer--far .lf-ff-item { filter: blur(.6px); }
 .lf-ff-layer--far .lf-ff-item--bokeh { filter: blur(1.4px); }

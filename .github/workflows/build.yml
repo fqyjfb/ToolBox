@@ -28,7 +28,7 @@ jobs:
         run: npm install -g pnpm@10.x
 
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       - name: Build frontend
         run: pnpm build

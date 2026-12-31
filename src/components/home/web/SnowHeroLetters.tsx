@@ -477,6 +477,7 @@ const SnowHeroLetters: React.FC<SnowHeroLettersProps> = ({ densityScale = 1, des
       }
       lastTs = 0;
       window.removeEventListener('resize', scheduleMeasure);
+      document.fonts?.removeEventListener('loadingdone', scheduleMeasure);
       resizeObs?.disconnect();
       resizeObs = null;
       visibilityObserver?.disconnect();

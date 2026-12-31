@@ -4,6 +4,11 @@
    桌面端映射留在 desktopSceneTokens.css
    ═══════════════════════════════════════════════════════════ */
 
+/* 八套场景主题共用的胶片噪点纹理：唯一真源，避免各舞台重复内联同一 data-URI */
+:root {
+  --lf-grain-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
 :is(.web-home, .mobile-shell, .theme-scene-card, :root[data-scene-mode="active"]) {
   --lf-font-display: "Cormorant Garamond", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
   --lf-font-body: "Inter", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", sans-serif;

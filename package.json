@@ -159,7 +159,12 @@
       "!node_modules/pngjs/**",
       "!node_modules/sql.js/dist/*debug*",
       "!node_modules/sql.js/dist/*sql-asm*",
-      "!node_modules/sql.js/dist/sql-wasm-browser*"
+      "!node_modules/sql.js/dist/sql-wasm-browser*",
+      "!node_modules/onnxruntime-node/bin/napi-v6/{linux,darwin}/**",
+      "!node_modules/onnxruntime-node/bin/napi-v6/win32/arm64/**",
+      "!node_modules/node-notifier/vendor/snoreToast/snoretoast-x86.exe",
+      "!node_modules/node-notifier/vendor/notifu/**",
+      "!node_modules/node-notifier/vendor/mac.noindex/**"
     ],
     "extraResources": [
       {
@@ -168,9 +173,9 @@
       }
     ],
     "asarUnpack": [
-      "node_modules/node-notifier/vendor/**",
+      "node_modules/node-notifier/vendor/snoreToast/snoretoast-x64.exe",
       "node_modules/rapidocr-node/**",
-      "node_modules/onnxruntime-node/**",
+      "node_modules/onnxruntime-node/bin/napi-v6/win32/x64/**",
       "node_modules/@img/sharp-win32-x64/**",
       "node_modules/node-screenshots/**",
       "node_modules/node-screenshots-*/**",

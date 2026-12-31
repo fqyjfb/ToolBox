@@ -1170,6 +1170,7 @@ const SeawatchStage: React.FC<SeawatchStageProps> = ({ onActiveChapterChange, de
       reducedMQ.removeEventListener?.('change', onMotionChange);
       ripples = [];
       ctxSea = ctxBoats = ctxSurf = ctxBirds = ctxBeacon = ctxMotes = null;
+      stage.querySelectorAll('canvas').forEach((cv) => { cv.width = 0; cv.height = 0; });
       clearStageVars(root);
     };
   }, [densityScale]);

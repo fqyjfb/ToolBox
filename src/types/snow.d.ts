@@ -29,6 +29,7 @@ declare global {
     hoverDig?: boolean;
     clickShake?: boolean;
     digRadius?: number;
+    remeasureInterval?: number;
     zIndex?: number;
     topLayer?: boolean;
     respectReducedMotion?: boolean;
