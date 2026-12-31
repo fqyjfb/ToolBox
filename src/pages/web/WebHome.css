@@ -623,8 +623,8 @@
 /* 序章 Hero */
 .lf-hero { text-align: center; position: relative; }
 .lf-hero__inner { position: relative; max-width: 56rem; }
-/* 标题上方眉标：两主题共用，仅拉开与下方标题的间距（字号保持原有 .lf-eyebrow 基准） */
-.lf-hero .lf-eyebrow { margin-bottom: var(--lf-space-4); }
+/* 标题上方眉标：两主题共用，收窄与下方标题的间距（字号保持原有 .lf-eyebrow 基准） */
+.lf-hero .lf-eyebrow { margin-bottom: var(--lf-space-2); }
 .lf-hero__scrim {
   position: absolute;
   left: 0;

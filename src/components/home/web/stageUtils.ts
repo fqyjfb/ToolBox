@@ -83,6 +83,8 @@ interface ChapterCache {
   metrics: ChapterMetrics;
   dirty: boolean;
   initialized: boolean;
+  /** 几何失效回调：章节尺寸变化时除置脏外即时请求一次重算，供共享视差管线消除过期几何 */
+  onInvalidate?: () => void;
   ro: ResizeObserver | null;
   mo: MutationObserver | null;
 }
@@ -99,7 +101,10 @@ function observeChapterCache(chapterRoot: HTMLElement, cache: ChapterCache): voi
   cache.mo = null;
   const scroller = getScroller(chapterRoot);
   if (typeof ResizeObserver !== 'undefined') {
-    const ro = new ResizeObserver(() => { cache.dirty = true; });
+    const ro = new ResizeObserver(() => {
+      cache.dirty = true;
+      cache.onInvalidate?.();
+    });
     if (scroller) ro.observe(scroller);
     cache.metrics.sections.forEach((s) => ro.observe(s));
     cache.ro = ro;
@@ -162,9 +167,56 @@ export function getChapterMetrics(root: HTMLElement): ChapterMetrics {
   return cache.metrics;
 }
 
+/** 注册几何失效回调：传 null 注销。须在 getChapterMetrics 至少调用一次（缓存已建）之后使用 */
+export function setChapterMetricsListener(root: HTMLElement, listener: (() => void) | null): void {
+  const cache = chapterCaches.get(root);
+  if (cache) cache.onInvalidate = listener ?? undefined;
+}
+
 /** 章节节点：保持旧调用签名，内部复用缓存 */
 export function getChapters(root: HTMLElement): HTMLElement[] {
   return getChapterMetrics(root).sections;
+}
+
+/* ── 章节文字滚动视差共享管线：八套场景主题共用同一实现，随 SceneStage 挂载，不随主题切换重建 ── */
+
+export interface TextParallaxCache {
+  par: Map<HTMLElement, string>;
+  rev: Map<HTMLElement, string>;
+}
+
+export function createTextParallaxCache(): TextParallaxCache {
+  return { par: new Map(), rev: new Map() };
+}
+
+/** 单帧更新：几何全部取自 getChapterMetrics 缓存，值未变化不写，与萤森原实现公式一致 */
+export function updateTextParallax(metrics: ChapterMetrics, y: number, vh: number, cache: TextParallaxCache): void {
+  const { sections, tops, heights } = metrics;
+  for (let i = 0; i < sections.length; i++) {
+    const sec = sections[i];
+    const rel = clamp((y + vh / 2 - (tops[i] + heights[i] / 2)) / vh, -1, 1);
+    const par = `${(rel * 30).toFixed(1)}px`;
+    const parRev = `${(-rel * 22).toFixed(1)}px`;
+    if (cache.par.get(sec) !== par) {
+      cache.par.set(sec, par);
+      sec.style.setProperty('--lf-par', par);
+    }
+    if (cache.rev.get(sec) !== parRev) {
+      cache.rev.set(sec, parRev);
+      sec.style.setProperty('--lf-par-rev', parRev);
+    }
+  }
+}
+
+/** 卸载 / reduced-motion 时清理各章节上的内联视差变量与缓存，保证切走主题后无残留偏移 */
+export function clearTextParallax(root: HTMLElement, cache: TextParallaxCache): void {
+  const chapterRoot = getChapterContainer(root) ?? root;
+  chapterRoot.querySelectorAll<HTMLElement>('.lf-chapter').forEach((sec) => {
+    sec.style.removeProperty('--lf-par');
+    sec.style.removeProperty('--lf-par-rev');
+  });
+  cache.par.clear();
+  cache.rev.clear();
 }
 
 /** 连续章节浮点进度，与两主题参考页同一公式；接受缓存几何以避免逐帧布局读 */
@@ -353,6 +405,6 @@ export function clearStageVars(root: HTMLElement): void {
     '--lf-sky-1', '--lf-sky-2', '--lf-sky-3', '--lf-haze-r', '--lf-haze-g', '--lf-haze-b', '--lf-stars', '--lf-warmth',
     '--lf-sea-1', '--lf-sea-2', '--lf-sea-3', '--lf-sunlit', '--lf-gold', '--lf-night', '--lf-warp',
     '--lf-storm', '--lf-clear', '--lf-flash', '--lf-bloom', '--lf-warm', '--lf-rain', '--lf-dusk',
-    '--lf-moon-x', '--lf-moon-y', '--lf-chapter-float', '--lf-par', '--lf-par-rev',
+    '--lf-moon-x', '--lf-moon-y', '--lf-chapter-float',
   ].forEach((name) => root.style.removeProperty(name));
 }

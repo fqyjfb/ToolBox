@@ -299,7 +299,6 @@ const ForestStage: React.FC<ForestStageProps> = ({ onActiveChapterChange, densit
     let lastSky = '';
     let lastChapterFloat = '';
     let lastActive = -1;
-    const parCache = new WeakMap<HTMLElement, { par: string; parRev: string }>();
 
     const scroller = getScroller(stage);
     const layerEls = LAYERS.map((L) => ({ el: document.getElementById(L.id), L }));
@@ -345,29 +344,6 @@ const ForestStage: React.FC<ForestStageProps> = ({ onActiveChapterChange, densit
       if (cf !== lastChapterFloat) {
         lastChapterFloat = cf;
         root.style.setProperty('--lf-chapter-float', cf);
-      }
-
-      if (!reduced) {
-        /* 章节内文字的滚动视差：随章节穿过视口中心产生反向位移 */
-        for (let i = 0; i < sections.length; i++) {
-          const sec = sections[i];
-          const rel = clamp((y + vh / 2 - (metrics.tops[i] + metrics.heights[i] / 2)) / vh, -1, 1);
-          const par = `${(rel * 30).toFixed(1)}px`;
-          const parRev = `${(-rel * 22).toFixed(1)}px`;
-          let cached = parCache.get(sec);
-          if (!cached) {
-            cached = { par: '', parRev: '' };
-            parCache.set(sec, cached);
-          }
-          if (par !== cached.par) {
-            cached.par = par;
-            sec.style.setProperty('--lf-par', par);
-          }
-          if (parRev !== cached.parRev) {
-            cached.parRev = parRev;
-            sec.style.setProperty('--lf-par-rev', parRev);
-          }
-        }
       }
 
       for (let j = 0; j < props.length; j++) {
@@ -423,11 +399,6 @@ const ForestStage: React.FC<ForestStageProps> = ({ onActiveChapterChange, densit
       if (reduced) {
         layerEls.forEach((o) => { if (o.el) o.el.style.transform = ''; });
         props.forEach((p) => { p.el.style.transform = ''; });
-        getChapterMetrics(root).sections.forEach((s) => {
-          s.style.removeProperty('--lf-par');
-          s.style.removeProperty('--lf-par-rev');
-          parCache.delete(s);
-        });
         root.style.setProperty('--lf-moon-x', '0px');
         root.style.setProperty('--lf-moon-y', '0px');
         root.style.setProperty('--lf-chapter-float', '0');

@@ -10,7 +10,7 @@ import JiangnanStage from './stages/JiangnanStage';
 import { FireflySwarmLayer } from './FireflyIcons';
 import SnowfallController from './SnowfallController';
 import SnowHeroLetters from './SnowHeroLetters';
-import { attachPointerParallax } from './stageUtils';
+import { attachPointerParallax, createTextParallaxCache, clearTextParallax, updateTextParallax, getChapterMetrics, setChapterMetricsListener, getSceneRoot, getChapterContainer, getScroller } from './stageUtils';
 import type { WebHomeTheme } from './webHomeTheme';
 
 /* 与风暴一致的鼠标跟随：萤森 / 雪境 / 晨曦 / 听海 / 遨游共用同一套视差驱动 */
@@ -50,6 +50,52 @@ const SceneStage: React.FC<SceneStageProps> = React.memo(({
     if (!selector) return;
     return attachPointerParallax(document.querySelector<HTMLElement>(selector));
   }, [theme, mobile]);
+
+  /* 章节文字滚动视差：与主题解耦的共享管线，八套主题共用，切主题只换舞台、文字位移连续不重建 */
+  useEffect(() => {
+    if (ambient) return;
+    const origin = container ?? document.querySelector<HTMLElement>('.web-home, .mobile-shell');
+    if (!origin) return;
+    const root = getSceneRoot(origin);
+    if (!root) return;
+    const chapterRoot = getChapterContainer(root) ?? root;
+    /* 桌面背景层无章节节点：不挂载文字视差 */
+    if (!chapterRoot.querySelector('.lf-chapter')) return;
+    const reducedMQ = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const cache = createTextParallaxCache();
+    const scroller = getScroller(origin);
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      if (reducedMQ.matches) return;
+      const metrics = getChapterMetrics(root);
+      const y = scroller ? scroller.scrollTop : window.scrollY;
+      const vh = scroller ? scroller.clientHeight : window.innerHeight;
+      updateTextParallax(metrics, y, vh, cache);
+    };
+    const request = () => {
+      if (!raf) raf = window.requestAnimationFrame(update);
+    };
+    /* 预建章节几何缓存后注册失效回调：文案切换导致章节高度变化时即时重算，消除过期几何错位 */
+    getChapterMetrics(root);
+    setChapterMetricsListener(root, request);
+    (scroller ?? window).addEventListener('scroll', request, { passive: true });
+    window.addEventListener('resize', request);
+    const onMotionChange = () => {
+      if (reducedMQ.matches) clearTextParallax(root, cache);
+      else request();
+    };
+    reducedMQ.addEventListener?.('change', onMotionChange);
+    request();
+    return () => {
+      if (raf) window.cancelAnimationFrame(raf);
+      setChapterMetricsListener(root, null);
+      (scroller ?? window).removeEventListener('scroll', request);
+      window.removeEventListener('resize', request);
+      reducedMQ.removeEventListener?.('change', onMotionChange);
+      clearTextParallax(root, cache);
+    };
+  }, [ambient, container, mobile]);
 
   return (
   <>

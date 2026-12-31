@@ -22,7 +22,7 @@
 .mobile-shell .lf-hero__scrim { height: 42vh; width: 100%; }
 .mobile-shell .lf-hero__inner { width: 100%; }
 .mobile-shell .lf-hero__title {
-  font-size: clamp(2.5rem, 13vw, 3.75rem);
+  font-size: clamp(3rem, 17vw, 5.5rem);
   overflow-wrap: anywhere;
 }
 .mobile-shell .lf-hero__latin {
