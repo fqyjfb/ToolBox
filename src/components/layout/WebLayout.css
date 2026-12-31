@@ -1,0 +1,23 @@
+/* Web 端统一 8 主题首页壳：不再保留旧版点阵白底 / 旧导航 / 旧页脚 */
+
+.web-page {
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+@supports (height: 100dvh) {
+  .web-page { height: 100dvh; }
+}
+
+.web-page__main {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow-y: auto;
+}

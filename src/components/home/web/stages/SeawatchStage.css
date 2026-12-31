@@ -95,14 +95,14 @@
 #sw-reef-fore { filter: blur(1.2px); }
 
 /* 分层海雾带：雾色跟随章节令牌 */
-.sw-haze { position: absolute; left: -10%; right: -10%; bottom: 38vh; height: 48vh; pointer-events: none; background: radial-gradient(75% 100% at 50% 100%, rgba(var(--lf-haze), .24), transparent 72%); }
+.sw-haze { position: absolute; left: -10%; right: -10%; bottom: 38vh; height: 48vh; pointer-events: none; background: radial-gradient(75% 100% at 50% 100%, rgba(var(--lf-haze-r), var(--lf-haze-g), var(--lf-haze-b), .24), transparent 72%); }
 .sw-fogband {
   position: absolute;
   left: -12%;
   right: -12%;
   height: 22vh;
   pointer-events: none;
-  background: linear-gradient(180deg, transparent, rgba(var(--lf-haze), .13) 48%, transparent);
+  background: linear-gradient(180deg, transparent, rgba(var(--lf-haze-r), var(--lf-haze-g), var(--lf-haze-b), .13) 48%, transparent);
   filter: blur(12px);
   animation: sw-fogdrift 40s ease-in-out infinite alternate;
 }

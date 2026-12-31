@@ -102,8 +102,8 @@
 .ls-orbs--mid { opacity: .88; }
 
 .ls-haze { position: absolute; left: -10%; right: -10%; height: 60vh; pointer-events: none; }
-.ls-haze--1 { bottom: -6vh; background: radial-gradient(70% 100% at 50% 100%, rgba(var(--lf-haze), .24), transparent 70%); }
-.ls-haze--2 { bottom: -10vh; background: radial-gradient(80% 100% at 50% 100%, rgba(var(--lf-haze), .20), transparent 72%); }
+.ls-haze--1 { bottom: -6vh; background: radial-gradient(70% 100% at 50% 100%, rgba(var(--lf-haze-r), var(--lf-haze-g), var(--lf-haze-b), .24), transparent 70%); }
+.ls-haze--2 { bottom: -10vh; background: radial-gradient(80% 100% at 50% 100%, rgba(var(--lf-haze-r), var(--lf-haze-g), var(--lf-haze-b), .20), transparent 72%); }
 
 .ls-fogband {
   position: absolute;
@@ -111,7 +111,7 @@
   right: -12%;
   height: 30vh;
   pointer-events: none;
-  background: linear-gradient(180deg, transparent, rgba(var(--lf-haze), .12) 48%, transparent);
+  background: linear-gradient(180deg, transparent, rgba(var(--lf-haze-r), var(--lf-haze-g), var(--lf-haze-b), .12) 48%, transparent);
   filter: blur(12px);
   animation: ls-fogdrift 38s ease-in-out infinite alternate;
 }
@@ -120,7 +120,7 @@
 .ls-fogband--3 {
   bottom: -4vh;
   height: 38vh;
-  background: linear-gradient(180deg, transparent, rgba(var(--lf-haze), .18) 55%, rgba(var(--lf-haze), .10));
+  background: linear-gradient(180deg, transparent, rgba(var(--lf-haze-r), var(--lf-haze-g), var(--lf-haze-b), .18) 55%, rgba(var(--lf-haze-r), var(--lf-haze-g), var(--lf-haze-b), .10));
   animation-duration: 64s;
 }
 @keyframes ls-fogdrift { from { transform: translate3d(-4%, 0, 0); } to { transform: translate3d(5%, 1.5vh, 0); } }
@@ -132,7 +132,7 @@
   bottom: -12vh;
   height: 44vh;
   pointer-events: none;
-  background: radial-gradient(72% 100% at 50% 100%, rgba(var(--lf-haze), .18), transparent 70%);
+  background: radial-gradient(72% 100% at 50% 100%, rgba(var(--lf-haze-r), var(--lf-haze-g), var(--lf-haze-b), .18), transparent 70%);
 }
 
 .ls-mist {
@@ -140,7 +140,7 @@
   left: -30%;
   width: 160%;
   height: 34vh;
-  background: radial-gradient(closest-side, rgba(var(--lf-haze), .20), transparent);
+  background: radial-gradient(closest-side, rgba(var(--lf-haze-r), var(--lf-haze-g), var(--lf-haze-b), .20), transparent);
   animation: ls-mist 46s linear infinite alternate;
 }
 .ls-mist--1 { top: 38vh; }

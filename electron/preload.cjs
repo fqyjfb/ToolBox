@@ -210,6 +210,7 @@ contextBridge.exposeInMainWorld('electron', {
   resolveIcons: (urls, type) => ipcRenderer.invoke('icon:resolve', { urls, type }),
   getIconCacheStats: () => ipcRenderer.invoke('get-icon-cache-stats'),
   networkTest: (payload) => ipcRenderer.invoke('network:test', payload),
+  ip: { locate: () => ipcRenderer.invoke('ip:locate') },
   getUserDataPath: () => ipcRenderer.invoke('get-user-data-path'),
   openUserDataFolder: () => ipcRenderer.invoke('open-user-data-folder'),
   getShortcuts: () => ipcRenderer.invoke('get-shortcuts'),

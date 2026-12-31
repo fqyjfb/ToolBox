@@ -12,6 +12,8 @@ export const STORAGE_KEYS = {
   WEB_HOME_THEME: 'toolbox_web_home_theme',
   BROWSER_MODE: 'toolbox_browser_mode',
   WEATHER_CITY: 'weatherCity',
+  // 天气定位来源元信息（与 WEATHER_CITY 配套，清缓存时需一并保留）
+  WEATHER_LOCATION_META: 'weather_location_meta',
   NOTIFICATION_ERRORS: 'toolbox_notification_errors',
   SIDEBAR: 'sidebar-storage-v1',
 

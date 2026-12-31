@@ -91,14 +91,14 @@
 
 /* 分层雾带与浮雾：雾色跟随章节令牌 */
 .ld-haze { position: absolute; left: -10%; right: -10%; height: 60vh; pointer-events: none; }
-.ld-haze--1 { bottom: -6vh; background: radial-gradient(70% 100% at 62% 100%, rgba(var(--lf-haze), .26), transparent 70%); }
-.ld-haze--2 { bottom: -10vh; background: radial-gradient(80% 100% at 50% 100%, rgba(var(--lf-haze), .22), transparent 72%); }
-.ld-fogband { position: absolute; left: -12%; right: -12%; height: 28vh; pointer-events: none; background: linear-gradient(180deg, transparent, rgba(var(--lf-haze), .14) 48%, transparent); filter: blur(12px); animation: ld-fogdrift 38s ease-in-out infinite alternate; }
+.ld-haze--1 { bottom: -6vh; background: radial-gradient(70% 100% at 62% 100%, rgba(var(--lf-haze-r), var(--lf-haze-g), var(--lf-haze-b), .26), transparent 70%); }
+.ld-haze--2 { bottom: -10vh; background: radial-gradient(80% 100% at 50% 100%, rgba(var(--lf-haze-r), var(--lf-haze-g), var(--lf-haze-b), .22), transparent 72%); }
+.ld-fogband { position: absolute; left: -12%; right: -12%; height: 28vh; pointer-events: none; background: linear-gradient(180deg, transparent, rgba(var(--lf-haze-r), var(--lf-haze-g), var(--lf-haze-b), .14) 48%, transparent); filter: blur(12px); animation: ld-fogdrift 38s ease-in-out infinite alternate; }
 .ld-fogband--1 { top: 24vh; }
 .ld-fogband--2 { top: 56vh; animation-duration: 52s; animation-direction: alternate-reverse; opacity: .8; }
-.ld-fogband--3 { bottom: -4vh; height: 36vh; background: linear-gradient(180deg, transparent, rgba(var(--lf-haze), .20) 55%, rgba(var(--lf-haze), .10)); animation-duration: 64s; }
+.ld-fogband--3 { bottom: -4vh; height: 36vh; background: linear-gradient(180deg, transparent, rgba(var(--lf-haze-r), var(--lf-haze-g), var(--lf-haze-b), .20) 55%, rgba(var(--lf-haze-r), var(--lf-haze-g), var(--lf-haze-b), .10)); animation-duration: 64s; }
 @keyframes ld-fogdrift { from { transform: translate3d(-4%, 0, 0); } to { transform: translate3d(5%, 1.5vh, 0); } }
-.ld-mist { position: absolute; left: -30%; width: 160%; height: 32vh; background: radial-gradient(closest-side, rgba(var(--lf-haze), .22), transparent); filter: blur(8px); animation: ld-mist 46s linear infinite alternate; }
+.ld-mist { position: absolute; left: -30%; width: 160%; height: 32vh; background: radial-gradient(closest-side, rgba(var(--lf-haze-r), var(--lf-haze-g), var(--lf-haze-b), .22), transparent); filter: blur(8px); animation: ld-mist 46s linear infinite alternate; }
 .ld-mist--1 { top: 40vh; }
 .ld-mist--2 { top: 66vh; animation-duration: 64s; animation-direction: alternate-reverse; opacity: .75; }
 @keyframes ld-mist { from { transform: translate3d(-8%, 0, 0); } to { transform: translate3d(8%, 0, 0); } }

@@ -1740,6 +1740,16 @@ const registerIpcHandlers = () => {
     return { code: 0, msg: '设置已更新' };
   });
 
+  // 国内 IP 城市定位（零 API Key）：主进程离线库 + 服务端请求，规避渲染层 file:// 的 CORS 限制
+  ipcMain.handle('ip:locate', async () => {
+    try {
+      return await require('../lib/ipLocationService.cjs').locateDomesticCity();
+    } catch (error) {
+      console.error('[MainWindow] ip:locate failed:', error);
+      return { error: 'LOCATION_UNAVAILABLE' };
+    }
+  });
+
   ipcMain.handle('network:test', async (event, { url, timeout }) => {
     const start = Date.now();
     if (!url || typeof url !== 'string' || !/^https?:\/\//.test(url)) {

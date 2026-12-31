@@ -52,6 +52,8 @@ export const queryKeys = {
 
   weather: {
     all: ['weather'] as const,
+    /** 当前定位结果（三端共用，订阅变更时同步更新） */
+    location: () => [...queryKeys.weather.all, 'location'] as const,
     /** 实时天气（首页天气卡与顶栏天气入口共用同一份缓存） */
     current: (city: string) => [...queryKeys.weather.all, 'current', city] as const,
     /** 多日预报（同上，与实时天气按同一城市去重） */

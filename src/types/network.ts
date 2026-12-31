@@ -26,11 +26,17 @@ export interface IconCacheConfig {
   requestTimeout: number;
 }
 
+export interface IpLocationConfig {
+  endpoint: string;
+  requestTimeout: number;
+}
+
 export interface NetworkConfig {
   appUpdate: AppUpdateConfig;
   hotNews: HotNewsConfig;
   pluginStore: PluginStoreConfig;
   iconCache: IconCacheConfig;
+  ipLocation: IpLocationConfig;
 }
 
 export interface NetworkTestResult {

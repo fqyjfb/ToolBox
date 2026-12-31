@@ -9,8 +9,13 @@ import SettingSection from './SettingSection';
 import SettingRow from './SettingRow';
 import { WindowSize } from '../../types/settings';
 import { useToastStore } from '../../store/toastStore';
-import localStorageService, { STORAGE_KEYS } from '../../services/localStorageService';
-import { IP_API_URL } from '../../utils/weatherLocation';
+import {
+  detectCurrentLocation,
+  getWeatherLocation,
+  setManualWeatherCity,
+  saveResolvedLocation,
+  WeatherLocationError,
+} from '../../utils/weatherLocation';
 
 interface GeneralTabProps {
   autostartEnabled: boolean;
@@ -84,9 +89,7 @@ const GeneralTab: React.FC<GeneralTabProps> = ({
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [weatherCity, setWeatherCity] = useState(() => 
-    localStorageService.getString(STORAGE_KEYS.WEATHER_CITY) || '无锡'
-  );
+  const [weatherCity, setWeatherCity] = useState(() => getWeatherLocation()?.city ?? '');
 
   interface LockStatus {
     lockPassword?: string;
@@ -155,16 +158,16 @@ const GeneralTab: React.FC<GeneralTabProps> = ({
   const handleLocationClick = async () => {
     setLocationLoading(true);
     try {
-      const response = await fetch(IP_API_URL);
-      const data = await response.json();
-      if (data.status === 'success') {
-        setWeatherCity(data.city);
-        addToast({ type: 'success', message: `已定位到 ${data.city}` });
+      const loc = await detectCurrentLocation({ force: true });
+      setWeatherCity(loc.city);
+      saveResolvedLocation(loc);
+      addToast({ type: 'success', message: `已定位到 ${loc.city}` });
+    } catch (error) {
+      if (error instanceof WeatherLocationError && error.code === 'NON_MAINLAND_NETWORK') {
+        addToast({ type: 'warning', message: '当前网络暂不支持自动定位，可手动输入天气城市' });
       } else {
-        addToast({ type: 'error', message: '定位失败，请重试' });
+        addToast({ type: 'warning', message: '定位暂时不可用，可手动输入天气城市' });
       }
-    } catch {
-      addToast({ type: 'error', message: '网络错误，无法定位' });
     } finally {
       setLocationLoading(false);
     }
@@ -173,8 +176,11 @@ const GeneralTab: React.FC<GeneralTabProps> = ({
   const handleWeatherCitySave = () => {
     const city = weatherCity.trim();
     if (city) {
-      localStorageService.setString(STORAGE_KEYS.WEATHER_CITY, city);
-      addToast({ type: 'success', message: `天气城市已设置为 ${city}` });
+      const loc = setManualWeatherCity(city);
+      setWeatherCity(loc.city);
+      addToast({ type: 'success', message: `天气城市已设置为 ${loc.city}` });
+    } else {
+      addToast({ type: 'warning', message: '请输入城市名称' });
     }
   };
 

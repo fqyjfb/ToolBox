@@ -42,6 +42,10 @@ const DEFAULT_CONFIG: NetworkConfig = {
     maxItems: 500,
     requestTimeout: 10000,
   },
+  ipLocation: {
+    endpoint: '',
+    requestTimeout: 0,
+  },
 };
 
 const createEmptyForm = (): NetworkConfig => ({
@@ -49,6 +53,7 @@ const createEmptyForm = (): NetworkConfig => ({
   hotNews: { primaryUrl: '', fallbackUrl: '', requestTimeout: 0 },
   pluginStore: { registryUrls: [], githubRawMirrors: [], githubApiMirrors: [], requestTimeout: 0 },
   iconCache: { ttl: 0, maxItems: 0, requestTimeout: 0 },
+  ipLocation: { endpoint: '', requestTimeout: 0 },
 });
 
 const isValidUrl = (url: string): boolean => /^https?:\/\/.+/.test(url.trim());
@@ -148,6 +153,10 @@ const NetworkTab: React.FC = () => {
                 ttl: nc.iconCache?.ttl && nc.iconCache.ttl !== DEFAULT_CONFIG.iconCache.ttl ? nc.iconCache.ttl : 0,
                 maxItems: nc.iconCache?.maxItems && nc.iconCache.maxItems !== DEFAULT_CONFIG.iconCache.maxItems ? nc.iconCache.maxItems : 0,
                 requestTimeout: nc.iconCache?.requestTimeout && nc.iconCache.requestTimeout !== DEFAULT_CONFIG.iconCache.requestTimeout ? nc.iconCache.requestTimeout : 0,
+              },
+              ipLocation: {
+                endpoint: nc.ipLocation?.endpoint && nc.ipLocation.endpoint !== DEFAULT_CONFIG.ipLocation.endpoint ? nc.ipLocation.endpoint : '',
+                requestTimeout: nc.ipLocation?.requestTimeout && nc.ipLocation.requestTimeout !== DEFAULT_CONFIG.ipLocation.requestTimeout ? nc.ipLocation.requestTimeout : 0,
               },
             });
           }
@@ -291,6 +300,19 @@ const NetworkTab: React.FC = () => {
           </SettingRow>
           <SettingRow label="下载超时 (ms)">
             <input type="number" value={form.iconCache.requestTimeout || ''} onChange={e => updateField('iconCache', 'requestTimeout', Number(e.target.value) || 0)} placeholder={String(DEFAULT_CONFIG.iconCache.requestTimeout)} className="w-24 px-2 py-1 text-sm border border-content rounded-md bg-surface text-content-primary" />
+          </SettingRow>
+        </SettingSection>
+
+        <SettingSection title="IP 定位" subtitle="留空使用内置离线库与国内零 Key 定位；可填入自建无 Key 定位服务地址（无需 API Key）。">
+          <SettingRow label="自定义端点">
+            <div className="flex items-center gap-2">
+              <input type="text" value={form.ipLocation.endpoint} onChange={e => updateField('ipLocation', 'endpoint', e.target.value)} placeholder="可选，https://..." className="w-64 px-2 py-1 text-sm border border-content bg-surface text-content-primary" />
+              <TestButton keyName="ipLocation.endpoint" url={form.ipLocation.endpoint} />
+              <DefaultButton onClick={() => updateField('ipLocation', 'endpoint', '')} />
+            </div>
+          </SettingRow>
+          <SettingRow label="请求超时 (ms)">
+            <input type="number" value={form.ipLocation.requestTimeout || ''} onChange={e => updateField('ipLocation', 'requestTimeout', Number(e.target.value) || 0)} placeholder="默认 3500" className="w-24 px-2 py-1 text-sm border border-content rounded-md bg-surface text-content-primary" />
           </SettingRow>
         </SettingSection>
 

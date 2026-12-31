@@ -249,7 +249,10 @@ export function setSkyVars(
   root.style.setProperty('--lf-sky-1', out[0]);
   root.style.setProperty('--lf-sky-2', out[1]);
   root.style.setProperty('--lf-sky-3', out[2]);
-  root.style.setProperty('--lf-haze', hz.join(','));
+  /* 三通道独立数值：避免部分浏览器对 rgba(var(逗号三元组), α) 逐帧替换的解析异常 */
+  root.style.setProperty('--lf-haze-r', String(hz[0]));
+  root.style.setProperty('--lf-haze-g', String(hz[1]));
+  root.style.setProperty('--lf-haze-b', String(hz[2]));
   root.style.setProperty('--lf-stars', starsStr);
   if (warmth !== null) root.style.setProperty('--lf-warmth', warmth.toFixed(3));
   if (sea.length) sea.forEach((value, index) => root.style.setProperty(`--lf-sea-${index + 1}`, value));
@@ -335,7 +338,7 @@ export function attachPointerParallax(stage: HTMLElement | null): () => void {
 /** 舞台卸载时清除写入根元素的内联变量，避免切主题后残留覆盖 CSS 令牌 */
 export function clearStageVars(root: HTMLElement): void {
   [
-    '--lf-sky-1', '--lf-sky-2', '--lf-sky-3', '--lf-haze', '--lf-stars', '--lf-warmth',
+    '--lf-sky-1', '--lf-sky-2', '--lf-sky-3', '--lf-haze-r', '--lf-haze-g', '--lf-haze-b', '--lf-stars', '--lf-warmth',
     '--lf-sea-1', '--lf-sea-2', '--lf-sea-3', '--lf-sunlit', '--lf-gold', '--lf-night', '--lf-warp',
     '--lf-storm', '--lf-clear', '--lf-flash', '--lf-bloom', '--lf-warm', '--lf-rain', '--lf-dusk',
     '--lf-moon-x', '--lf-moon-y', '--lf-chapter-float', '--lf-par', '--lf-par-rev',

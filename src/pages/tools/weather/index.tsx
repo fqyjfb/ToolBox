@@ -1,39 +1,50 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw, Droplets, Gauge, Sun, Cloud, CloudSun, CloudRain, CloudSnow, Wind, Clock, MapPin, AlertTriangle, Search } from 'lucide-react';
 import { apiService } from '../../../services/api';
-import { isWeb } from '../../../utils/environment';
-import { getWeatherCity } from '../../../utils/weatherLocation';
+import {
+  detectCurrentLocation,
+  getWeatherLocation,
+  normalizeCityName,
+  setManualWeatherCity,
+  subscribeWeatherCity,
+  WeatherLocationError,
+} from '../../../utils/weatherLocation';
+import { locationQuery } from '../../../services/weatherQueries';
+import { queryKeys } from '../../../queries/keys';
 import type { WeatherInfo, DailyForecast, HourlyForecast } from '../../../types/weather';
 import LoadingSpinner from '../../../components/ui/LoadingSpinner';
-import { localStorageService, STORAGE_KEYS } from '../../../services/localStorageService';
 import { DISPLAY_LIMITS } from '../../../constants/timers';
 import { getDayName, formatShortDate } from '../../../utils/format';
 
 const WeatherPage: React.FC = () => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const locQuery = useQuery(locationQuery());
+  const city = locQuery.data?.city || '';
   const [weatherData, setWeatherData] = useState<WeatherInfo | null>(null);
   const [dailyForecast, setDailyForecast] = useState<DailyForecast[]>([]);
   const [hourlyForecast, setHourlyForecast] = useState<HourlyForecast[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [searchCity, setSearchCity] = useState('');
-  const [isInitialized, setIsInitialized] = useState(false);
-  const [city, setCity] = useState(localStorageService.getString(STORAGE_KEYS.WEATHER_CITY) || '无锡');
 
   const fetchWeather = useCallback(async () => {
+    if (!city) return;
+    const queryCity = normalizeCityName(city);
     setLoading(true);
     setError('');
 
     try {
-      const data = await apiService.getWeather(city);
+      const data = await apiService.getWeather(queryCity);
       if (data?.data) {
         setWeatherData(data.data);
       } else {
-        setError('获取天气失败');
+        setError('天气数据暂时为空');
       }
 
-      const forecastData = await apiService.getWeatherForecast(city, 7);
+      const forecastData = await apiService.getWeatherForecast(queryCity, 7);
       if (forecastData?.data?.daily_forecast) {
         setDailyForecast(forecastData.data.daily_forecast);
       }
@@ -42,7 +53,7 @@ const WeatherPage: React.FC = () => {
         setHourlyForecast(hourlyData);
       }
     } catch {
-      setError('网络错误');
+      setError('天气服务暂时不可用');
     } finally {
       setLoading(false);
     }
@@ -50,7 +61,7 @@ const WeatherPage: React.FC = () => {
 
   const handleSearchCity = () => {
     if (searchCity.trim()) {
-      setCity(searchCity.trim());
+      setManualWeatherCity(searchCity.trim());
       setSearchCity('');
     }
   };
@@ -66,33 +77,42 @@ const WeatherPage: React.FC = () => {
   };
 
   useEffect(() => {
-    const initializeCity = async () => {
-      let detectedCity = localStorageService.getString(STORAGE_KEYS.WEATHER_CITY);
-      
-      if (!detectedCity && isWeb()) {
-        try {
-          detectedCity = await getWeatherCity();
-        } catch {
-          detectedCity = '';
-        }
+    const unsubscribe = subscribeWeatherCity(() => {
+      queryClient.setQueryData(queryKeys.weather.location(), getWeatherLocation());
+      queryClient.invalidateQueries({ queryKey: queryKeys.weather.all });
+    });
+    const unsubscribeSetting = window.electron?.onSettingChanged?.((setting) => {
+      if (setting?.name === 'networkConfig') {
+        queryClient.invalidateQueries({ queryKey: queryKeys.weather.all });
       }
-      
-      if (detectedCity) {
-        setCity(detectedCity);
-      }
-      
-      setIsInitialized(true);
+    });
+    return () => {
+      unsubscribe();
+      unsubscribeSetting?.();
     };
-    
-    initializeCity();
-  }, []);
+  }, [queryClient]);
 
   useEffect(() => {
-    if (isInitialized) {
+    if (city) {
       const timer = setTimeout(() => fetchWeather(), 0);
       return () => clearTimeout(timer);
     }
-  }, [isInitialized, fetchWeather]);
+  }, [city, fetchWeather]);
+
+  const isLocationBlocked =
+    locQuery.error instanceof WeatherLocationError && locQuery.error.code === 'NON_MAINLAND_NETWORK';
+
+  const handleRetry = async () => {
+    if (isLocationBlocked) {
+      try {
+        const loc = await detectCurrentLocation({ force: true });
+        queryClient.setQueryData(queryKeys.weather.location(), loc);
+        await queryClient.invalidateQueries({ queryKey: queryKeys.weather.all });
+      } catch { /* 仍定位受限时保持当前友好提示 */ }
+      return;
+    }
+    await fetchWeather();
+  };
 
   const formatHour = (datetime: string) => {
     return datetime.split(' ')[1]?.slice(0, DISPLAY_LIMITS.TIME_SLICE_LENGTH) || '';
@@ -234,7 +254,7 @@ const WeatherPage: React.FC = () => {
     return levelMap[level] || level;
   };
 
-  if (loading) {
+  if (locQuery.isPending || loading) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
         <LoadingSpinner size="lg" />
@@ -242,20 +262,60 @@ const WeatherPage: React.FC = () => {
     );
   }
 
-  if (error || !weatherData) {
+  if (isLocationBlocked || error || !weatherData) {
     return (
-      <div>
-        <div className="bg-surface rounded-lg shadow-md p-6">
-          <div className="flex flex-col items-center justify-center text-content-secondary">
-            <Cloud className="w-12 h-12 mb-3 opacity-50" />
-            <p className="text-sm">{error || '无法获取天气数据'}</p>
-            <button
-              onClick={fetchWeather}
-              className="mt-3 flex items-center gap-2 px-3 py-1.5 bg-primary text-button-text rounded-md hover:bg-primary-hover transition-colors text-sm"
-            >
-              <RefreshCw className="w-4 h-4" />
-              重试
-            </button>
+      <div className="overflow-y-auto max-h-[calc(100vh-80px)] scrollbar-hide">
+        <div className="bg-surface rounded-lg shadow-md overflow-hidden">
+          <div className="bg-surface-secondary-50 px-6 py-10 text-center">
+            <div className="w-14 h-14 mx-auto mb-4 rounded-full bg-surface flex items-center justify-center">
+              <Cloud className="w-7 h-7 text-content-tertiary" />
+            </div>
+            <h3 className="text-base font-semibold text-content-primary mb-1.5">
+              {isLocationBlocked ? '暂时无法自动获取位置' : '天气暂时没能加载出来'}
+            </h3>
+            <p className="text-xs text-content-secondary leading-relaxed max-w-sm mx-auto">
+              {isLocationBlocked
+                ? '当前网络暂不支持自动定位，直接搜索城市就能查看天气，也可以在设置中手动指定城市。'
+                : '可能是网络波动或天气服务繁忙，稍后重试就好；也可以直接搜索其它城市查看。'}
+            </p>
+
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+              <button
+                onClick={handleRetry}
+                className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-button-text bg-primary hover:bg-primary-hover rounded-md transition-colors"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                {isLocationBlocked ? '重新定位' : '重新加载'}
+              </button>
+              <button
+                onClick={() => navigate('/settings')}
+                className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-content-secondary bg-surface hover:bg-menu-hover rounded-md transition-colors"
+              >
+                <MapPin className="w-3.5 h-3.5" />
+                手动设置城市
+              </button>
+            </div>
+
+            <div className="mt-6 pt-5 border-t border-content flex flex-wrap items-center justify-center gap-2">
+              <div className="relative">
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-content-tertiary" />
+                <input
+                  type="text"
+                  value={searchCity}
+                  onChange={(e) => setSearchCity(e.target.value)}
+                  onKeyDown={handleKeyPress}
+                  placeholder="输入城市名，如 南京"
+                  className="pl-8 pr-3 py-1.5 text-xs border border-content bg-surface rounded-md text-content-primary placeholder:text-content-tertiary w-48"
+                />
+              </div>
+              <button
+                onClick={handleSearchCity}
+                className="px-3 py-1.5 text-xs font-medium text-button-text bg-primary hover:bg-primary-hover rounded-md transition-colors"
+              >
+                查询天气
+              </button>
+            </div>
+            <p className="mt-2.5 text-[11px] text-content-tertiary">支持国内城市，输入「南京」或「南京市」都可以</p>
           </div>
         </div>
       </div>

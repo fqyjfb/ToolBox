@@ -1,13 +1,17 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { isWeb } from '../utils/environment';
-import { getWeatherCity } from '../utils/weatherLocation';
-import localStorageService, { STORAGE_KEYS } from '../services/localStorageService';
-import { weatherQuery, weatherForecastQuery } from '../services/weatherQueries';
+import { queryKeys } from '../queries/keys';
+import {
+  detectCurrentLocation,
+  getWeatherLocation,
+  subscribeWeatherCity,
+  WeatherLocationError,
+} from '../utils/weatherLocation';
+import { locationQuery, weatherQuery, weatherForecastQuery } from '../services/weatherQueries';
 
 /**
  * 天气数据获取：首页天气卡片与头部天气入口共用。
- * 负责城市初始化（Web 端自动定位）、实时天气 / 预报拉取，以及每分钟刷新当前时间。
+ * 负责城市定位（三端统一）、实时天气 / 预报拉取，以及每分钟刷新当前时间。
  *
  * 实时天气与预报改走 React Query 缓存（见 services/weatherQueries.ts）：
  * 两个入口按 city 命中同一份缓存，避免同一城市重复发起两轮网络请求。
@@ -16,29 +20,29 @@ import { weatherQuery, weatherForecastQuery } from '../services/weatherQueries';
 export const useWeather = () => {
   const queryClient = useQueryClient();
   const [currentTime, setCurrentTime] = useState(new Date());
-  const [isInitialized, setIsInitialized] = useState(false);
-  const [city, setCity] = useState(localStorageService.getString(STORAGE_KEYS.WEATHER_CITY) || '无锡');
+  const locQuery = useQuery(locationQuery());
+  const city = locQuery.data?.city || '';
+  const isInitialized = !!city;
+
+  // 城市或桌面自定义网络配置变更时同步 query 缓存并刷新天气，
+  // 避免旧的 locationQuery 缓存把新城市覆盖回去。
+  useEffect(() => {
+    const unsubscribeCity = subscribeWeatherCity(() => {
+      queryClient.setQueryData(queryKeys.weather.location(), getWeatherLocation());
+      queryClient.invalidateQueries({ queryKey: queryKeys.weather.all });
+    });
+    const unsubscribeSetting = window.electron?.onSettingChanged?.((setting) => {
+      if (setting?.name === 'networkConfig') {
+        queryClient.invalidateQueries({ queryKey: queryKeys.weather.all });
+      }
+    });
+    return () => {
+      unsubscribeCity();
+      unsubscribeSetting?.();
+    };
+  }, [queryClient]);
 
   useEffect(() => {
-    const initializeCity = async () => {
-      let detectedCity = localStorageService.getString(STORAGE_KEYS.WEATHER_CITY);
-
-      if (!detectedCity && isWeb()) {
-        try {
-          detectedCity = await getWeatherCity();
-        } catch {
-          detectedCity = '';
-        }
-      }
-
-      if (detectedCity) {
-        setCity(detectedCity);
-      }
-
-      setIsInitialized(true);
-    };
-
-    initializeCity();
     const interval = setInterval(() => setCurrentTime(new Date()), 60000);
     return () => clearInterval(interval);
   }, []);
@@ -48,11 +52,19 @@ export const useWeather = () => {
   const forecastResult = useQuery({ ...weatherForecastQuery(city), enabled: isInitialized });
 
   const fetchWeather = useCallback(async () => {
+    if (locQuery.isError) {
+      try {
+        const loc = await detectCurrentLocation({ force: true });
+        queryClient.setQueryData(queryKeys.weather.location(), loc);
+        await queryClient.invalidateQueries({ queryKey: queryKeys.weather.all });
+      } catch { /* 仍定位受限时保持当前友好提示 */ }
+      return;
+    }
     await Promise.all([
       queryClient.refetchQueries({ queryKey: weatherQuery(city).queryKey }),
       queryClient.refetchQueries({ queryKey: weatherForecastQuery(city).queryKey }),
     ]);
-  }, [queryClient, city]);
+  }, [queryClient, city, locQuery.isError]);
 
   const weatherData = currentWeather.data ?? null;
   const forecast = forecastResult.data ?? [];
@@ -68,14 +80,21 @@ export const useWeather = () => {
       });
     } catch { /* 快照仅是缓存，推送失败静默 */ }
   }, [weatherData]);
-  // isFetching 对应原实现「请求进行中」的语义（手动刷新时同样为 true）
-  const loading = currentWeather.isFetching || forecastResult.isFetching;
-  const error =
-    currentWeather.isError || forecastResult.isError
-      ? '网络错误'
-      : currentWeather.isSuccess && !currentWeather.data
-        ? '获取天气失败'
-        : '';
 
-  return { weatherData, forecast, loading, error, currentTime, city, fetchWeather };
+  // isFetching 对应原实现「请求进行中」的语义（手动刷新时同样为 true）
+  const loading = locQuery.isPending || currentWeather.isFetching || forecastResult.isFetching;
+  let error = '';
+  let errorCode: 'NON_MAINLAND_NETWORK' | 'WEATHER_UNAVAILABLE' | '' = '';
+  if (locQuery.error instanceof WeatherLocationError && locQuery.error.code === 'NON_MAINLAND_NETWORK') {
+    error = '暂未定位到城市';
+    errorCode = 'NON_MAINLAND_NETWORK';
+  } else if (currentWeather.isError || forecastResult.isError) {
+    error = '天气暂时加载失败';
+    errorCode = 'WEATHER_UNAVAILABLE';
+  } else if (currentWeather.isSuccess && !currentWeather.data) {
+    error = '暂未获取到天气';
+    errorCode = 'WEATHER_UNAVAILABLE';
+  }
+
+  return { weatherData, forecast, loading, error, errorCode, currentTime, city, fetchWeather };
 };

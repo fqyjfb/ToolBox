@@ -62,6 +62,10 @@ const defaultNetworkConfig = {
     maxItems: 500,
     requestTimeout: 10000,
   },
+  ipLocation: {
+    endpoint: '',
+    requestTimeout: 0,
+  },
 };
 
 const getNetworkConfig = () => {
@@ -72,6 +76,7 @@ const getNetworkConfig = () => {
     hotNews: { ...defaultNetworkConfig.hotNews, ...(saved.hotNews || {}) },
     pluginStore: { ...defaultNetworkConfig.pluginStore, ...(saved.pluginStore || {}) },
     iconCache: { ...defaultNetworkConfig.iconCache, ...(saved.iconCache || {}) },
+    ipLocation: { ...defaultNetworkConfig.ipLocation, ...(saved.ipLocation || {}) },
   };
   cachedNetworkConfig = {
     appUpdate: {
@@ -100,6 +105,10 @@ const getNetworkConfig = () => {
       ttl: merged.iconCache.ttl || defaultNetworkConfig.iconCache.ttl,
       maxItems: merged.iconCache.maxItems || defaultNetworkConfig.iconCache.maxItems,
       requestTimeout: merged.iconCache.requestTimeout || defaultNetworkConfig.iconCache.requestTimeout,
+    },
+    ipLocation: {
+      endpoint: merged.ipLocation.endpoint || defaultNetworkConfig.ipLocation.endpoint,
+      requestTimeout: merged.ipLocation.requestTimeout || defaultNetworkConfig.ipLocation.requestTimeout,
     },
   };
   return cachedNetworkConfig;

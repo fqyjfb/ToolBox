@@ -127,6 +127,13 @@ declare interface Window {
       byType: Record<'general' | 'plugin' | 'app', { count: number; size: number }>;
     }>;
     networkTest: (payload: { url: string; timeout?: number }) => Promise<{ ok: boolean; statusCode: number; latencyMs: number; error: string | null }>;
+    /** 国内 IP 城市定位（零 Key）；明确非大陆或全部不可达时返回结构化错误码 */
+    ip: {
+      locate: () => Promise<
+        | { city: string; province?: string; countryCode: 'CN'; source: string }
+        | { error: 'NON_MAINLAND_NETWORK' | 'LOCATION_UNAVAILABLE' }
+      >;
+    };
     getUserDataPath: () => Promise<string>;
     openUserDataFolder: () => Promise<{ success: boolean }>;
     getShortcuts: () => Promise<ShortcutItem[]>;

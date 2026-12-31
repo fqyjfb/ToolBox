@@ -12,7 +12,9 @@
   --lf-sky-2: rgb(22, 62, 60);
   --lf-sky-3: rgb(46, 96, 68);
   --lf-stars: .35;
-  --lf-haze: 188, 236, 222;
+  --lf-haze-r: 188;
+  --lf-haze-g: 236;
+  --lf-haze-b: 222;
   --lf-moon-x: 0px;
   --lf-moon-y: 0px;
 
@@ -50,7 +52,9 @@
   --lf-sky-2: rgb(38, 64, 98);
   --lf-sky-3: rgb(96, 126, 158);
   --lf-stars: .42;
-  --lf-haze: 206, 228, 248;
+  --lf-haze-r: 206;
+  --lf-haze-g: 228;
+  --lf-haze-b: 248;
   --lf-ink: #eef6ff;
   --lf-ink-muted: #bdd0e6;
   --lf-glow: #ffd08a;
@@ -71,7 +75,9 @@
   --lf-sky-2: rgb(34, 36, 68);
   --lf-sky-3: rgb(96, 70, 82);
   --lf-stars: .68;
-  --lf-haze: 196, 186, 216;
+  --lf-haze-r: 196;
+  --lf-haze-g: 186;
+  --lf-haze-b: 216;
   --lf-warmth: 0;
   --lf-ink: #fff6ea;
   --lf-ink-muted: #e2d0c2;
@@ -96,7 +102,9 @@
   --lf-sea-2: rgb(32, 64, 84);
   --lf-sea-3: rgb(16, 40, 58);
   --lf-stars: 0;
-  --lf-haze: 188, 204, 208;
+  --lf-haze-r: 188;
+  --lf-haze-g: 204;
+  --lf-haze-b: 208;
   --lf-sunlit: .35;
   --lf-gold: .30;
   --lf-night: 0;

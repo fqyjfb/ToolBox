@@ -19,9 +19,4 @@
   status = 200
   force = true
 
-# IP 定位代理：ip-api 免费版仅支持 HTTP，web 端 HTTPS 页面通过同源代理转发规避 Mixed Content
-[[redirects]]
-  from = "/api/ip/*"
-  to = "http://demo.ip-api.com/:splat"
-  status = 200
-  force = true
+# IP 定位由 netlify/edge-functions/ip-location.ts 接管（/api/ip/location，零 API Key）

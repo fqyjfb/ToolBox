@@ -15,7 +15,7 @@ interface WeatherCardProps {
 
 // 天气卡片：桌面端首页网格与 Web 端首页共用；悬浮展示详情卡片（与头部天气入口同一个弹层）
 const WeatherCard: React.FC<WeatherCardProps> = ({ onClick, onContextMenu }) => {
-  const { weatherData, forecast, loading, error, currentTime, city, fetchWeather } = useWeather();
+  const { weatherData, forecast, loading, error, errorCode, currentTime, city, fetchWeather } = useWeather();
   const [showDetail, setShowDetail] = useState(false);
   const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -46,11 +46,24 @@ const WeatherCard: React.FC<WeatherCardProps> = ({ onClick, onContextMenu }) => 
   }, [showDetail]);
 
   if (error) {
+    const isLocationBlocked = errorCode === 'NON_MAINLAND_NETWORK';
     return (
-      <div className="home-card home-card--panel weather-card weather-card--center" {...interactions}>
+      <div
+        className="home-card home-card--panel weather-card weather-card--center"
+        {...interactions}
+        title={isLocationBlocked ? '当前网络暂不支持自动定位，点击卡片可手动设置城市' : '天气暂时加载失败，点击卡片查看或点重试'}
+      >
         <Cloud className="w-5 h-5 text-content-secondary" />
         <p className="weather-card__hint">{error}</p>
-        <button onClick={fetchWeather} className="weather-card__retry" title="重试">
+        <p className="weather-card__hint text-[9px] opacity-80">
+          {isLocationBlocked ? '可手动设置城市' : '稍后重试或换个城市'}
+        </p>
+        <button
+          onClick={(e) => { e.stopPropagation(); void fetchWeather(); }}
+          className="weather-card__retry"
+          title={isLocationBlocked ? '重新定位' : '重新加载天气'}
+          aria-label={isLocationBlocked ? '重新定位' : '重新加载天气'}
+        >
           <RefreshCw size={14} />
         </button>
       </div>

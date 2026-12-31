@@ -29,11 +29,11 @@ export default defineConfig(({ mode }) => {
           rewrite: (path) => path.replace(/^\/api\/news-fallback/, ''),
           secure: true,
         },
-        '/api/ip': {
-          target: 'http://demo.ip-api.com',
+        '/api/ip/location': {
+          target: 'https://ip9.com.cn',
           changeOrigin: true,
-          rewrite: (path) => path.replace(/^\/api\/ip/, ''),
-          secure: false,
+          rewrite: () => '/get',
+          secure: true,
         },
       },
     },

@@ -363,6 +363,22 @@ function AppContent() {
     }
   }, [drawerPath, drawerBackground, location.pathname]);
 
+  // Web 端直接访问 / 刷新非首页功能路由时，按既有交互以抽屉承载在首页 8 主题舞台之上；
+  // 避免窗口从手机尺寸放大切到 WebLayout 后落成无导航的孤立功能页
+  useEffect(() => {
+    if (isElectron() || isMobileDevice || isStandaloneWindow()) return;
+    if (loginOpen || drawerPath !== null || location.pathname === '/' || location.pathname === '/login') return;
+    setDrawerBackground({
+      ...location,
+      pathname: '/',
+      search: '',
+      hash: '',
+      state: null,
+      key: 'web-drawer-home',
+    });
+    setDrawerPath(location.pathname);
+  }, [isMobileDevice, loginOpen, location, drawerPath]);
+
   usePreloadTools();
   useFloatAiActions();
 

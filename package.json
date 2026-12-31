@@ -102,6 +102,7 @@
     },
     "files": [
       "electron/**/*",
+      "!electron/assets/ip2region_v4.xdb",
       "dist/**/*",
       "public/**/*",
       "package.json",
@@ -159,6 +160,12 @@
       "!node_modules/sql.js/dist/*debug*",
       "!node_modules/sql.js/dist/*sql-asm*",
       "!node_modules/sql.js/dist/sql-wasm-browser*"
+    ],
+    "extraResources": [
+      {
+        "from": "electron/assets/ip2region_v4.xdb",
+        "to": "ip2region_v4.xdb"
+      }
     ],
     "asarUnpack": [
       "node_modules/node-notifier/vendor/**",
