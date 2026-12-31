@@ -5,7 +5,7 @@
   inset: 0;
   z-index: 0;
   overflow: hidden;
-  contain: paint;
+  /* transform 已提供 fixed 后代包含块与独立堆叠上下文，不再叠加 contain: paint 的兼容面 */
   transform: translateZ(0);
   pointer-events: none;
 }
@@ -20,12 +20,36 @@
 
 /* 前景层收拢在舞台内部（低于内容层 z3），不越出隔离宿主 */
 .mobile-shell .mobile-scene-backdrop .ld-hero-fog,
+.mobile-shell .mobile-scene-backdrop .ls-vignette,
+.mobile-shell .mobile-scene-backdrop .ld-vignette,
 .mobile-shell .mobile-scene-backdrop .sw-vignette,
 .mobile-shell .mobile-scene-backdrop .bf-flutter,
 .mobile-shell .mobile-scene-backdrop .jn-birds {
   position: absolute;
   z-index: 1;
 }
+
+/* 移动端撤掉 4 套 CSS 驱动舞台的常驻合成层提升，保留全部 transform / opacity 动画与滚动视差 */
+.mobile-shell .mobile-scene-backdrop :is(
+  .lf-layer, .lf-prop, .lf-scene,
+  .ls-layer, .ls-prop, .ls-scene, .ls-snowground, .ls-cabin-scene, .ls-cabin-layer,
+  .ld-sun-wrap, .ld-layer, .ld-scene, .ld-summit,
+  .sw-sun-wrap, .sw-layer, .sw-scene
+) {
+  will-change: auto;
+}
+
+/* 移动端把超视口动画层收回视口，压低顶栏左上区域的合成层纹理面积（渐变与动画曲线不变） */
+.mobile-shell .mobile-scene-backdrop :is(.lf-aurora, .ls-aurora, .ls-curtain) { left: 0; right: 0; }
+.mobile-shell .mobile-scene-backdrop :is(.lf-rays, .ls-rays) { inset: 0; }
+.mobile-shell .mobile-scene-backdrop :is(.lf-mist, .ls-mist, .ld-mist) { left: 0; width: 100%; }
+.mobile-shell .mobile-scene-backdrop :is(.ld-sun-rays, .sw-sun-rays) { inset: 0; width: 100%; height: 100%; }
+.mobile-shell .mobile-scene-backdrop :is(
+  .lf-fogband, .lf-haze, .lf-groundglow,
+  .ls-fogband, .ls-haze, .ls-groundglow,
+  .ld-fogband, .ld-haze, .sw-fogband, .sw-haze
+) { left: 0; right: 0; }
+.mobile-shell .mobile-scene-backdrop .ld-summit { left: 0; right: 0; width: 100vw; }
 
 /* 序章标题入场去掉 blur(22px) 逐帧滤镜，保留上浮淡入与主题色 */
 .mobile-shell .lf-hero__inner.is-in .lf-hero__title {
