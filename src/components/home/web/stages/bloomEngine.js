@@ -1,5 +1,5 @@
 import {
-  clamp, mulberry32, getChapterMetrics, chapterFloat, setSkyVars, clearStageVars, bloomAt, warmAt,
+  clamp, mulberry32, getChapterMetrics, chapterFloat, isCoarsePointer, setSkyVars, clearStageVars, bloomAt, warmAt,
 } from '../stageUtils';
 
 var cloudPuffCache = [];
@@ -1198,6 +1198,7 @@ export function createBloomStage(options) {
   var ptrX = 0, ptx = 0, scrollP = 0, sp = 0;
   var ptrPX = -1e4, ptrPY = -1e4, ptrDX = 0, ptrDY = 0, ptrPVX = 0, ptrPVY = 0;
   function onPointerMove(e) {
+    if (isCoarsePointer()) return;
     ptrX = (e.clientX / window.innerWidth - .5) * 2;
     if (ptrPX > -1e3) {
       ptrDX += e.clientX - ptrPX;

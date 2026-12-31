@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { clamp, smoothstep, mulberry32, chapterFloat, getChapterMetrics, getScroller, getSceneRoot, setSkyVars, clearStageVars, warmthAt, type SkyStops, type HazeStops } from '../stageUtils';
+import { clamp, smoothstep, mulberry32, chapterFloat, getChapterMetrics, getScroller, getSceneRoot, isCoarsePointer, setSkyVars, clearStageVars, warmthAt, type SkyStops, type HazeStops } from '../stageUtils';
 import './DaybreakStage.css';
 
 interface DaybreakStageProps {
@@ -927,7 +927,7 @@ const DaybreakStage: React.FC<DaybreakStageProps> = ({ onActiveChapterChange, de
     let lastPX = -1e3;
     let lastPY = -1e3;
     const onPointerMove = (e: PointerEvent) => {
-      if (reduced || curC > 1.2) return;
+      if (reduced || isCoarsePointer() || curC > 1.2) return;
       const dx = e.clientX - lastPX;
       const dy = e.clientY - lastPY;
       if (dx * dx + dy * dy < 900) return;

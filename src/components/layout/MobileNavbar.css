@@ -1,9 +1,18 @@
 /* 手机端顶栏与底部操作菜单：全部限定 .mobile-shell 作用域，随八套场景主题切换 */
 
+.mobile-shell {
+  height: 100vh;
+}
+@supports (height: 100dvh) {
+  .mobile-shell { height: 100dvh; }
+}
+
 .mobile-shell .mobile-navbar__header {
   background: var(--ms-surface-strong);
   border-bottom: 1px solid var(--ms-border);
   box-shadow: 0 8px 30px -22px color-mix(in srgb, #000 55%, transparent);
+  transform: translateZ(0);
+  will-change: transform;
 }
 
 .mobile-shell .mobile-navbar__bottom {
@@ -12,16 +21,17 @@
   left: 0;
   right: 0;
   z-index: 50;
-  height: var(--mobile-bottom-nav-height);
   background: var(--ms-surface-strong);
   border-top: 1px solid var(--ms-border);
   box-shadow: 0 -12px 34px -24px color-mix(in srgb, #000 60%, transparent);
+  transform: translateZ(0);
+  will-change: transform;
 }
 .mobile-shell .mobile-navbar__bottom-inner {
   display: flex;
   align-items: center;
   justify-content: space-around;
-  min-height: 56px;
+  min-height: var(--mobile-bottom-nav-height);
   padding-top: var(--space-1);
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }

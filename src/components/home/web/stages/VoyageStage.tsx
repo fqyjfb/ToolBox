@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { clamp, mulberry32, chapterFloat, getChapterMetrics, getScroller, getSceneRoot, setSkyVars, clearStageVars, sizeCanvas, warpAt, type SkyStops, type HazeStops } from '../stageUtils';
+import { clamp, mulberry32, chapterFloat, getChapterMetrics, getScroller, getSceneRoot, isCoarsePointer, setSkyVars, clearStageVars, sizeCanvas, warpAt, type SkyStops, type HazeStops } from '../stageUtils';
 import './VoyageStage.css';
 
 interface VoyageStageProps {
@@ -769,6 +769,7 @@ const VoyageStage: React.FC<VoyageStageProps> = ({ onActiveChapterChange, densit
     };
 
     const onPointerMove = (e: PointerEvent) => {
+      if (isCoarsePointer()) return;
       ptrX = (e.clientX / window.innerWidth - .5) * 2;
       ptrY = (e.clientY / window.innerHeight - .5) * 2;
     };

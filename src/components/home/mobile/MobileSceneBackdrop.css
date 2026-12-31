@@ -1,9 +1,33 @@
-/* 手机端舞台隔离宿主：z-index:0 将各主题前景层（z4）与粒子画布一并收拢在内容层 z3 之下 */
+/* 手机端舞台隔离宿主：保留 8 套 Web 原始画面，收拢在 z0 并压低移动端合成开销 */
 
 .mobile-scene-backdrop {
   position: fixed;
   inset: 0;
   z-index: 0;
   overflow: hidden;
+  contain: paint;
+  transform: translateZ(0);
   pointer-events: none;
+}
+
+/* 移动端关闭舞台内高成本滤镜与混合模式，保留渐变、SVG 与画布意象及轻量位移动画 */
+.mobile-shell .mobile-scene-backdrop *,
+.mobile-shell .mobile-scene-backdrop *::before,
+.mobile-shell .mobile-scene-backdrop *::after {
+  filter: none !important;
+  mix-blend-mode: normal !important;
+}
+
+/* 前景层收拢在舞台内部（低于内容层 z3），不越出隔离宿主 */
+.mobile-shell .mobile-scene-backdrop .ld-hero-fog,
+.mobile-shell .mobile-scene-backdrop .sw-vignette,
+.mobile-shell .mobile-scene-backdrop .bf-flutter,
+.mobile-shell .mobile-scene-backdrop .jn-birds {
+  position: absolute;
+  z-index: 1;
+}
+
+/* 序章标题入场去掉 blur(22px) 逐帧滤镜，保留上浮淡入与主题色 */
+.mobile-shell .lf-hero__inner.is-in .lf-hero__title {
+  animation: lf-rise-in .9s var(--lf-ease-out) .28s both;
 }

@@ -220,6 +220,8 @@ export const FireflySwarmLayer: React.FC<{ densityScale?: number }> = ({ density
     const groups = createSwarmGroups(refs, densityRef.current);
     const rnd = mulberry32(13579);
     const root = getSceneRoot(farRef.current);
+    /* 舞台把 --lf-chapter-float 写在隔离宿主上，内容子树需读同一个宿主 */
+    const chapterVarHost = root?.querySelector<HTMLElement>('.mobile-scene-backdrop') ?? root;
     const scroller = getScroller(root);
     const groupActive = new Array<boolean>(groups.length);
     const activeFlies: SwarmFly[] = new Array(groups.reduce((sum, g) => sum + g.flies.length, 0));
@@ -255,7 +257,7 @@ export const FireflySwarmLayer: React.FC<{ densityScale?: number }> = ({ density
     };
 
     const render = (dt: number, t: number) => {
-      const c = Number(root?.style.getPropertyValue('--lf-chapter-float'));
+      const c = Number(chapterVarHost?.style.getPropertyValue('--lf-chapter-float'));
       const chapter = Number.isFinite(c) ? c : 0;
       const scrollFactor = clamp(scrollTop / maxScroll, 0, 1);
 

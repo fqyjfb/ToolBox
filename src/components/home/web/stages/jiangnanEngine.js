@@ -1,4 +1,4 @@
-import { clamp, mulberry32, getChapters, getChapterMetrics, chapterFloat, clearStageVars } from '../stageUtils';
+import { clamp, mulberry32, getChapters, getChapterMetrics, chapterFloat, isCoarsePointer, clearStageVars } from '../stageUtils';
 
 /** 江南烟雨舞台引擎：按 doc/资料/江南/index.html 画布分层移植，由 JiangnanStage.tsx 驱动生命周期 */
 export function createJiangnanStage(options) {
@@ -3371,6 +3371,7 @@ export function createJiangnanStage(options) {
   var ptrX = 0, ptx = 0, scrollP = 0, sp = 0;
   var ptrDX = 0, ptrDY = 0, ptrPVX = 0, ptrPVY = 0;
   var onPointerMove = function (e) {
+    if (isCoarsePointer()) return;
     ptrX = (e.clientX / window.innerWidth - .5) * 2;
     if (mouseX > -1e3) {
       ptrDX += e.clientX - mouseX;

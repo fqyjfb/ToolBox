@@ -518,6 +518,8 @@
   bottom: calc(var(--mobile-bottom-nav-height) + var(--space-3));
   width: 46px;
   height: 46px;
+  transform: translateZ(0);
+  will-change: transform;
 }
 .lf-theme-toggle--touch .lf-theme-toggle__ball {
   -webkit-backdrop-filter: none;

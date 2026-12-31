@@ -8,7 +8,10 @@
 /* ── 窄屏自适应：仅收紧留白与字号，不改变 Web 端动画时序 ── */
 .mobile-shell .lf-chapter {
   min-height: 0;
-  padding: var(--space-4) var(--space-3);
+  padding: var(--space-4) clamp(12px, 4vw, 16px);
+}
+.mobile-shell .lf-chapter > [data-reveal] > .lf-card {
+  max-width: 100%;
 }
 .mobile-shell .lf-hero {
   min-height: calc(100dvh - var(--mobile-bottom-nav-height) - 56px);
@@ -16,7 +19,7 @@
   place-items: center;
   padding: var(--space-4) var(--space-3) var(--space-5);
 }
-.mobile-shell .lf-hero__scrim { height: 42vh; }
+.mobile-shell .lf-hero__scrim { height: 42vh; width: 100%; }
 .mobile-shell .lf-hero__inner { width: 100%; }
 .mobile-shell .lf-hero__title {
   font-size: clamp(2.5rem, 13vw, 3.75rem);

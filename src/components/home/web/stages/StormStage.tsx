@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { clamp, mulberry32, chapterFloat, getChapterMetrics, getScroller, getSceneRoot, setSkyVars, clearStageVars, sizeCanvas, stormAt, clearAt, type SkyStops, type HazeStops } from '../stageUtils';
+import { clamp, mulberry32, chapterFloat, getChapterMetrics, getScroller, getSceneRoot, isCoarsePointer, setSkyVars, clearStageVars, sizeCanvas, stormAt, clearAt, type SkyStops, type HazeStops } from '../stageUtils';
 import './StormStage.css';
 
 interface StormStageProps {
@@ -767,6 +767,7 @@ const StormStage: React.FC<StormStageProps> = ({ onActiveChapterChange, densityS
     };
 
     const onPointerMove = (e: PointerEvent) => {
+      if (isCoarsePointer()) return;
       ptrX = (e.clientX / vw - .5) * 2;
     };
 

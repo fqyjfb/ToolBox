@@ -17,8 +17,8 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
   const isHome = location.pathname === '/';
 
   return (
-    <div className="mobile-shell h-screen w-full max-w-full flex flex-col overflow-hidden overflow-x-clip" data-scene-theme={sceneTheme}>
-      {isHome && <MobileSceneBackdrop theme={sceneTheme} densityScale={0.5} />}
+    <div className="mobile-shell w-full max-w-full flex flex-col overflow-hidden overflow-x-clip" data-scene-theme={sceneTheme}>
+      {isHome && <MobileSceneBackdrop theme={sceneTheme} />}
       <OfflineBanner />
       <MobileNavbar />
       <main

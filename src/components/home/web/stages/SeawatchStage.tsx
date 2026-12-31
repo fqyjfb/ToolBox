@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import {
-  clamp, smoothstep, mulberry32, chapterFloat, getChapterMetrics, getScroller, getSceneRoot,
+  clamp, smoothstep, mulberry32, chapterFloat, getChapterMetrics, getScroller, getSceneRoot, isCoarsePointer,
   setSkyVars, clearStageVars, sizeCanvas,
   type SkyStops, type SeaStops, type HazeStops,
 } from '../stageUtils';
@@ -1104,7 +1104,7 @@ const SeawatchStage: React.FC<SeawatchStageProps> = ({ onActiveChapterChange, de
       ripples.push({ x, y, life: 0, dur: .9 + Math.random() * .5, strength });
     };
 
-    const onPointerMove = (e: PointerEvent) => { if (!reduced) addRipple(e.clientX, e.clientY, .6); };
+    const onPointerMove = (e: PointerEvent) => { if (!reduced && !isCoarsePointer()) addRipple(e.clientX, e.clientY, .6); };
     const onPointerDown = (e: PointerEvent) => { if (!reduced) addRipple(e.clientX, e.clientY, 1.5); };
 
     const rebuildAll = () => {

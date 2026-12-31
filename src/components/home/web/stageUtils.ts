@@ -19,12 +19,17 @@ export function mulberry32(seed: number): () => number {
   };
 }
 
+/** 触屏端判定：用于关闭指针跟随动画与压低画布分辨率，Web / 桌面细指针零影响 */
+export const isCoarsePointer = (): boolean => window.matchMedia('(pointer: coarse)').matches;
+
 /** 全屏画布统一缩放：按 dpr 上限设置像素尺寸并重置变换，返回复用的 2D 上下文 */
 export function sizeCanvas(canvas: HTMLCanvasElement | null, dprCap = 2): CanvasRenderingContext2D | null {
   if (!canvas) return null;
   const w = window.innerWidth;
   const h = window.innerHeight;
-  const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
+  /* 触屏端画布按 1x 像素分配，避免 5–6 张全屏画布同时撑爆移动端 GPU 瓦片预算 */
+  const effectiveCap = isCoarsePointer() ? Math.min(dprCap, 1) : dprCap;
+  const dpr = Math.min(window.devicePixelRatio || 1, effectiveCap);
   canvas.width = w * dpr;
   canvas.height = h * dpr;
   const ctx = canvas.getContext('2d');
@@ -61,6 +66,13 @@ export function getSceneRoot(origin: Element | null): HTMLElement | null {
   return (origin?.closest('.mobile-scene-backdrop, .web-home, .mobile-shell, .desktop-scene-backdrop') as HTMLElement | null) ?? null;
 }
 
+/** 章节几何所在容器：手机端隔离宿主不含章节节点，章节位于 .mobile-shell 的 <main> 内 */
+export function getChapterContainer(root: HTMLElement | null): HTMLElement | null {
+  return root?.classList.contains('mobile-scene-backdrop')
+    ? (root.closest('.mobile-shell') as HTMLElement | null)
+    : root;
+}
+
 export interface ChapterMetrics {
   sections: HTMLElement[];
   tops: number[];
@@ -80,12 +92,12 @@ const chapterCaches = new WeakMap<HTMLElement, ChapterCache>();
 const sameSections = (a: HTMLElement[], b: HTMLElement[]) => a.length === b.length && a.every((el, i) => el === b[i]);
 
 /** 仅在章节节点列表变化时重建监听，避免 ResizeObserver 初次回调造成反复失效 */
-function observeChapterCache(root: HTMLElement, cache: ChapterCache): void {
+function observeChapterCache(chapterRoot: HTMLElement, cache: ChapterCache): void {
   cache.ro?.disconnect();
   cache.mo?.disconnect();
   cache.ro = null;
   cache.mo = null;
-  const scroller = getScroller(root);
+  const scroller = getScroller(chapterRoot);
   if (typeof ResizeObserver !== 'undefined') {
     const ro = new ResizeObserver(() => { cache.dirty = true; });
     if (scroller) ro.observe(scroller);
@@ -96,7 +108,7 @@ function observeChapterCache(root: HTMLElement, cache: ChapterCache): void {
     const mo = new MutationObserver((records) => {
       if (records.some((r) => r.type === 'childList')) cache.dirty = true;
     });
-    mo.observe(root, { childList: true, subtree: true });
+    mo.observe(chapterRoot, { childList: true, subtree: true });
     cache.mo = mo;
   }
 }
@@ -128,14 +140,15 @@ export function getChapterMetrics(root: HTMLElement): ChapterMetrics {
     chapterCaches.set(root, cache);
   }
   if (cache.dirty) {
-    const sections = Array.from(root.querySelectorAll<HTMLElement>('.lf-chapter'));
+    const chapterRoot = getChapterContainer(root) ?? root;
+    const sections = Array.from(chapterRoot.querySelectorAll<HTMLElement>('.lf-chapter'));
     if (!cache.initialized || !sameSections(cache.metrics.sections, sections)) {
       cache.metrics = {
         sections,
         tops: sections.map((s) => s.offsetTop),
         heights: sections.map((s) => s.offsetHeight),
       };
-      observeChapterCache(root, cache);
+      observeChapterCache(chapterRoot, cache);
       cache.initialized = true;
     } else {
       cache.metrics.tops = sections.map((s) => s.offsetTop);
@@ -263,7 +276,7 @@ export function setSkyVars(
 
 /** 风暴同款鼠标跟随：平滑视差位移写入舞台根元素，桌面 / Web / 手机端共用同一实现 */
 export function attachPointerParallax(stage: HTMLElement | null): () => void {
-  if (!stage) return () => {};
+  if (!stage || isCoarsePointer()) return () => {};
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   let tx = 0;
   let ty = 0;
