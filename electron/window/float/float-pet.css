@@ -47,11 +47,6 @@
 .pet-stroke-shade { stroke: var(--pet-orange-3); }
 .pet-stroke-accent { stroke: var(--pet-accent); }
 
-.pet-shadow {
-  fill: var(--pet-ink);
-  opacity: .16;
-}
-
 .pet-rim {
   fill: none;
   stroke: var(--pet-cream);
@@ -68,8 +63,8 @@
 }
 
 .pet-body-scale {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
+  transform-box: view-box;
+  transform-origin: 33px 71px;
   animation: pet-breathe 3.6s ease-in-out infinite;
 }
 
@@ -110,9 +105,7 @@
 .float-pet [data-anim][data-origin="top"] { transform-origin: 50% 0%; }
 .float-pet [data-anim][data-origin="center"] { transform-origin: 50% 50%; }
 
-/* 尾巴说话时只加速配方，不再单独维护一套关键帧 */
-.pet-tail.talking { --pet-dur: 1.4s; }
-
+/* 尾巴说话加速由 float-pet.cjs 用 WAAPI playbackRate 平滑过渡，不在此改 --pet-dur */
 .pet-tail .tape-tip {
   transition: transform .22s ease;
 }
@@ -131,15 +124,25 @@
 
 .pet-leg-r { animation-direction: reverse; }
 
-/* 双手：轻微摆动；拖拽时上举 */
+/* 双手：围绕固定肩点轻摆，拖拽时上举不脱肩 */
 .pet-arm {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
+  transform-box: view-box;
+  transform-origin: 11px 51px;
   animation: pet-sway 3.6s ease-in-out infinite;
   --pet-amp: 4deg;
 }
 
-.pet-arm-r { animation-direction: reverse; }
+.pet-arm-r {
+  transform-origin: 55px 51px;
+  animation-direction: reverse;
+}
+
+/* 拖拽举手沿用原枢轴与姿态，只保留空闲摆动时的固定肩点优化 */
+.float-ball.dragging .pet-arm-l,
+.float-ball.dragging .pet-arm-r {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
 
 .float-ball.dragging .pet-arm-l {
   animation: none;
@@ -156,11 +159,6 @@
   transform-box: fill-box;
   transform-origin: 50% 50%;
   animation: pet-blink 5s ease-in-out infinite;
-}
-
-.float-pet #eyes,
-.float-pet .mouth-group {
-  will-change: transform;
 }
 
 /* ── 嘴型与表情 ── */
@@ -185,8 +183,9 @@
 [data-mood="sad"] .mouth-happy { display: none; }
 [data-mood="sad"] .mouth-sad { display: block; }
 
-[data-mood="thinking"] #eyes { translate: 0 -1.2px; }
-[data-mood="sad"] #eyes { translate: 0 1.4px; }
+/* 状态位移作为变量合入 float-pet.cjs 的单一 transform 通道，避免 CSS/JS 双源叠加 */
+[data-mood="thinking"] #eyes { --mood-eye-y: -1.2px; }
+[data-mood="sad"] #eyes { --mood-eye-y: 1.4px; }
 
 [data-mood="happy"] .float-pet {
   animation: petHop .42s ease-in-out 2;
@@ -207,7 +206,7 @@
   pointer-events: none;
 }
 
-[data-mood="listening"] .pet-tail { --pet-dur: 3.4s; }
+/* listening 的尾速同样由 WAAPI playbackRate 平滑切换 */
 
 /* ── 台词气泡 ── */
 .float-ball .pet-bubble {

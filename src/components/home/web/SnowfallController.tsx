@@ -157,8 +157,10 @@ interface SnowfallControllerProps {
   densityScale?: number;
   /** 桌面端背景层模式：由 DesktopSceneBackdrop 传入，Web / 手机端不传 */
   ambient?: boolean;
-  /** 桌面端背景层容器：由 DesktopSceneBackdrop 传入，Web / 手机端不传 */
+  /** 桌面端背景层容器：由 DesktopSceneBackdrop 传入，Web 端不传 */
   container?: HTMLElement | null;
+  /** 手机端轻量背景层模式：限制画布层级并关闭湿玻璃与非 passive touchmove */
+  mobile?: boolean;
 }
 
 /** 雪镜 / 风暴 / 繁花 / 江南飘雪、暴雨、飞瓣与细雨生命周期：卸载时 destroy 清理全部 DOM 与监听 */
@@ -167,6 +169,7 @@ const SnowfallController: React.FC<SnowfallControllerProps> = ({
   densityScale = 1,
   ambient = false,
   container = null,
+  mobile = false,
 }) => {
   const options = useMemo<SnowOptions>(() => {
     const base = SNOW_OPTIONS[variant];
@@ -207,6 +210,28 @@ const SnowfallController: React.FC<SnowfallControllerProps> = ({
         thingDensity: variant === 'bloom' ? densityScale : undefined,
       };
     }
+    if (mobile) {
+      return {
+        ...base,
+        container,
+        density: base.density !== undefined ? base.density * densityScale : undefined,
+        maxFlakes: base.maxFlakes !== undefined ? Math.round(base.maxFlakes * densityScale) : undefined,
+        /* 飞瓣上限由 _thingsStep 的 thingDensity 决定，与 density/maxFlakes 无关 */
+        thingDensity: variant === 'bloom' ? densityScale : undefined,
+        /* 画布置于内容层之下，关闭湿玻璃水滴与交互监听，消除 backdrop-filter 采样抖动与非 passive touchmove */
+        zIndex: 2,
+        icicles: false,
+        glass: 'none',
+        windowSnow: 0,
+        windowHits: 0,
+        interactive: false,
+        hoverDig: false,
+        clickShake: false,
+        shake: false,
+        tilt: false,
+        shadowDom: false,
+      };
+    }
     if (densityScale === 1) return base;
     return {
       ...base,
@@ -217,7 +242,7 @@ const SnowfallController: React.FC<SnowfallControllerProps> = ({
       /* 湿玻璃黏附阈值与概率按移动端档位下调，保留玻璃与雨丝观感 */
       windowSnow: base.windowSnow !== undefined ? Math.max(.8, base.windowSnow * densityScale) : undefined,
     };
-  }, [variant, densityScale, ambient, container]);
+  }, [variant, densityScale, ambient, container, mobile]);
 
   useEffect(() => {
     const reducedMQ = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -242,7 +267,7 @@ const SnowfallController: React.FC<SnowfallControllerProps> = ({
 
     const watchHero = () => {
       heroObserver?.disconnect();
-      if (ambient || !options.pile) return;
+      if (ambient || mobile || !options.pile) return;
       const hero = document.querySelector('.lf-hero');
       if (!hero || typeof IntersectionObserver === 'undefined') return;
       heroObserver = new IntersectionObserver((entries) => {
@@ -258,7 +283,7 @@ const SnowfallController: React.FC<SnowfallControllerProps> = ({
       runtime.start(options);
       started = true;
       /* 桌面端雪境首页保留冰锥；Web / 手机端序章可见时关闭冰锥、滚离后再开启 */
-      if (variant === 'snowmirror' && !ambient) {
+      if (variant === 'snowmirror' && !ambient && !mobile) {
         setIcicles(false);
         watchHero();
       }
@@ -306,7 +331,7 @@ const SnowfallController: React.FC<SnowfallControllerProps> = ({
       reducedMQ.removeEventListener?.('change', startOrStop);
       if (started) window.Snow?.destroy();
     };
-  }, [options, variant, ambient]);
+  }, [options, variant, ambient, mobile]);
 
   return null;
 };

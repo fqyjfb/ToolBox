@@ -18,7 +18,10 @@
 }
 .mobile-shell .lf-hero__scrim { height: 42vh; }
 .mobile-shell .lf-hero__inner { width: 100%; }
-.mobile-shell .lf-hero__title { font-size: clamp(3.25rem, 18vw, 5rem); }
+.mobile-shell .lf-hero__title {
+  font-size: clamp(2.5rem, 13vw, 3.75rem);
+  overflow-wrap: anywhere;
+}
 .mobile-shell .lf-hero__latin {
   font-size: .8rem;
   letter-spacing: .45em;
@@ -38,7 +41,14 @@
 .mobile-shell .lf-hero .lf-actions { gap: var(--space-2); }
 .mobile-shell .lf-scroll-hint { margin-top: var(--space-4); }
 
-.mobile-shell .lf-card { width: 100%; padding: var(--space-3); }
+.mobile-shell .lf-card {
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--space-3);
+  background: var(--ms-surface-strong);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
 .mobile-shell .lf-eyebrow { font-size: .75rem; letter-spacing: .2em; }
 .mobile-shell .lf-chapter h2 {
   font-size: clamp(1.5rem, 6vw, 2rem);
@@ -64,6 +74,9 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
   margin-top: var(--space-2);
+}
+@media (max-width: 480px) {
+  .mobile-shell .lf-features { grid-template-columns: 1fr; }
 }
 .mobile-shell .lf-feature h3 { font-size: .75rem; }
 .mobile-shell .lf-favorites {

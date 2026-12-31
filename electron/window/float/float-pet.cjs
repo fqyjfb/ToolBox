@@ -28,6 +28,9 @@
 
   var EYE_RADIUS = 2.2;
   var TAIL_TALK_MS = 3000;
+  var TAIL_BASE_DUR = 3.6;
+  var TAIL_TALK_DUR = 1.4;
+  var TAIL_LISTEN_DUR = 3.4;
   var SAD_TICK_MS = 60;
   var SAD_THRESHOLD = 22;
   var BUBBLE_HOLD_MS = 4200;
@@ -42,8 +45,11 @@
 
   var eyeX = 0;
   var eyeY = 0;
+  var targetX = 0;
+  var targetY = 0;
+  var moodEyeY = 0;
+  var gazeRaf = 0;
   var dragging = false;
-  var pendingFrame = false;
   var sadCount = 0;
   var sadTimer = null;
   var talkTimer = null;
@@ -54,50 +60,96 @@
   var idleTimer = null;
   var lastActivity = Date.now();
   var currentState = 'idle';
+  var motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  var reducedMotion = !!(motionQuery && motionQuery.matches);
 
-  // ── 眼神跟随鼠标 ──
+  function readMoodEyeY() {
+    if (!eyes) return 0;
+    var value = parseFloat(getComputedStyle(eyes).getPropertyValue('--mood-eye-y'));
+    return isFinite(value) ? value : 0;
+  }
+
+  // ── 眼神跟随鼠标：五官单一 CSS transform 通道 ──
   function render() {
     if (!eyes || !mouth) return;
     for (var i = 0; i < pupils.length; i++) {
       pupils[i].setAttribute('transform', 'translate(' + eyeX.toFixed(2) + ',' + eyeY.toFixed(2) + ')');
     }
-    eyes.setAttribute('transform', 'translate(' + (eyeX * 0.4).toFixed(2) + ',' + (eyeY * 0.4).toFixed(2) + ')');
-    mouth.setAttribute('transform', 'translate(' + (eyeX * 0.35).toFixed(2) + ',' + (eyeY * 0.35).toFixed(2) + ')');
+    eyes.style.transform = 'translate(' + (eyeX * 0.4).toFixed(2) + 'px,' + (eyeY * 0.4 + moodEyeY).toFixed(2) + 'px)';
+    mouth.style.transform = 'translate(' + (eyeX * 0.35).toFixed(2) + 'px,' + (eyeY * 0.35).toFixed(2) + 'px)';
   }
 
-  function updateEyes(mx, my) {
-    // 拖拽时窗口每帧移动，客户端坐标持续变化，此时跳过眼神计算（含 getBoundingClientRect
-    // 与 SVG 属性写入），避免和窗口移动叠加导致掉帧
-    if (dragging) return;
-    var rect = pet.getBoundingClientRect();
-    var dx = mx - (rect.left + rect.width / 2);
-    var dy = my - (rect.top + rect.height / 2);
-    var factor = Math.min(1, Math.sqrt(dx * dx + dy * dy) / 90);
-    var angle = Math.atan2(dy, dx);
-    var targetX = Math.cos(angle) * EYE_RADIUS * factor;
-    var targetY = Math.sin(angle) * EYE_RADIUS * factor;
-    eyeX += (targetX - eyeX) * 0.25;
-    eyeY += (targetY - eyeY) * 0.25;
+  function stopGaze() {
+    if (gazeRaf) {
+      cancelAnimationFrame(gazeRaf);
+      gazeRaf = 0;
+    }
+  }
+
+  function gazeFrame() {
+    gazeRaf = 0;
+    if (dragging || document.documentElement.classList.contains('anim-idle')) return;
+    var dx = targetX - eyeX;
+    var dy = targetY - eyeY;
+    if (Math.abs(dx) < 0.02 && Math.abs(dy) < 0.02) {
+      eyeX = targetX;
+      eyeY = targetY;
+      render();
+      return;
+    }
+    eyeX += dx * 0.25;
+    eyeY += dy * 0.25;
     render();
+    gazeRaf = requestAnimationFrame(gazeFrame);
+  }
+
+  function scheduleGaze() {
+    if (!gazeRaf && !dragging && !document.documentElement.classList.contains('anim-idle')) {
+      gazeRaf = requestAnimationFrame(gazeFrame);
+    }
   }
 
   function handleMouseMove(e) {
     // 鼠标活动即视为非空闲（暂停态下也要能立刻恢复动画）
     touchActivity();
-    if (pendingFrame) return;
-    pendingFrame = true;
-    var mx = e.clientX;
-    var my = e.clientY;
-    requestAnimationFrame(function () {
-      pendingFrame = false;
-      updateEyes(mx, my);
-    });
+    // 眼神跟随是核心交互反馈，不受 reduced-motion 关闭（该偏好只收敛装饰循环）
+    if (dragging) return;
+    // 窗口 300×300 且球心恒为窗口中心，直接用视口中心换算，避免每帧 getBoundingClientRect
+    var dx = e.clientX - window.innerWidth / 2;
+    var dy = e.clientY - window.innerHeight / 2;
+    var factor = Math.min(1, Math.sqrt(dx * dx + dy * dy) / 90);
+    var angle = Math.atan2(dy, dx);
+    targetX = Math.cos(angle) * EYE_RADIUS * factor;
+    targetY = Math.sin(angle) * EYE_RADIUS * factor;
+    scheduleGaze();
   }
 
-  // ── 尾巴说话 ──
+  // ── 尾巴说话：固定动画周期，仅平滑调整 playbackRate，避免相位跳变 ──
+  function setTailRate(rate, ms) {
+    if (!tailEl || !tailEl.getAnimations) return;
+    var anim = tailEl.getAnimations().find(function (item) { return item.playState === 'running'; });
+    if (!anim) return;
+    var from = anim.playbackRate;
+    var start = performance.now();
+    var step = function (now) {
+      var t = Math.min(1, (now - start) / ms);
+      anim.playbackRate = from + (rate - from) * (1 - Math.pow(1 - t, 3));
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  function desiredTailRate() {
+    // 沿用原 CSS 层叠顺序：[data-mood="listening"] .pet-tail 覆盖 .pet-tail.talking
+    if (currentState === 'listening') return TAIL_BASE_DUR / TAIL_LISTEN_DUR;
+    if (tailEl && tailEl.classList.contains('talking')) return TAIL_BASE_DUR / TAIL_TALK_DUR;
+    return 1;
+  }
+
   function startTailTalk() {
     if (!tailEl) return;
     tailEl.classList.add('talking');
+    setTailRate(TAIL_BASE_DUR / TAIL_TALK_DUR, 160);
     clearTimeout(talkTimer);
     talkTimer = setTimeout(stopTailTalk, TAIL_TALK_MS);
   }
@@ -105,6 +157,7 @@
   function stopTailTalk() {
     if (!tailEl) return;
     tailEl.classList.remove('talking');
+    setTailRate(desiredTailRate(), 160);
   }
 
   // ── 台词气泡 / 可交互卡片 ──
@@ -214,10 +267,13 @@
     stateTimer = null;
     currentState = name || 'idle';
     ball.setAttribute('data-mood', currentState);
+    moodEyeY = readMoodEyeY();
+    render();
     if (ttl > 0) {
       stateTimer = setTimeout(function () { setState('idle'); }, ttl);
     }
     wakeAnimations();
+    setTailRate(desiredTailRate(), 160);
   }
 
   // ── 空闲暂停循环动画：透明悬浮窗常驻合成的主要开销来自循环 animation，
@@ -231,6 +287,7 @@
 
   function markAnimIdle(idle) {
     document.documentElement.classList.toggle('anim-idle', !!idle);
+    if (idle) stopGaze();
   }
 
   function touchActivity() {
@@ -281,33 +338,50 @@
   function setDragging(next) {
     dragging = next;
     wakeAnimations();
-    if (!dragging) return;
+    if (!dragging) {
+      scheduleGaze();
+      return;
+    }
+    stopGaze();
+    targetX = 0;
+    targetY = 0;
     sadCount = 0;
     ball.classList.remove('drag-sad');
     clearBubble();
     if (!sadTimer) sadTimer = setInterval(tickSad, SAD_TICK_MS);
   }
 
-  // ── 换装：按槽位注入装扮片段，缺少清单时保持默认静态形象 ──
-  function applyOutfit(input, phrase) {
+  // ── 换装：按槽位单帧批处理并淡入，缺少清单时保持默认静态形象 ──
+  function applyOutfit(input, phrase, immediate) {
     if (!catalog) return;
-    try {
-      var outfit = catalog.normalizeOutfit(input);
-      catalog.slots.forEach(function (slot) {
-        var host = slotHosts[slot.id];
-        if (!host) return;
-        var item = catalog.getItem(outfit[slot.id]);
-        host.innerHTML = item && item.svg ? item.svg : '';
-      });
-      pet.setAttribute('data-outfit', catalog.slots
-        .map(function (slot) { return outfit[slot.id]; })
-        .filter(Boolean)
-        .join(' '));
-      tailEl = pet.querySelector('#slot-tail .pet-tail');
-    } catch (error) {
-      console.warn('[float-pet] 装扮渲染失败，保留上一帧', error);
-    }
-    if (phrase) say(phrase);
+    var run = function () {
+      try {
+        var outfit = catalog.normalizeOutfit(input);
+        catalog.slots.forEach(function (slot) {
+          var host = slotHosts[slot.id];
+          if (!host) return;
+          var item = catalog.getItem(outfit[slot.id]);
+          host.innerHTML = item && item.svg ? item.svg : '';
+          // 仅对新装扮做 150ms 合成淡入，不重启 .pet-body-scale 呼吸相位
+          if (!reducedMotion && host.animate) {
+            host.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'ease-out' });
+          }
+        });
+        pet.setAttribute('data-outfit', catalog.slots
+          .map(function (slot) { return outfit[slot.id]; })
+          .filter(Boolean)
+          .join(' '));
+        tailEl = pet.querySelector('#slot-tail .pet-tail');
+        wakeAnimations();
+        setTailRate(desiredTailRate(), 160);
+      } catch (error) {
+        console.warn('[float-pet] 装扮渲染失败，保留上一帧', error);
+      }
+      // 气泡测量另起一帧，避免与装扮 DOM 写入同帧交替触发布局
+      if (phrase) requestAnimationFrame(function () { say(phrase); });
+    };
+    if (immediate) run();
+    else requestAnimationFrame(run);
   }
 
   function checkGeometry() {
@@ -320,10 +394,18 @@
     }
   }
 
-  applyOutfit(catalog ? catalog.defaults : null);
+  applyOutfit(catalog ? catalog.defaults : null, null, true);
   checkGeometry();
+  moodEyeY = readMoodEyeY();
   render();
   window.addEventListener('mousemove', handleMouseMove, { passive: true });
+  if (motionQuery) {
+    var onMotionChange = function (event) {
+      reducedMotion = !!event.matches;
+    };
+    if (motionQuery.addEventListener) motionQuery.addEventListener('change', onMotionChange);
+    else if (motionQuery.addListener) motionQuery.addListener(onMotionChange);
+  }
   // 气泡悬浮期间暂停倒计时，离开后从原始 ttl 重新开始
   if (bubble) {
     bubble.addEventListener('mouseenter', unscheduleBubbleHide);
@@ -340,7 +422,7 @@
 
   if (api && api.getOutfit) {
     api.getOutfit().then(function (data) {
-      applyOutfit(data && data.outfit);
+      applyOutfit(data && data.outfit, null, true);
     }).catch(function () {});
   }
 

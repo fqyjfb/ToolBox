@@ -29,8 +29,10 @@ interface SceneStageProps {
   densityScale?: number;
   /** 桌面端背景层模式：由 DesktopSceneBackdrop 传入，Web / 手机端不传 */
   ambient?: boolean;
-  /** 桌面端背景层容器：由 DesktopSceneBackdrop 传入，Web / 手机端不传 */
+  /** 桌面端背景层容器：由 DesktopSceneBackdrop / MobileSceneBackdrop 传入，Web 端不传 */
   container?: HTMLElement | null;
+  /** 手机端隔离宿主模式：粒子限制在背景层内，且禁用鼠标视差 */
+  mobile?: boolean;
 }
 
 /** Web 首页、手机端与桌面背景共用的八套场景舞台与粒子层：同一时刻只挂载一套，切换时完整清理 */
@@ -40,12 +42,14 @@ const SceneStage: React.FC<SceneStageProps> = React.memo(({
   densityScale = 1,
   ambient = false,
   container = null,
+  mobile = false,
 }) => {
   useEffect(() => {
+    if (mobile) return;
     const selector = POINTER_PARALLAX_STAGE[theme];
     if (!selector) return;
     return attachPointerParallax(document.querySelector<HTMLElement>(selector));
-  }, [theme]);
+  }, [theme, mobile]);
 
   return (
   <>
@@ -57,7 +61,7 @@ const SceneStage: React.FC<SceneStageProps> = React.memo(({
     ) : theme === 'snowmirror' ? (
       <>
         <SnowStage onActiveChapterChange={onActiveChapterChange} densityScale={densityScale} />
-        <SnowfallController densityScale={densityScale} ambient={ambient} container={container} />
+        <SnowfallController densityScale={densityScale} ambient={ambient} container={container} mobile={mobile} />
         {!ambient && <SnowHeroLetters densityScale={densityScale} />}
       </>
     ) : theme === 'daybreak' ? (
@@ -67,17 +71,17 @@ const SceneStage: React.FC<SceneStageProps> = React.memo(({
     ) : theme === 'storm' ? (
       <>
         <StormStage onActiveChapterChange={onActiveChapterChange} densityScale={densityScale} />
-        <SnowfallController variant="storm" densityScale={densityScale} ambient={ambient} container={container} />
+        <SnowfallController variant="storm" densityScale={densityScale} ambient={ambient} container={container} mobile={mobile} />
       </>
     ) : theme === 'bloom' ? (
       <>
         <BloomStage onActiveChapterChange={onActiveChapterChange} densityScale={densityScale} />
-        <SnowfallController variant="bloom" densityScale={densityScale} ambient={ambient} container={container} />
+        <SnowfallController variant="bloom" densityScale={densityScale} ambient={ambient} container={container} mobile={mobile} />
       </>
     ) : theme === 'jiangnan' ? (
       <>
-        <JiangnanStage onActiveChapterChange={onActiveChapterChange} densityScale={densityScale} ambient={ambient} />
-        <SnowfallController variant="jiangnan" densityScale={densityScale} ambient={ambient} container={container} />
+        <JiangnanStage onActiveChapterChange={onActiveChapterChange} densityScale={densityScale} ambient={ambient} mobile={mobile} />
+        <SnowfallController variant="jiangnan" densityScale={densityScale} ambient={ambient} container={container} mobile={mobile} />
       </>
     ) : (
       <VoyageStage onActiveChapterChange={onActiveChapterChange} densityScale={densityScale} />

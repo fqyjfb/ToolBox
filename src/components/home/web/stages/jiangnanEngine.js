@@ -2,8 +2,9 @@ import { clamp, mulberry32, getChapters, getChapterMetrics, chapterFloat, clearS
 
 /** 江南烟雨舞台引擎：按 doc/资料/江南/index.html 画布分层移植，由 JiangnanStage.tsx 驱动生命周期 */
 export function createJiangnanStage(options) {
-  const { root, scroller, onActiveChapterChange, densityScale = 1, ambient = false } = options;
+  const { root, scroller, onActiveChapterChange, densityScale = 1, ambient = false, mobile = false } = options;
   const desktop = !!ambient;
+  const showFigures = !mobile;
   const lowDensity = densityScale < 1;
   const dprCap = lowDensity ? 1.25 : 2;
   const scrollTop = () => (scroller ? scroller.scrollTop : window.scrollY);
@@ -230,7 +231,180 @@ export function createJiangnanStage(options) {
      ========================================================= */
   var toCanvas = $('.jn-town'), tctx = toCanvas.getContext('2d');
   var tw = 0, th = 0, tdpr = 1, townCache = null, reflectCache = null;
-  var bankY = 0, windows = [], eaveDrips = [], lanterns = [];
+  var bankY = 0, windows = [], eaveDrips = [], lanterns = [], bridge = null;
+  /* 石拱桥几何：桥面为低缓拱背，半圆拱洞起拱于水线，拱顶与桥面间留足实腹与拱券厚度 */
+  function bridgeDeckY(u) {
+    return (1 - u) * (1 - u) * bridge.footY + 2 * u * (1 - u) * bridge.deckCtrl + u * u * bridge.footY;
+  }
+  /* 桥身外廓：上沿随桥面拱背，下沿至水线，半圆拱洞自下而上镂空，作为拱券与石砌的裁切边界 */
+  function bridgeBodyPath(g) {
+    var B = bridge;
+    g.beginPath();
+    g.moveTo(B.bx, B.footY);
+    g.quadraticCurveTo(B.cx, B.deckCtrl, B.bx + B.bw, B.footY);
+    g.lineTo(B.bx + B.bw, B.archCy);
+    g.lineTo(B.cx + B.archR, B.archCy);
+    g.arc(B.cx, B.archCy, B.archR, 0, Math.PI, true);
+    g.lineTo(B.bx, B.archCy);
+    g.closePath();
+  }
+  /* 近侧石栏：栏板底沿直接落在桥面弧线上，望柱莲花柱头立地，桥体与人物过桥共用同一绘制 */
+  function drawBridgeParapet(g, ox, oy) {
+    var B = bridge, x0 = B.bx + B.bw * .02, x1 = B.bx + B.bw * .98;
+    var topOff = -B.railH, botOff = 1.4;
+    function px(u) { return x0 + (x1 - x0) * u + ox; }
+    function py(u, d) { return bridgeDeckY(u) + d + oy; }
+    g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+    g.beginPath();
+    for (var s = 0; s <= 24; s++) {
+      var u = s / 24;
+      if (s === 0) g.moveTo(px(u), py(u, topOff)); else g.lineTo(px(u), py(u, topOff));
+    }
+    for (var s2 = 24; s2 >= 0; s2--) { var u2 = s2 / 24; g.lineTo(px(u2), py(u2, botOff)); }
+    g.closePath();
+    var pg = g.createLinearGradient(0, B.crownY - B.railH - 6, 0, B.footY + 4);
+    pg.addColorStop(0, 'rgba(238,234,222,.99)'); pg.addColorStop(.6, 'rgba(214,211,199,.99)');
+    pg.addColorStop(1, 'rgba(180,184,174,.99)');
+    g.fillStyle = pg; g.fill();
+    /* 压顶石高光与贴桥面地栿阴线 */
+    g.strokeStyle = 'rgba(246,242,230,.96)'; g.lineWidth = 2.0;
+    g.beginPath();
+    for (var t = 0; t <= 24; t++) { var tu = t / 24; if (t === 0) g.moveTo(px(tu), py(tu, topOff)); else g.lineTo(px(tu), py(tu, topOff)); }
+    g.stroke();
+    g.strokeStyle = 'rgba(106,114,108,.46)'; g.lineWidth = 1.0;
+    g.beginPath();
+    for (var bt = 0; bt <= 24; bt++) { var bu = bt / 24; if (bt === 0) g.moveTo(px(bu), py(bu, botOff)); else g.lineTo(px(bu), py(bu, botOff)); }
+    g.stroke();
+    /* 望柱与莲瓣柱头：八等分，柱脚与地栿齐平，柱间浅刻栏板框 */
+    var nPost = 8, pw = Math.max(3.4, B.bw * .014);
+    for (var p = 0; p <= nPost; p++) {
+      var pu = p / nPost, x = px(pu), y = py(pu, 0);
+      g.fillStyle = 'rgba(164,166,156,.55)'; g.fillRect(x - pw * .5 + .8, y - B.railH, pw, B.railH + botOff);
+      g.fillStyle = 'rgba(236,232,220,.99)'; g.fillRect(x - pw * .5, y - B.railH, pw, B.railH + botOff);
+      g.fillStyle = 'rgba(226,222,210,.99)'; g.fillRect(x - pw * .72, y - B.railH - 2.0, pw * 1.44, 2.0);
+      g.fillStyle = 'rgba(214,210,198,.99)';
+      g.beginPath(); g.moveTo(x - pw * .58, y - B.railH - 2.0);
+      g.quadraticCurveTo(x, y - B.railH - 5.6, x + pw * .58, y - B.railH - 2.0);
+      g.closePath(); g.fill();
+      if (p < nPost) {
+        var nu = (p + .5) / nPost, nx = px(nu), ny = py(nu, -B.railH * .48);
+        g.strokeStyle = 'rgba(126,132,124,.24)'; g.lineWidth = .7;
+        g.beginPath(); g.moveTo(nx - (x1 - x0) / nPost * .32, ny);
+        g.lineTo(nx + (x1 - x0) / nPost * .32, ny); g.stroke();
+      }
+    }
+    g.restore();
+  }
+  /* 古风单孔石拱桥：远侧石栏 → 拱洞纵深 → 分水桥台 → 错缝实腹 → 拱券楔石（严格裁于桥身）→ 桥面压檐 → 近侧石栏 */
+  function drawBridge(g, rnd) {
+    var B = bridge, bx = B.bx, bw = B.bw, cx = B.cx, archR = B.archR, archCy = B.archCy;
+    var footY = B.footY, crownY = B.crownY, railH = B.railH, ringW = B.ringW;
+    g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+    /* 远侧栏杆：复用同一栏板画法，淡色右移微抬，形成前后两层石栏景深 */
+    g.save(); g.globalAlpha = .30; drawBridgeParapet(g, 4, -3); g.restore();
+    /* 桥洞纵深：拱腹暗影 + 石肋 + 远出口天光，严格裁于半圆拱洞内 */
+    g.save();
+    g.beginPath(); g.arc(cx, archCy, archR - .5, Math.PI, 0); g.closePath(); g.clip();
+    var hgr = g.createLinearGradient(0, archCy - archR, 0, archCy);
+    hgr.addColorStop(0, 'rgba(52,74,78,.90)');
+    hgr.addColorStop(.42, 'rgba(86,116,118,.88)');
+    hgr.addColorStop(1, 'rgba(132,160,160,.94)');
+    g.fillStyle = hgr; g.fillRect(cx - archR, archCy - archR, archR * 2, archR + 2);
+    for (var vr = 1; vr <= 3; vr++) {
+      g.strokeStyle = 'rgba(202,212,206,' + (.16 - vr * .035).toFixed(3) + ')';
+      g.lineWidth = .9;
+      g.beginPath(); g.arc(cx, archCy, archR * (1 - vr * .14), Math.PI * 1.04, Math.PI * 1.96); g.stroke();
+    }
+    var farG = g.createRadialGradient(cx + archR * .24, archCy - archR * .12, 2,
+                                      cx + archR * .18, archCy - archR * .08, archR * .88);
+    farG.addColorStop(0, 'rgba(214,228,222,.78)');
+    farG.addColorStop(.62, 'rgba(160,190,188,.42)');
+    farG.addColorStop(1, 'rgba(120,152,154,0)');
+    g.fillStyle = farG;
+    g.beginPath(); g.arc(cx + archR * .18, archCy, archR * .82, Math.PI, 0); g.closePath(); g.fill();
+    g.restore();
+    /* 桥台分水尖：两端下探入水的石砌桥墩，稳住桥身重心 */
+    for (var ab = 0; ab < 2; ab++) {
+      var ax = ab === 0 ? bx + 2 : bx + bw - 2, dir = ab === 0 ? -1 : 1;
+      var ag = g.createLinearGradient(ax - 8, archCy - 8, ax + 8, archCy + 10);
+      ag.addColorStop(0, 'rgba(194,192,180,.98)'); ag.addColorStop(1, 'rgba(110,122,118,.98)');
+      g.fillStyle = ag;
+      g.beginPath();
+      g.moveTo(ax - dir * 7, footY - 2);
+      g.lineTo(ax + dir * 10, archCy + th * .008);
+      g.quadraticCurveTo(ax + dir * 13, archCy + th * .022, ax + dir * 2, archCy + th * .024);
+      g.lineTo(ax - dir * 7, archCy + 2);
+      g.closePath(); g.fill();
+    }
+    /* 桥身实腹：暖石渐变 + 错缝条石 + 自然色差 + 水线返潮苔痕 */
+    var bgr = g.createLinearGradient(0, crownY - th * .02, 0, archCy + 6);
+    bgr.addColorStop(0, 'rgba(240,235,222,.99)');
+    bgr.addColorStop(.42, 'rgba(218,214,201,.99)');
+    bgr.addColorStop(.78, 'rgba(184,186,176,.99)');
+    bgr.addColorStop(1, 'rgba(140,152,148,.99)');
+    g.fillStyle = bgr; bridgeBodyPath(g); g.fill();
+    g.save(); bridgeBodyPath(g); g.clip();
+    var courses = 6, ch = (archCy - crownY) / courses;
+    for (var row = 0; row < courses; row++) {
+      var ry = crownY + row * ch;
+      g.strokeStyle = 'rgba(116,124,116,' + (.14 + row * .014).toFixed(3) + ')';
+      g.lineWidth = .75;
+      g.beginPath(); g.moveTo(bx - 2, ry); g.lineTo(bx + bw + 2, ry); g.stroke();
+      var cols = 10 + (row % 2), cw = bw / cols, off = (row % 2 ? .5 : 0) * cw;
+      for (var col = 0; col <= cols; col++) {
+        var jx = bx + off + col * cw;
+        g.strokeStyle = 'rgba(116,124,116,' + (.12 + row * .012).toFixed(3) + ')';
+        g.beginPath(); g.moveTo(jx, ry); g.lineTo(jx + (rnd() - .5) * 1.2, ry + ch); g.stroke();
+        if (rnd() < .42) {
+          g.fillStyle = rnd() < .5 ? 'rgba(255,252,242,.055)' : 'rgba(86,96,92,.045)';
+          g.fillRect(jx, ry + .5, cw - 1, ch - 1);
+        }
+      }
+    }
+    var damp = g.createLinearGradient(0, archCy - th * .032, 0, archCy + 6);
+    damp.addColorStop(0, 'rgba(84,112,106,0)'); damp.addColorStop(1, 'rgba(72,100,96,.34)');
+    g.fillStyle = damp; g.fillRect(bx - 4, archCy - th * .032, bw + 8, th * .032 + 8);
+    for (var mo = 0; mo < 14; mo++) {
+      g.fillStyle = 'rgba(96,126,104,' + (.06 + rnd() * .08).toFixed(3) + ')';
+      g.beginPath();
+      g.ellipse(bx + rnd() * bw, archCy - rnd() * th * .030, 2 + rnd() * 5, 1 + rnd() * 2.4, 0, 0, 6.283);
+      g.fill();
+    }
+    /* 拱券放射楔石与拱顶锁石：裁切于桥身轮廓内，拱门绝不越出桥面 */
+    var vN = 13, ring0 = archR + .8, ring1 = archR + ringW;
+    for (var v = 0; v < vN; v++) {
+      var a0 = Math.PI + v / vN * Math.PI, a1 = Math.PI + (v + 1) / vN * Math.PI;
+      g.fillStyle = v % 2 ? 'rgba(246,242,230,.34)' : 'rgba(118,126,118,.12)';
+      g.beginPath();
+      g.arc(cx, archCy, ring1, a0, a1);
+      g.arc(cx, archCy, ring0, a1, a0, true);
+      g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(104,112,106,.46)'; g.lineWidth = .8;
+      g.beginPath();
+      g.moveTo(cx + Math.cos(a0) * ring0, archCy + Math.sin(a0) * ring0);
+      g.lineTo(cx + Math.cos(a0) * ring1, archCy + Math.sin(a0) * ring1);
+      g.stroke();
+    }
+    var ka = Math.PI * 1.5, kw = Math.PI / vN * .62;
+    g.fillStyle = 'rgba(236,232,218,.92)';
+    g.beginPath();
+    g.arc(cx, archCy, ring1 + 2, ka - kw, ka + kw);
+    g.arc(cx, archCy, ring0 - 1, ka + kw, ka - kw, true);
+    g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(104,112,106,.50)'; g.lineWidth = .8; g.stroke();
+    g.strokeStyle = 'rgba(66,84,86,.46)'; g.lineWidth = 2.0;
+    g.beginPath(); g.arc(cx, archCy, ring1 + 1.4, Math.PI, 0); g.stroke();
+    g.strokeStyle = 'rgba(246,242,230,.82)'; g.lineWidth = 1.4;
+    g.beginPath(); g.arc(cx, archCy, ring0 - .4, Math.PI, 0); g.stroke();
+    g.restore();
+    /* 桥面压檐：上亮下影分出桥面厚度 */
+    g.strokeStyle = 'rgba(118,126,118,.38)'; g.lineWidth = 3.2;
+    g.beginPath(); g.moveTo(bx, footY - 1.5); g.quadraticCurveTo(cx, B.deckCtrl - 1.5, bx + bw, footY - 1.5); g.stroke();
+    g.strokeStyle = 'rgba(244,240,228,.86)'; g.lineWidth = 1.3;
+    g.beginPath(); g.moveTo(bx, footY - 3.2); g.quadraticCurveTo(cx, B.deckCtrl - 3.2, bx + bw, footY - 3.2); g.stroke();
+    drawBridgeParapet(g, 0, 0);
+    g.restore();
+  }
   function buildTown() {
     bankY = th * .72;
     windows = []; eaveDrips = []; lanterns = [];
@@ -346,89 +520,18 @@ export function createJiangnanStage(options) {
       /* 檐滴发射点 */
       for (var d = 0; d < 3; d++) eaveDrips.push({ x: x + w * (.12 + rnd() * .76), y: eaveY + h * .03, ph: rnd() * 6.283, rate: .5 + rnd() * .8 });
     }
-    /* 石拱桥：落在右侧卡片外(.74~.95)，厚实实体桥身 + 幽深桥洞 + 拱券楔石 + 砌石错缝 + 栏板望柱 */
+    /* 石拱桥：桥面矢高、拱洞净跨与拱券厚度按桥长联动，拱顶始终低于桥面，绝不穿出 */
     var bx = tw * .74, bw = tw * .21, by = bankY;
-    var cx = bx + bw * .5, archR = bw * .30, archCy = by + th * .006;
-    var footY = by + th * .018;
-    var crownY = by - th * .104;
-    var deckCtrl = 2 * crownY - footY; /* 桥面二次贝塞尔控制点：两端落 footY、中央达 crownY */
-    var railH = 13, railCtrl = deckCtrl - railH;
-    /* 桥洞内景：透过拱洞的天光水色，顶部受桥腹遮阴，与水中倒影合成一轮水月 */
-    var hgr = g.createLinearGradient(0, archCy - archR, 0, archCy);
-    hgr.addColorStop(0, 'rgba(88,110,114,.80)');
-    hgr.addColorStop(.45, 'rgba(122,154,156,.88)');
-    hgr.addColorStop(1, 'rgba(122,156,156,.96)');
-    g.fillStyle = hgr;
-    g.beginPath(); g.arc(cx, archCy, archR - .5, Math.PI, 0); g.closePath(); g.fill();
-    /* 桥身实体：一条连续弧面从两岸平缓起拱到中央，下缘齐岸线、挖去半圆拱洞 */
-    var bgr = g.createLinearGradient(0, crownY - th * .02, 0, footY + 6);
-    bgr.addColorStop(0, 'rgba(234,229,216,.99)');
-    bgr.addColorStop(.50, 'rgba(206,202,190,.99)');
-    bgr.addColorStop(1, 'rgba(160,164,156,.99)');
-    g.fillStyle = bgr;
-    g.beginPath();
-    g.moveTo(bx, footY);
-    g.quadraticCurveTo(cx, deckCtrl, bx + bw, footY);
-    g.lineTo(cx + archR, footY);
-    g.lineTo(cx + archR, archCy);
-    g.arc(cx, archCy, archR, 0, Math.PI, true);
-    g.lineTo(cx - archR, footY);
-    g.closePath(); g.fill();
-    g.save();
-    /* 桥洞内壁厚度：拱弧内侧暗影 + 外缘亮边，营造拱深 */
-    g.strokeStyle = 'rgba(70,90,92,.46)'; g.lineWidth = 6;
-    g.beginPath(); g.arc(cx, archCy, archR + 3, Math.PI, 0); g.stroke();
-    g.strokeStyle = 'rgba(236,232,220,.72)'; g.lineWidth = 1.8;
-    g.beginPath(); g.arc(cx, archCy, archR + 1, Math.PI, 0); g.stroke();
-    /* 拱券楔石：放射石缝 + 外圈券线 */
-    g.strokeStyle = 'rgba(118,124,116,.56)'; g.lineWidth = 1;
-    for (var v0 = 1; v0 < 13; v0++) {
-      var av = Math.PI + v0 / 13 * Math.PI;
-      g.beginPath();
-      g.moveTo(cx + Math.cos(av) * (archR + 2), archCy + Math.sin(av) * (archR + 2));
-      g.lineTo(cx + Math.cos(av) * (archR + 12), archCy + Math.sin(av) * (archR + 12));
-      g.stroke();
-    }
-    g.strokeStyle = 'rgba(130,136,126,.52)'; g.lineWidth = 1.1;
-    g.beginPath(); g.arc(cx, archCy, archR + 12, Math.PI, 0); g.stroke();
-    /* 桥身砌石错缝：按拱洞边界裁剪，绝不让石缝穿过拱洞 */
-    g.save();
-    g.beginPath();
-    g.moveTo(bx, footY);
-    g.quadraticCurveTo(cx, deckCtrl, bx + bw, footY);
-    g.lineTo(cx + archR, footY);
-    g.lineTo(cx + archR, archCy);
-    g.arc(cx, archCy, archR, 0, Math.PI, true);
-    g.lineTo(cx - archR, footY);
-    g.closePath(); g.clip();
-    g.strokeStyle = 'rgba(122,128,120,.24)'; g.lineWidth = .7;
-    for (var row = 1; row <= 4; row++) {
-      var ry2 = crownY + (footY - crownY) * row / 5;
-      g.beginPath(); g.moveTo(bx, ry2); g.lineTo(bx + bw, ry2); g.stroke();
-      for (var col = 0; col < 9; col++) {
-        var jx = bx + bw * (col + (row % 2 ? .5 : 0)) / 9;
-        g.beginPath(); g.moveTo(jx, ry2); g.lineTo(jx, ry2 + (footY - crownY) / 5); g.stroke();
-      }
-    }
-    g.restore();
-    /* 桥栏板：矮石栏 + 望柱带柱头，严格跟随同一条桥面弧线起落 */
-    g.strokeStyle = 'rgba(228,223,210,.99)'; g.lineWidth = 5; g.lineCap = 'round';
-    g.beginPath();
-    g.moveTo(bx + bw * .02, footY - railH);
-    g.quadraticCurveTo(cx, railCtrl, bx + bw * .98, footY - railH);
-    g.stroke();
-    g.strokeStyle = 'rgba(122,128,120,.42)'; g.lineWidth = 1;
-    g.beginPath();
-    g.moveTo(bx + bw * .02, footY - railH + 3);
-    g.quadraticCurveTo(cx, railCtrl + 3, bx + bw * .98, footY - railH + 3);
-    g.stroke();
-    for (var p = 0; p <= 8; p++) {
-      var u = p / 8, px = bx + bw * (.02 + u * .96);
-      var py = (footY - railH) * (1 - u) * (1 - u) + railCtrl * 2 * u * (1 - u) + (footY - railH) * u * u;
-      g.fillStyle = 'rgba(226,221,208,.99)'; g.fillRect(px - 2.3, py - 8, 4.6, 10);
-      g.fillStyle = 'rgba(196,192,180,.99)'; g.fillRect(px - 3.2, py - 10, 6.4, 2.4);
-    }
-    g.restore();
+    var cx = bx + bw * .5, footY = by - 2;
+    var crownY = footY - bw * .30;
+    var deckCtrl = 2 * crownY - footY;
+    var railH = clamp(bw * .045, 10, 16), railCtrl = deckCtrl - railH;
+    var archCy = by + th * .005, archR = bw * .255;
+    var ringW = clamp(bw * .036, 5, (archCy - archR - crownY) * .62);
+    bridge = { bx: bx, bw: bw, cx: cx, archR: archR, archCy: archCy,
+               footY: footY, crownY: crownY, deckCtrl: deckCtrl, railH: railH,
+               railCtrl: railCtrl, ringW: ringW };
+    drawBridge(g, rnd);
     /* 河岸青石堤：压住建筑与桥的根部 */
     var bg = g.createLinearGradient(0, bankY - 4, 0, bankY + 12);
     bg.addColorStop(0, 'rgba(132,138,130,.92)');
@@ -507,6 +610,8 @@ export function createJiangnanStage(options) {
         }
       }
     }
+    /* 岸上与桥上人物：位于水面与渔船之后，船经过时自然遮住人物，避免人物盖过船 */
+    if (showFigures) drawCoupleLand(tctx, t, gust, ptx);
   }
   /* =========================================================
      4. 枕水层：碧波水纹 + 雨落涟漪 + 乌篷船摇橹 + 锦鲤（借鉴 inkpond 水波与 ink.boat）
@@ -615,21 +720,62 @@ export function createJiangnanStage(options) {
       return (1 - u) * (1 - u) * (-H * .30) + 2 * u * (1 - u) * (H * .06) + u * u * (-H * .34);
     }
     ctx.save();
-    ctx.translate(B.x, B.y + bob);
-    ctx.rotate(tilt);
+    ctx.translate(B.x, B.y);
     ctx.scale(B.dir, 1);
-    /* 船尾柔波尾迹：双层弧形散开 */
-    ctx.strokeStyle = 'rgba(226,238,236,.26)'; ctx.lineWidth = 1.1;
+    /* 船尾柔波：贴水面的弥散 V 形水痕与断续后移波脊，不随船身倾斜起伏而僵硬摆动 */
+    var wakeX = -L * .46, wakeY = H * .40;
+    var wakeK = .72 + Math.min(.45, (B.speed || 0) * .022 + Math.abs(B.rock) * 2.4);
+    var wakeG = ctx.createLinearGradient(wakeX, wakeY, wakeX - L * 1.12, wakeY);
+    wakeG.addColorStop(0, 'rgba(224,238,236,' + (.14 * wakeK).toFixed(3) + ')');
+    wakeG.addColorStop(.48, 'rgba(224,238,236,' + (.055 * wakeK).toFixed(3) + ')');
+    wakeG.addColorStop(1, 'rgba(224,238,236,0)');
+    ctx.fillStyle = wakeG;
+    for (var ws = -1; ws <= 1; ws += 2) {
+      ctx.beginPath();
+      ctx.moveTo(wakeX, wakeY + ws * H * .04);
+      ctx.bezierCurveTo(wakeX - L * .30, wakeY + ws * H * .20,
+                        wakeX - L * .72, wakeY + ws * H * .58,
+                        wakeX - L * 1.12, wakeY + ws * H * .96);
+      ctx.quadraticCurveTo(wakeX - L * .66, wakeY + ws * H * .34, wakeX, wakeY + ws * H * .12);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.lineCap = 'round';
+    for (var wr = 0; wr < 3; wr++) {
+      var prog = (t * .23 + wr / 3 + B.ph * .07) % 1;
+      var fade = Math.sin(prog * Math.PI) * (1 - prog * .48) * wakeK;
+      var wx = wakeX - L * (.12 + prog * .96), wLen = L * (.09 + prog * .10);
+      for (var ws2 = -1; ws2 <= 1; ws2 += 2) {
+        ctx.strokeStyle = 'rgba(226,240,238,' + (fade * .22).toFixed(3) + ')';
+        ctx.lineWidth = (.65 + prog * .55) * S;
+        ctx.beginPath();
+        ctx.moveTo(wx + wLen * .5, wakeY + ws2 * H * (.05 + prog * .30));
+        ctx.quadraticCurveTo(wx, wakeY + ws2 * H * (.10 + prog * .40),
+                             wx - wLen * .5, wakeY + ws2 * H * (.15 + prog * .50));
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(34,72,76,' + (fade * .095).toFixed(3) + ')';
+        ctx.lineWidth = .55 * S;
+        ctx.beginPath();
+        ctx.moveTo(wx + wLen * .42, wakeY + ws2 * H * (.09 + prog * .33));
+        ctx.quadraticCurveTo(wx - wLen * .1, wakeY + ws2 * H * (.14 + prog * .43),
+                             wx - wLen * .55, wakeY + ws2 * H * (.19 + prog * .53));
+        ctx.stroke();
+      }
+    }
+    ctx.translate(0, bob);
+    ctx.rotate(tilt);
+    /* 船体水下倒影：柔边弥散暗影 + 轻淡水线 */
+    ctx.save();
+    ctx.translate(0, H * .44); ctx.scale(1, H * .26 / (L * .50));
+    var hullSh = ctx.createRadialGradient(0, 0, 0, 0, 0, L * .50);
+    hullSh.addColorStop(0, 'rgba(26,54,58,.18)');
+    hullSh.addColorStop(.6, 'rgba(26,54,58,.08)');
+    hullSh.addColorStop(1, 'rgba(26,54,58,0)');
+    ctx.fillStyle = hullSh;
+    ctx.beginPath(); ctx.arc(0, 0, L * .50, 0, 6.283); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(232,242,238,.24)'; ctx.lineWidth = .75;
     ctx.beginPath();
-    ctx.moveTo(-L * .48, H * .40); ctx.quadraticCurveTo(-L * .74, H * .68, -L * 1.02, H * .82);
-    ctx.moveTo(-L * .48, H * .40); ctx.quadraticCurveTo(-L * .78, H * .30, -L * 1.06, H * .16);
-    ctx.stroke();
-    /* 船体水下倒影：扁椭圆暗影 + 船沿水线 */
-    ctx.fillStyle = 'rgba(26,54,58,.20)';
-    ctx.beginPath(); ctx.ellipse(0, H * .44, L * .48, H * .26, 0, 0, 6.283); ctx.fill();
-    ctx.strokeStyle = 'rgba(232,242,238,.30)'; ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(-L * .48, H * .30); ctx.quadraticCurveTo(0, H * .56, L * .50, H * .26);
+    ctx.moveTo(-L * .45, H * .32); ctx.quadraticCurveTo(0, H * .50, L * .46, H * .28);
     ctx.stroke();
     /* 船体：饱满实体弯月，船舷沿 gy(x)，船底圆弧收拢，木色渐变 + 船板横纹 */
     var hull = ctx.createLinearGradient(0, -H * .40, 0, H * .62);
@@ -762,6 +908,44 @@ export function createJiangnanStage(options) {
       lg.addColorStop(0, 'rgba(255,190,108,' + (dusk * .38).toFixed(3) + ')');
       lg.addColorStop(1, 'rgba(255,170,90,0)');
       ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(lx, ly, 18 * S, 0, 6.283); ctx.fill();
+    }
+    /* 乘船者：可双人同舟并坐依偎，亦可一人独乘观景；随船摇晃、朝向与起伏严密贴合 */
+    var riders = showFigures && couple
+      ? [couple.a, couple.b].filter(function (A) { return A.state === 'ride' && A.boat === B.ref; })
+      : [];
+    var seatX = -L * .175, seatY = gy(seatX) + 4.2 * S, seatSc = figureScale() * S * .92;
+    if (riders.length === 2) {
+      drawCouplePair(ctx, seatX, seatY, 1, 'ride', couple.a.phase, t, gust, seatSc, 1);
+    } else if (riders.length === 1) {
+      drawPerson(ctx, { x: seatX, y: seatY, face: 1, sc: seatSc, role: riders[0].role,
+                        crouch: 1, seated: true, lean: .45, phase: riders[0].phase,
+                        t: t, gust: gust, fan: true });
+    }
+    /* 近侧船舷压住舱内人物下摆与船娘足部，令人物真正坐于船中而非浮在船外 */
+    var railX0 = -L * .46, railX1 = hoodX0 + 2 * S;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(104,82,62,.98)'; ctx.lineWidth = 3.6 * S;
+    ctx.beginPath();
+    for (var gl = 0; gl <= 10; gl++) {
+      var gx = railX0 + (railX1 - railX0) * gl / 10;
+      if (gl === 0) ctx.moveTo(gx, gy(gx) + 1.4 * S); else ctx.lineTo(gx, gy(gx) + 1.4 * S);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(198,174,142,.58)'; ctx.lineWidth = 1.05 * S;
+    ctx.beginPath();
+    for (var gh = 0; gh <= 10; gh++) {
+      var gx2 = railX0 + (railX1 - railX0) * gh / 10;
+      if (gh === 0) ctx.moveTo(gx2, gy(gx2) - .2 * S); else ctx.lineTo(gx2, gy(gx2) - .2 * S);
+    }
+    ctx.stroke();
+    if (riders.length) {
+      /* 扶舷细笔：乘船者指尖轻搭船沿，随船波微动 */
+      var hx = seatX, hy = gy(hx) + .3 * S;
+      ctx.fillStyle = 'rgba(232,210,188,.96)';
+      ctx.beginPath(); ctx.ellipse(hx - (riders.length === 2 ? 3.5 : 1.5) * S, hy, 1.4 * S, .85 * S, 0, 0, 6.283); ctx.fill();
+      if (riders.length === 2) {
+        ctx.beginPath(); ctx.ellipse(hx + 3.5 * S, hy - .25 * S, 1.3 * S, .85 * S, 0, 0, 6.283); ctx.fill();
+      }
     }
     ctx.restore();
   }
@@ -989,9 +1173,23 @@ export function createJiangnanStage(options) {
       var tail = wave * tailAmp, mid = wave2 * tailAmp * .34;
       /* 水深越靠下越淡、越溶入碧色，潜深渐隐由 alpha 承载 */
       var vis = (.34 + (1 - depth) * .24) * K.alpha;
-      /* 水下柔和暗影：世界坐标固定在鱼身下方，不随航向翻转 */
-      wctx.fillStyle = 'rgba(22,54,58,' + (vis * .26).toFixed(3) + ')';
-      wctx.beginPath(); wctx.ellipse(px + K.x, ky + K.size * .42, K.size * 1.05, K.size * .26, 0, 0, 6.283); wctx.fill();
+      /* 水下柔影：随游向舒展、随水深弥散渐隐，径向软边无固定硬轮廓 */
+      var shX = px + K.x + K.size * (.14 + wave * .03);
+      var shY = ky + K.size * (.30 + depth * .18);
+      var shRx = K.size * (1.26 + depth * .42);
+      var shRy = K.size * (.36 + depth * .14);
+      var shA = vis * (.16 - depth * .05);
+      wctx.save();
+      wctx.translate(shX, shY);
+      wctx.rotate(K.heading * .22 + wave * .018);
+      wctx.scale(1, shRy / shRx);
+      var shg = wctx.createRadialGradient(0, 0, 0, 0, 0, shRx);
+      shg.addColorStop(0, 'rgba(26,66,70,' + shA.toFixed(3) + ')');
+      shg.addColorStop(.45, 'rgba(26,66,70,' + (shA * .45).toFixed(3) + ')');
+      shg.addColorStop(1, 'rgba(26,66,70,0)');
+      wctx.fillStyle = shg;
+      wctx.beginPath(); wctx.arc(0, 0, shRx, 0, 6.283); wctx.fill();
+      wctx.restore();
       wctx.save();
       wctx.translate(px + K.x, ky);
       wctx.rotate(K.heading + wave2 * .018);
@@ -1035,6 +1233,8 @@ export function createJiangnanStage(options) {
       wctx.beginPath(); wctx.moveTo(K.size * .72, 0); wctx.lineTo(-K.size * .52, mid * .4); wctx.stroke();
       wctx.restore();
     }
+    /* 登舟 / 离舟过渡：浮于水面之上、船体之下，人物自然跨入舱内而非浮在船前 */
+    if (showFigures) drawCoupleTransfer(wctx, t, gust, ptx);
     /* 乌篷船：随波起伏、摇橹缓行，鼠标划过推晃船身并加快摇橹 */
     for (var b = 0; b < boats.length; b++) {
       var B = boats[b];
@@ -1058,11 +1258,11 @@ export function createJiangnanStage(options) {
         B.rockVel += (-B.rock * 12 - B.rockVel * 3.4) * dt;
         B.rock = clamp(B.rock + B.rockVel * dt, -.09, .09);
         B.oarPh += (2.0 + B.oarBoost) * dt;
-        B.x += B.dir * B.speed * dt + B.pushVel * dt;
+        B.x += B.dir * B.speed * (B.boarding ? .38 : 1) * dt + B.pushVel * dt;
         if (B.dir > 0 && B.x > ww * .92) B.x = -ww * .12;
         if (B.dir < 0 && B.x < -ww * .12) B.x = ww * .92;
       }
-      drawBoat(wctx, { x: px + B.x, y: top + (B.y - bankY), scale: B.scale, dir: B.dir, ph: B.ph, oarPh: B.oarPh, rock: B.rock }, t, duskAmt);
+      drawBoat(wctx, { x: px + B.x, y: top + (B.y - bankY), scale: B.scale, dir: B.dir, speed: B.speed, ph: B.ph, oarPh: B.oarPh, rock: B.rock, ref: B }, t, duskAmt);
     }
   }
 
@@ -1079,8 +1279,42 @@ export function createJiangnanStage(options) {
       y: m*m*m*p0.y + 3*m*m*t*c1.y + 3*m*t*t*c2.y + t*t*t*p1.y
     };
   }
+  function bez3Tan(p0, c1, c2, p1, t) {
+    var m = 1 - t;
+    var dx = 3*m*m*(c1.x - p0.x) + 6*m*t*(c2.x - c1.x) + 3*t*t*(p1.x - c2.x);
+    var dy = 3*m*m*(c1.y - p0.y) + 6*m*t*(c2.y - c1.y) + 3*t*t*(p1.y - c2.y);
+    var dl = Math.hypot(dx, dy) || 1;
+    return { x: dx / dl, y: dy / dl };
+  }
+  /* 分叉衔接：子枝起点沿父枝切线深嵌木质内部，起始切线以父枝方向为主顺势滑出；
+     lift 控制出枝上扬，droop 保证 c2 高于枝梢，令枝头受重力自然向下弯曲 */
+  function makeJoinedBranch(parent, u, p1, w0, w1, depth, lift, droop) {
+    var p = bez3(parent.p0, parent.c1, parent.c2, parent.p1, u);
+    var tan = bez3Tan(parent.p0, parent.c1, parent.c2, parent.p1, u);
+    var pw = lerp(parent.w0, parent.w1, u);
+    var embed = Math.min(pw * .80, 14);
+    var root = { x: p.x - tan.x * embed, y: p.y - tan.y * embed };
+    var dx = p1.x - p.x, dy = p1.y - p.y;
+    var dl = Math.hypot(dx, dy) || 1;
+    var sx = tan.x * .80 + (dx / dl) * .20;
+    var sy = tan.y * .80 + (dy / dl) * .20;
+    var sl = Math.hypot(sx, sy) || 1;
+    sx /= sl; sy /= sl;
+    var dr = Math.max(2, droop || 0);
+    return {
+      p0: root,
+      c1: { x: root.x + sx * dl * .34, y: root.y + sy * dl * .34 - (lift || 0) * .45 },
+      c2: { x: p.x + dx * .78 + (dx / dl) * dr * .16,
+            y: Math.min(p.y + dy * .72 - (lift || 0) * .22, p1.y - dr) },
+      p1: p1,
+      w0: w0, w1: w1, depth: depth,
+      axis: parent.axis || [parent.p0.x - parent.w0 * .7, parent.p0.y, parent.p0.x + parent.w0 * .7, parent.p0.y],
+      join: { parent: parent, u: u, p: p, tan: tan, pw: pw }
+    };
+  }
   function buildFlora() {
     var rnd = mulberry32(8821), i;
+    var dens = lowDensity ? clamp(densityScale, .42, 1) : 1;
     willows = [];
     /* 左右两株近景老柳：粗壮 S 形主干 + 树瘤皴皮 + 错落四股大主枝/二级枝 + 成簇垂丝
        根部深埋视口下缘之外，随滚动到底也不露树根收尾 */
@@ -1092,7 +1326,7 @@ export function createJiangnanStage(options) {
     for (var tr = 0; tr < trees.length; tr++) {
       var T = trees[tr], s = T.side, sc = T.sc;
       function pt(rx, ry) { return { x: T.x + s * rx * lw, y: (ry + willowYOff) * lh }; }
-      var segs = [], strands = [], knots = [], moss = [];
+      var segs = [], strands = [], knots = [], moss = [], canopy = [];
       /* 苍劲主干：基部沉出视口外、S 形扭曲、向上收细至分叉点，绝非等细鱼竿 */
       var trunk = { p0: pt(-.012, 1.06), c1: pt(.050, .74), c2: pt(.002, .46), p1: pt(.062, .27),
                     w0: 46 * sc, w1: 15 * sc, depth: 0 };
@@ -1104,69 +1338,184 @@ export function createJiangnanStage(options) {
         var mp = bez3(trunk.p0, trunk.c1, trunk.c2, trunk.p1, mt);
         moss.push({ x: mp.x + s * (ms % 2 ? 5 : -6) * sc, y: mp.y, r: (2.2 + (ms % 3) * 1.1) * sc, a: .14 + (ms % 3) * .05 });
       }
-      /* 四股错落大主枝：不同高度、不同走向，有平展、上扬、回折，绝非等距平行 */
+      /* 五股错落大主枝：自树干顺势扬出、越过拱顶后枝头一律向下垂弯，绝非上翘尖刺 */
       var majorSpec = [
-        { t:.60, ex:.215, ey:.38, lift:.045, droop:.045, w:11.5 }, /* 低位右展、末端微垂 */
-        { t:.78, ex:.295, ey:.15, lift:.075, droop:.085, w:15.0 }, /* 中位大幅右展、拱垂 */
-        { t:.95, ex:.185, ey:.035,lift:.055, droop:.020, w:13.5 }, /* 高位右上扬起 */
-        { t:1.00,ex:-.005,ey:.045,lift:.060, droop:.010, w:10.5 }  /* 顶梢回折向左上（近罗盘） */
+        { t:.56, ex:.205, ey:.40, lift:.050, droop:.060, w:12.5 }, /* 低位右展、末端下垂 */
+        { t:.70, ex:.295, ey:.20, lift:.080, droop:.075, w:15.0 }, /* 中位大幅右展、拱垂 */
+        { t:.82, ex:.335, ey:.075,lift:.060, droop:.055, w:13.0 }, /* 中高位外拓、梢垂 */
+        { t:.94, ex:.175, ey:.015,lift:.065, droop:.032, w:12.0 }, /* 高位右展、回垂 */
+        { t:1.00,ex:-.018,ey:.045,lift:.055, droop:.028, w:10.5 }  /* 顶梢回折、顺势垂落 */
       ];
+      var majors = [];
       for (var b = 0; b < majorSpec.length; b++) {
-        var sp = majorSpec[b], jit = (rnd() - .5) * .022;
-        var bp = bez3(trunk.p0, trunk.c1, trunk.c2, trunk.p1, clamp(sp.t + jit, .1, 1));
-        var ep = pt(sp.ex + (rnd() - .5) * .018, sp.ey);
-        var dx = ep.x - bp.x, dy = ep.y - bp.y;
-        var br = {
-          p0: bp,
-          c1: { x: bp.x + dx * .34, y: bp.y + dy * .30 - lh * sp.lift * sc },
-          c2: { x: bp.x + dx * .72, y: bp.y + dy * .86 - lh * sp.lift * .55 * sc },
-          p1: { x: ep.x, y: ep.y + lh * sp.droop * sc },
-          w0: sp.w * sc, w1: 3.6 * sc, depth: 1
-        };
-        segs.push(br);
-        /* 二级分枝：每股大枝分 2~3 根，走向错落、长短不一 */
-        var nSub = 2 + (b % 2);
+        var sp = majorSpec[b], u0 = clamp(sp.t + (rnd() - .5) * .016, .12, 1);
+        var ep = pt(sp.ex + (rnd() - .5) * .016, sp.ey);
+        var p1 = { x: ep.x, y: ep.y + lh * sp.droop * sc };
+        var br = makeJoinedBranch(trunk, u0, p1, sp.w * sc, 3.8 * sc, 1,
+                                  lh * sp.lift * sc, lh * (.038 + sp.droop * .55) * sc);
+        segs.push(br); majors.push(br);
+        /* 二级分枝：每股大枝分 3 根，逐段错落、出枝微扬而枝梢垂落 */
+        var nSub = 3;
         for (var sb2 = 0; sb2 < nSub; sb2++) {
-          var su = .42 + sb2 * .22 + (rnd() - .5) * .06;
+          var su = .30 + sb2 * .23 + (rnd() - .5) * .05;
           var sub0 = bez3(br.p0, br.c1, br.c2, br.p1, clamp(su, .2, .92));
-          var sr = lw * (.055 + rnd() * .085) * sc;
-          var up = (sb2 % 2 ? -1 : 1) * lh * (.015 + rnd() * .045) * sc;
-          var sub = {
-            p0: sub0,
-            c1: { x: sub0.x + s * sr * .40, y: sub0.y + up * .8 },
-            c2: { x: sub0.x + s * sr * .78, y: sub0.y + up * .4 },
-            p1: { x: sub0.x + s * sr,        y: sub0.y + up * .2 + lh * (.02 + rnd() * .05) * sc },
-            w0: (3.4 - sb2 * .4) * sc, w1: .9 * sc, depth: 2
-          };
+          var sr = lw * (.052 + rnd() * .078) * sc;
+          var up = (sb2 % 2 ? -1 : 1) * lh * (.016 + rnd() * .042) * sc;
+          var subP1 = { x: sub0.x + s * sr, y: sub0.y + up * .35 + lh * (.028 + rnd() * .045) * sc };
+          var sub = makeJoinedBranch(br, clamp(su, .2, .92), subP1,
+                                     (4.6 - sb2 * .55) * sc, 1.25 * sc, 2,
+                                     -up * .55, lh * (.022 + rnd() * .024) * sc);
           segs.push(sub);
+          /* 三级细枝：从二级枝中段斜出，形成丰满的下垂末梢骨架 */
+          var nTwig = 1 + (sb2 === 1 ? 1 : 0);
+          for (var tw = 0; tw < nTwig; tw++) {
+            var tu = .48 + tw * .24 + (rnd() - .5) * .07;
+            var tStart = bez3(sub.p0, sub.c1, sub.c2, sub.p1, clamp(tu, .35, .9));
+            var tLen = lw * (.030 + rnd() * .048) * sc;
+            var tAng = (tw % 2 ? -1 : 1) * (.22 + rnd() * .36) + (s > 0 ? 0 : Math.PI);
+            var tP1 = { x: tStart.x + Math.cos(tAng) * tLen * s,
+                        y: tStart.y + Math.sin(tAng) * tLen * .45 + lh * .022 * sc };
+            segs.push(makeJoinedBranch(sub, clamp(tu, .35, .9), tP1,
+                                       1.75 * sc, .55 * sc, 3, -lh * .008 * sc, lh * .016 * sc));
+          }
         }
       }
-      /* 柳丝沿枝连续垂挂：由前段至梢端渐密，疏密有致、长短参差，杜绝光秃 */
-      function addAlongBranch(G, step, minLen, maxLen, leafMin) {
-        var stride = lowDensity ? step * 1.5 : step;
-        for (var u = .14; u <= 1.001; u += stride) {
+      /* 枝头分叉：大枝与二级枝梢端按末梢切线三叉 / 二叉散开，细枝再分叉，
+         枝尖不再是一根突兀的断头，而是自然的 Y 形梢冠 */
+      function addTerminalForks(G, nFork, lenBase, wBase, depth) {
+        var tan = bez3Tan(G.p0, G.c1, G.c2, G.p1, .96);
+        var baseAng = Math.atan2(tan.y, tan.x);
+        for (var f = 0; f < nFork; f++) {
+          var spread = (f - (nFork - 1) * .5) * (.26 + rnd() * .14) + (rnd() - .5) * .10;
+          var ang = baseAng + spread;
+          var ln = lenBase * (.70 + rnd() * .45);
+          var u0 = .88 + rnd() * .10;
+          var st = bez3(G.p0, G.c1, G.c2, G.p1, u0);
+          /* 枝梢先顺势外展、随即受重力明显下垂，形成柳枝特有的垂梢而非上翘分叉 */
+          var droop = lh * (.030 + rnd() * .026) * sc;
+          var fP1 = { x: st.x + Math.cos(ang) * ln, y: st.y + Math.sin(ang) * ln + droop };
+          var twig = makeJoinedBranch(G, u0, fP1, wBase * (.85 + rnd() * .25), .5 * sc, depth,
+                                      -lh * .004 * sc, droop * .85);
+          segs.push(twig);
+          if (depth < 3 && rnd() < .45) addTerminalForks(twig, 2, ln * .56, wBase * .62, depth + 1);
+        }
+      }
+      for (var mi = 0; mi < majors.length; mi++) addTerminalForks(majors[mi], 3, lw * .048 * sc, 2.4 * sc, 2);
+      for (var si0 = 0; si0 < segs.length; si0++) {
+        var SG = segs[si0];
+        if (SG.depth === 2 && SG.join && SG.join.parent.depth === 1) addTerminalForks(SG, 2, lw * .034 * sc, 1.65 * sc, 3);
+      }
+      /* 柳丝沿枝垂挂：起点自动吸附到枝干下缘（含 half-width 法线偏移），
+         自枝腹生出且带短木质芽鞘，杜绝悬空断口与穿枝 */
+      function addAlongBranch(G, step, minLen, maxLen, leafMin, tier) {
+        var stride = step / dens;
+        for (var u = .10; u <= 1.001; u += stride) {
           var p = bez3(G.p0, G.c1, G.c2, G.p1, u);
-          var rhythm = .5 + .5 * Math.sin(u * 12 + G.p0.x * .02);
-          var cnt = (u > .66 || rhythm > .58) ? 2 : 1;
+          var tan = bez3Tan(G.p0, G.c1, G.c2, G.p1, u);
+          var hw = lerp(G.w0, G.w1, u) * .5;
+          var nx = -tan.y, ny = tan.x;
+          if (ny < 0) { nx = -nx; ny = -ny; } /* 向下法线：始终挂在枝腹 */
+          var rhythm = .5 + .5 * Math.sin(u * 13 + G.p0.x * .021 + tier * 1.7);
+          var cnt = tier >= 3 ? 2 : (u > .58 || rhythm > .52 ? 2 : 1);
+          if (cnt > 1 && rnd() < .28 * (1 - dens)) cnt = 1;
           for (var j = 0; j < cnt; j++) {
+            var off = (j - (cnt - 1) * .5) * lw * .005 * sc + (rnd() - .5) * lw * .003 * sc;
+            var sx = p.x + nx * Math.max(0, hw - .7) + tan.x * off;
+            var sy = p.y + ny * Math.max(0, hw - .7) + tan.y * off;
             strands.push({
-              x: p.x + (rnd() - .5) * lw * .008 * sc,
-              y: p.y + (rnd() - .5) * 5 * sc,
-              len: lh * (minLen + rnd() * (maxLen - minLen)) * (.70 + u * .44) * sc,
+              x: sx, y: sy,
+              xDrift: tan.x * (1.8 + rnd() * 3.0) * (ny > .35 ? .55 : 1),
+              len: lh * (minLen + rnd() * (maxLen - minLen)) * (.74 + u * .40) * sc,
               bend: 0, vel: 0, phase: rnd() * 6.283, freq: .46 + rnd() * .52,
-              lean: s * (.01 + rnd() * .055),
-              leafN: Math.max(1, Math.round((leafMin + Math.floor(rnd() * 6)) * (lowDensity ? .6 : 1))),
+              lean: s * (.008 + rnd() * .058),
+              leafN: Math.max(2, Math.round((leafMin + Math.floor(rnd() * 4)) * (lowDensity ? .78 : 1))),
+              leafSize: (.85 + rnd() * .34) * sc,
+              tone: rnd() < .34 ? 1 : 0,
               dripPh: rnd() * 6.283
             });
           }
         }
       }
-      for (var si = 0; si < segs.length; si++) {
-        var G = segs[si];
-        if (G.depth === 2) addAlongBranch(G, .10, .13, .32, 8);
-        else if (G.depth === 1) addAlongBranch(G, .065, .16, .38, 9);
+      for (var si1 = 0; si1 < segs.length; si1++) {
+        var G2 = segs[si1];
+        if (G2.depth === 1) addAlongBranch(G2, .090, .15, .34, 6, 1);
+        else if (G2.depth === 2) addAlongBranch(G2, .18, .12, .30, 5, 2);
+        else if (G2.depth === 3) addAlongBranch(G2, .29, .09, .24, 4, 3);
+        /* 水墨叶冠底晕：仅一次性绘入离屏缓存，为枝条营造丰茂层次而零逐帧开销 */
+        if (G2.depth >= 2) {
+          var nWash = G2.depth === 3 ? 2 : 1;
+          for (var cw2 = 0; cw2 < nWash; cw2++) {
+            var wu = .48 + rnd() * .50;
+            var wp = bez3(G2.p0, G2.c1, G2.c2, G2.p1, wu);
+            canopy.push({ x: wp.x, y: wp.y + lh * .012 * sc,
+                          r: (14 + rnd() * 20) * sc, a: .035 + rnd() * .035 });
+          }
+        }
       }
-      willows.push({ tree: T, segs: segs, strands: strands, knots: knots, moss: moss });
+      /* 静态树皮与叶冠底晕离屏缓存：枝干细节与分叉木领仅在 resize 时重绘，
+         每帧一次 drawImage，换取更繁复真实的枝干与更稳定的帧率 */
+      var minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+      function ext(x, y, r) {
+        if (x - r < minX) minX = x - r;
+        if (y - r < minY) minY = y - r;
+        if (x + r > maxX) maxX = x + r;
+        if (y + r > maxY) maxY = y + r;
+      }
+      for (var be = 0; be < segs.length; be++) {
+        var BE = segs[be];
+        for (var bu = 0; bu <= 4; bu++) {
+          var bp2 = bez3(BE.p0, BE.c1, BE.c2, BE.p1, bu / 4);
+          ext(bp2.x, bp2.y, BE.w0 * .8 + 6);
+        }
+      }
+      for (var ce = 0; ce < canopy.length; ce++) ext(canopy[ce].x, canopy[ce].y, canopy[ce].r + 4);
+      var pad = 10;
+      var box = { x: Math.floor(minX - pad), y: Math.floor(minY - pad),
+                  w: Math.max(1, Math.ceil(maxX - minX + pad * 2)),
+                  h: Math.max(1, Math.ceil(maxY - minY + pad * 2)) };
+      var barkCache = document.createElement('canvas');
+      barkCache.width = Math.max(1, Math.ceil(box.w * ldpr));
+      barkCache.height = Math.max(1, Math.ceil(box.h * ldpr));
+      var bctx = barkCache.getContext('2d');
+      bctx.setTransform(ldpr, 0, 0, ldpr, -box.x * ldpr, -box.y * ldpr);
+      for (var wc = 0; wc < canopy.length; wc++) {
+        var CN = canopy[wc];
+        var cg = bctx.createRadialGradient(CN.x, CN.y, 0, CN.x, CN.y, CN.r);
+        cg.addColorStop(0, 'rgba(104,146,106,' + CN.a.toFixed(3) + ')');
+        cg.addColorStop(1, 'rgba(104,146,106,0)');
+        bctx.fillStyle = cg;
+        bctx.beginPath(); bctx.arc(CN.x, CN.y, CN.r, 0, 6.283); bctx.fill();
+      }
+      var barkCol = ['rgb(80,74,62)', 'rgb(132,124,102)', 'rgb(92,87,71)'];
+      var order = [0, 1, 2, 3];
+      for (var od = 0; od < order.length; od++) {
+        for (var sg = 0; sg < segs.length; sg++) {
+          var G3 = segs[sg];
+          if (G3.depth === order[od]) {
+            /* 先铺木领填补丫口，再以子枝本体盖住收口，消除分叉处的硬直断面 */
+            drawBranchCollar(bctx, G3, barkCol);
+            drawTaperedBranch(bctx, G3, barkCol, tr * 30 + sg + 3);
+          }
+        }
+      }
+      /* 树瘤：暗心 + 亮边，凸出树皮质感 */
+      for (var kn = 0; kn < knots.length; kn++) {
+        var K = knots[kn];
+        var kp = bez3(trunk.p0, trunk.c1, trunk.c2, trunk.p1, K.t);
+        var kx = kp.x + s * K.side * trunk.w0 * .26;
+        bctx.fillStyle = 'rgba(50,44,36,.74)';
+        bctx.beginPath(); bctx.ellipse(kx, kp.y, K.r * .8, K.r * 1.25, s * .2, 0, 6.283); bctx.fill();
+        bctx.strokeStyle = 'rgba(186,178,152,.34)'; bctx.lineWidth = .9;
+        bctx.beginPath(); bctx.ellipse(kx - s * .8, kp.y - .5, K.r * .8, K.r * 1.25, s * .2, 0, 6.283); bctx.stroke();
+      }
+      /* 苔斑：主干阴面淡青绿点簇 */
+      for (var mc = 0; mc < moss.length; mc++) {
+        var M = moss[mc];
+        bctx.fillStyle = 'rgba(104,132,96,' + M.a.toFixed(2) + ')';
+        bctx.beginPath(); bctx.ellipse(M.x, M.y, M.r * .9, M.r * 1.5, .35, 0, 6.283); bctx.fill();
+        bctx.beginPath(); bctx.ellipse(M.x + s * M.r * .7, M.y + M.r * .8, M.r * .65, M.r, .2, 0, 6.283); bctx.fill();
+      }
+      willows.push({ tree: T, segs: segs, strands: strands, cache: barkCache, box: box });
     }
     /* 荷叶与荷花：左右下角近景，圆盘带缺口、叶脉与滚动水珠 */
     lotus = [];
@@ -1190,21 +1539,50 @@ export function createJiangnanStage(options) {
         });
       }
     }
-    /* 岸边芦苇：左侧密丛移至荷叶右上方，右侧岸边保留；细长茎 + 芦花穗 */
+    /* 芦苇荡：远岸雾中苇影 → 中景苇叶芦花 → 近景深色苇秆，三层纵深连绵成荡；
+       每株含分节苇秆、披针形苇叶与羽状芦花穗，不再是单调的一根花穗 */
     reeds = [];
     var reedGroups = [
-      { n: 26, x0: .17, xr: .13, y0: .73, yr: .10, lean: 1 },   /* 左：荷叶右上方加密 */
-      { n: 10, x0: .90, xr: .12, y0: .74, yr: .08, lean: -1 }   /* 右：岸边 */
+      { d: 0, n: 66, x0: .04, xr: .32, y0: .715, yr: .030, h0: 22, h1: 46,  lean: 1 },  /* 远岸左：贴水一抹雾苇 */
+      { d: 0, n: 18, x0: .93, xr: .09, y0: .720, yr: .030, h0: 20, h1: 44,  lean: -1 }, /* 远岸右：避开石拱桥身 */
+      { d: 1, n: 48, x0: .16, xr: .24, y0: .770, yr: .080, h0: 52, h1: 102, lean: 1 },  /* 中景左：柳帘外可见 */
+      { d: 1, n: 38, x0: .80, xr: .19, y0: .770, yr: .080, h0: 50, h1: 98,  lean: -1 }, /* 中景右：拱桥前近岸 */
+      { d: 2, n: 18, x0: .02, xr: .12, y0: .870, yr: .100, h0: 80, h1: 138, lean: 1 },  /* 近景左：与荷叶相衬 */
+      { d: 2, n: 16, x0: .90, xr: .10, y0: .870, yr: .100, h0: 78, h1: 134, lean: -1 }  /* 近景右：框住画面右缘 */
     ];
+    var reedScale = lh / 900 + .40;
     for (var rg = 0; rg < reedGroups.length; rg++) {
       var G = reedGroups[rg];
-      for (i = 0; i < (lowDensity ? Math.round(G.n / 2) : G.n); i++) {
+      var nReed = Math.max(4, Math.round(G.n * dens));
+      for (i = 0; i < nReed; i++) {
+        /* 轻微聚簇：两端疏、中心密，形成连绵苇荡而非均匀栅栏 */
+        var cluster = (rnd() + rnd()) * .5;
+        var h = (G.h0 + rnd() * (G.h1 - G.h0)) * reedScale;
+        var nBlade = G.d === 0 ? 1 + (rnd() < .45 ? 1 : 0) : 2 + Math.floor(rnd() * 3);
+        var blades = [];
+        for (var bl = 0; bl < nBlade; bl++) {
+          blades.push({
+            u: .16 + rnd() * .54,
+            dir: (rnd() < .5 ? -1 : 1) * (.55 + rnd() * .55),
+            len: h * (.34 + rnd() * .34),
+            droop: .28 + rnd() * .46
+          });
+        }
         reeds.push({
-          x: (G.x0 + rnd() * G.xr) * lw,
+          d: G.d,
+          x: (G.x0 + cluster * G.xr) * lw,
           y: lh * (G.y0 + rnd() * G.yr),
-          h: (36 + rnd() * 52) * (lh / 900 + .4),
-          lean: G.lean * (.12 + rnd() * .24),
-          phase: rnd() * 6.283, freq: .7 + rnd() * .6
+          h: h,
+          lean: G.lean * (.08 + rnd() * .28),
+          phase: rnd() * 6.283, freq: .68 + rnd() * .62,
+          swayK: .72 + rnd() * .56,
+          thick: (.75 + rnd() * .5) * (G.d === 2 ? 1.35 : 1),
+          plume: rnd() < (G.d === 0 ? .72 : .88),
+          plumeN: G.d === 0 ? 5 : 8 + Math.floor(rnd() * 4),
+          plumeLen: h * (.17 + rnd() * .14),
+          plumeAng: (rnd() - .5) * .20 + G.lean * (.08 + rnd() * .16),
+          nodes: G.d === 0 ? 0 : 2 + Math.floor(rnd() * 2),
+          blades: blades
         });
       }
     }
@@ -1400,7 +1778,7 @@ export function createJiangnanStage(options) {
   }
   /* 实体渐细枝干：沿三次贝塞尔采样两侧轮廓，含树皮明暗、纵皴与短裂 */
   function drawTaperedBranch(ctx, br, barkCol, seed) {
-    var steps = 24, left = [], right = [], pts = [];
+    var steps = br.w0 > 8 ? 24 : (br.w0 > 3 ? 16 : 10), left = [], right = [], pts = [];
     for (var i = 0; i <= steps; i++) {
       var t = i / steps;
       var p = bez3(br.p0, br.c1, br.c2, br.p1, t);
@@ -1408,8 +1786,8 @@ export function createJiangnanStage(options) {
       var pb = bez3(br.p0, br.c1, br.c2, br.p1, Math.min(1, t + .008));
       var dx = pb.x - pa.x, dy = pb.y - pa.y, dl = Math.hypot(dx, dy) || 1;
       var nx = -dy / dl, ny = dx / dl;
-      /* 主干基部略膨大 + 沿干轻微起伏，去除机械等宽感 */
-      var flare = 1 + .28 * Math.exp(-t * 9);
+      /* 主干基部略膨大、岔枝根部柔顺过渡 + 沿干轻微起伏，去除机械等宽感 */
+      var flare = 1 + (br.join ? .14 : .28) * Math.exp(-t * 9);
       var w = (br.w0 + (br.w1 - br.w0) * t) * flare;
       w *= (1 + .07 * Math.sin(t * 19 + seed) + .035 * Math.sin(t * 41 + seed * 2));
       var hw = Math.max(.45, w * .5);
@@ -1422,8 +1800,9 @@ export function createJiangnanStage(options) {
     for (i = 1; i <= steps; i++) ctx.lineTo(left[i].x, left[i].y);
     for (i = steps; i >= 0; i--) ctx.lineTo(right[i].x, right[i].y);
     ctx.closePath();
-    /* 横向明暗：受天光一侧偏亮、背光一侧深，塑造圆柱体积 */
-    var g = ctx.createLinearGradient(br.p0.x - br.w0 * .7, br.p0.y, br.p0.x + br.w0 * .7, br.p0.y);
+    /* 横向明暗：整株共享主干受光轴，分叉处树皮明暗连续无补丁 */
+    var ax = br.axis || [br.p0.x - br.w0 * .7, br.p0.y, br.p0.x + br.w0 * .7, br.p0.y];
+    var g = ctx.createLinearGradient(ax[0], ax[1], ax[2], ax[3]);
     g.addColorStop(0, barkCol[0]); g.addColorStop(.34, barkCol[1]);
     g.addColorStop(.72, barkCol[2]); g.addColorStop(1, barkCol[0]);
     ctx.fillStyle = g; ctx.fill();
@@ -1436,11 +1815,12 @@ export function createJiangnanStage(options) {
         ctx.strokeStyle = 'rgba(32,28,22,' + (.18 + cr() * .18).toFixed(2) + ')';
         ctx.lineWidth = .55 + cr() * .75;
         ctx.beginPath();
-        for (i = 0; i <= steps; i++) {
+        var furrowStart = br.join ? Math.max(1, Math.round(steps * .10)) : 0;
+        for (i = furrowStart; i <= steps; i++) {
           var q = pts[i];
           var wobble = Math.sin(i * .55 + k * 2 + seed) * .06;
           var bx = q.x + q.nx * q.hw * (off + wobble), by = q.y + q.ny * q.hw * (off + wobble);
-          if (i === 0) ctx.moveTo(bx, by); else ctx.lineTo(bx, by);
+          if (i === furrowStart) ctx.moveTo(bx, by); else ctx.lineTo(bx, by);
         }
         ctx.stroke();
       }
@@ -1460,69 +1840,666 @@ export function createJiangnanStage(options) {
       if (br.w0 > 9) {
         ctx.strokeStyle = 'rgba(206,200,178,.24)'; ctx.lineWidth = 1.1;
         ctx.beginPath();
-        for (i = 0; i <= steps; i++) {
+        for (i = furrowStart; i <= steps; i++) {
           var qh = pts[i], hx = qh.x + qh.nx * qh.hw * .62, hy = qh.y + qh.ny * qh.hw * .62;
-          if (i === 0) ctx.moveTo(hx, hy); else ctx.lineTo(hx, hy);
+          if (i === furrowStart) ctx.moveTo(hx, hy); else ctx.lineTo(hx, hy);
         }
         ctx.stroke();
       }
     }
   }
+  /* 分叉木领：以凹弧把父枝两侧顺势过渡到子枝两侧，并延续纵皴，
+     让树干与枝、枝与子枝在分叉处连为一体；急回折枝改用圆润木节避免自交 */
+  function drawBranchCollar(ctx, br, barkCol) {
+    var J = br.join;
+    if (!J) return;
+    var p = J.p, tan = J.tan, nx = -tan.y, ny = tan.x, hw = J.pw * .5;
+    var cTan = bez3Tan(br.p0, br.c1, br.c2, br.p1, .12);
+    if (cTan.x * tan.x + cTan.y * tan.y < .12) {
+      ctx.fillStyle = barkCol[2];
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, hw * .92, hw * .92, 0, 0, 6.283); ctx.fill();
+      return;
+    }
+    var cnX = -cTan.y, cnY = cTan.x;
+    if (cnX * nx + cnY * ny < 0) { cnX = -cnX; cnY = -cnY; }
+    var cw = br.w0 * .5;
+    var reach = Math.max(br.w0 * 1.25, 5);
+    var up = Math.min(J.pw * .42, 8);
+    var A = { x: p.x - tan.x * up + nx * hw * .95, y: p.y - tan.y * up + ny * hw * .95 };
+    var B = { x: p.x - tan.x * up - nx * hw * .95, y: p.y - tan.y * up - ny * hw * .95 };
+    var C = { x: p.x + cTan.x * reach - cnX * cw * .90, y: p.y + cTan.y * reach - cnY * cw * .90 };
+    var D = { x: p.x + cTan.x * reach + cnX * cw * .90, y: p.y + cTan.y * reach + cnY * cw * .90 };
+    ctx.beginPath();
+    ctx.moveTo(A.x, A.y);
+    ctx.quadraticCurveTo(p.x + nx * hw * .52 + cTan.x * reach * .42,
+                         p.y + ny * hw * .52 + cTan.y * reach * .42, D.x, D.y);
+    /* 收口顺子枝弧面微凸过渡，避免笔直切面刻出硬边 */
+    ctx.quadraticCurveTo(p.x + cTan.x * reach * 1.24, p.y + cTan.y * reach * 1.24, C.x, C.y);
+    ctx.quadraticCurveTo(p.x - nx * hw * .52 + cTan.x * reach * .42,
+                         p.y - ny * hw * .52 + cTan.y * reach * .42, B.x, B.y);
+    ctx.closePath();
+    /* 子枝已沿父枝切线深嵌且起始切线一致，木领仅需极淡的树皮色统一，
+       不再覆盖成片亮斑，只在丫口留下自然凹弧与细皴 */
+    var cg = ctx.createLinearGradient(B.x, B.y, A.x, A.y);
+    cg.addColorStop(0, barkCol[0]); cg.addColorStop(.5, barkCol[2]); cg.addColorStop(1, barkCol[0]);
+    ctx.save(); ctx.globalAlpha = .28; ctx.fillStyle = cg; ctx.fill(); ctx.restore();
+    if (J.pw > 6) {
+      ctx.strokeStyle = 'rgba(46,40,32,.24)'; ctx.lineWidth = .7;
+      ctx.beginPath();
+      ctx.moveTo(p.x - tan.x * up * .8 + nx * hw * .36, p.y - tan.y * up * .8 + ny * hw * .36);
+      ctx.quadraticCurveTo(p.x + nx * hw * .10 + cTan.x * reach * .5,
+                           p.y + ny * hw * .10 + cTan.y * reach * .5,
+                           p.x + cTan.x * reach * 1.1 + cnX * cw * .34,
+                           p.y + cTan.y * reach * 1.1 + cnY * cw * .34);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(p.x - tan.x * up * .8 - nx * hw * .36, p.y - tan.y * up * .8 - ny * hw * .36);
+      ctx.quadraticCurveTo(p.x - nx * hw * .10 + cTan.x * reach * .5,
+                           p.y - ny * hw * .10 + cTan.y * reach * .5,
+                           p.x + cTan.x * reach * 1.1 - cnX * cw * .34,
+                           p.y + cTan.y * reach * 1.1 - cnY * cw * .34);
+      ctx.stroke();
+    }
+  }
+  /* 芦苇荡绘制：按远/中/近三层分桶批量入 Path2D，整片苇荡十余次 draw call，
+     包含带节苇秆、披针形苇叶、羽状芦花穗与根部雾影 */
+  function drawReedMarsh(ctx, t, gust, sp, ptx) {
+    var stem = [new Path2D(), new Path2D(), new Path2D()];
+    var blade = [new Path2D(), new Path2D(), new Path2D()];
+    var plume = [new Path2D(), new Path2D(), new Path2D()];
+    var silk = [new Path2D(), new Path2D(), new Path2D()];
+    var fluff = [new Path2D(), new Path2D(), new Path2D()];
+    var node = [new Path2D(), new Path2D(), new Path2D()];
+    for (var i = 0; i < reeds.length; i++) {
+      var R = reeds[i], d = R.d;
+      var bend = Math.sin(t * R.freq + R.phase) * (.05 + gust * .14) * R.swayK + gust * .13 + R.lean;
+      var par = d === 0 ? .25 : d === 1 ? .45 : .65;
+      var x0 = R.x - ptx * 3 * lw * .006 * par;
+      var y0 = R.y - sp * lh * (.03 + par * .04);
+      var cx = x0 + Math.sin(bend) * R.h * .42;
+      var cy = y0 - R.h * .55;
+      var tx = x0 + Math.sin(bend) * R.h;
+      var ty = y0 - Math.cos(bend) * R.h;
+      stem[d].moveTo(x0, y0);
+      stem[d].quadraticCurveTo(cx, cy, tx, ty);
+      for (var nd = 1; nd <= R.nodes; nd++) {
+        var u = nd / (R.nodes + 1), nu = 1 - u;
+        var nx = nu*nu*x0 + 2*nu*u*cx + u*u*tx;
+        var ny = nu*nu*y0 + 2*nu*u*cy + u*u*ty;
+        node[d].moveTo(nx - 1.6, ny); node[d].lineTo(nx + 1.6, ny - .6);
+      }
+      for (var bl = 0; bl < R.blades.length; bl++) {
+        var B = R.blades[bl], bu = B.u, bnu = 1 - bu;
+        var bx = bnu*bnu*x0 + 2*bnu*bu*cx + bu*bu*tx;
+        var by = bnu*bnu*y0 + 2*bnu*bu*cy + bu*bu*ty;
+        var ex = bx + B.dir * B.len + Math.sin(bend) * B.len * .35;
+        var ey = by - B.len * (.55 - B.droop) + B.len * B.droop * .8;
+        var mx = bx + B.dir * B.len * .48, my = by - B.len * .30;
+        blade[d].moveTo(bx, by);
+        blade[d].quadraticCurveTo(mx - B.dir * 1.5, my - 2.4, ex, ey);
+        blade[d].quadraticCurveTo(mx + B.dir * 2.2, my + 2.4, bx, by);
+      }
+      if (!R.plume) continue;
+      var pa = bend + R.plumeAng;
+      var ax = tx + Math.sin(pa) * R.plumeLen;
+      var ay = ty - Math.cos(pa) * R.plumeLen;
+      var fx = tx + (ax - tx) * .56, fy = ty + (ay - ty) * .56;
+      var frx = R.plumeLen * (.11 + R.thick * .03), fry = R.plumeLen * .36;
+      fluff[d].moveTo(fx + Math.cos(pa) * frx, fy + Math.sin(pa) * frx);
+      fluff[d].ellipse(fx, fy, frx, fry, pa, 0, 6.283);
+      plume[d].moveTo(tx, ty);
+      plume[d].quadraticCurveTo(tx + Math.sin(pa) * R.plumeLen * .5,
+                                ty - Math.cos(pa) * R.plumeLen * .5, ax, ay);
+      var pN = lowDensity ? Math.max(4, Math.round(R.plumeN * .62)) : R.plumeN;
+      for (var k = 1; k <= pN; k++) {
+        var v = k / (pN + 1);
+        var rx = tx + (ax - tx) * v, ry = ty + (ay - ty) * v;
+        var spread = (1 - v * .55) * R.plumeLen * (.24 + R.thick * .06);
+        var up = R.plumeLen * (.22 + (1 - v) * .14);
+        var side = k % 2 ? 1 : -1;
+        var sx2 = rx + side * spread + Math.sin(pa) * up * .45;
+        var sy2 = ry - up;
+        silk[d].moveTo(rx, ry);
+        silk[d].quadraticCurveTo(rx + side * spread * .55, ry - up * .45, sx2, sy2);
+        plume[d].moveTo(sx2, sy2);
+        plume[d].lineTo(sx2 + side * .6, sy2 - 1.4);
+      }
+    }
+    /* 苇荡根部水岸雾影：与所属景深层的视差严格一致，避免视差摆动时根部与苇秆错位 */
+    var beds = [
+      { x: .20, y: .735, rx: .17, ry: .016, a: .045, d: 0 },
+      { x: .28, y: .810, rx: .13, ry: .022, a: .075, d: 1 },
+      { x: .90, y: .810, rx: .12, ry: .022, a: .070, d: 1 },
+      { x: .08, y: .920, rx: .09, ry: .028, a: .105, d: 2 },
+      { x: .96, y: .920, rx: .09, ry: .028, a: .100, d: 2 }
+    ];
+    for (var bd = 0; bd < beds.length; bd++) {
+      var BE2 = beds[bd], bpar = BE2.d === 0 ? .25 : BE2.d === 1 ? .45 : .65;
+      var bx2 = BE2.x * lw - ptx * 3 * lw * .006 * bpar;
+      var by2 = BE2.y * lh - sp * lh * (.03 + bpar * .04);
+      ctx.save(); ctx.translate(bx2, by2); ctx.scale(1, BE2.ry * lh / (BE2.rx * lw));
+      var bg = ctx.createRadialGradient(0, 0, 0, 0, 0, BE2.rx * lw);
+      bg.addColorStop(0, 'rgba(70,98,74,' + BE2.a.toFixed(3) + ')');
+      bg.addColorStop(1, 'rgba(70,98,74,0)');
+      ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(0, 0, BE2.rx * lw, 0, 6.283); ctx.fill();
+      ctx.restore();
+    }
+    /* 远/中/近三层逐级加深加实：远岸烟霭淡苇 → 中景苇荡 → 近景深墨苇秆 */
+    var fluffCol = ['rgba(214,202,176,.11)', 'rgba(208,190,156,.24)', 'rgba(194,172,136,.34)'];
+    var bladeCol = ['rgba(124,152,120,.15)', 'rgba(84,122,88,.40)', 'rgba(58,92,64,.62)'];
+    var stemCol = ['rgba(130,156,126,.26)', 'rgba(96,130,98,.58)', 'rgba(64,96,70,.82)'];
+    var plumeCol = ['rgba(206,196,170,.30)', 'rgba(194,176,140,.66)', 'rgba(174,152,116,.84)'];
+    var silkCol = ['rgba(226,216,196,.22)', 'rgba(214,198,166,.52)', 'rgba(196,178,146,.68)'];
+    var nodeCol = ['rgba(88,112,88,.10)', 'rgba(60,84,60,.20)', 'rgba(44,64,44,.30)'];
+    var wStem = [.7, 1.1, 1.55];
+    ctx.lineCap = 'round';
+    for (var d2 = 0; d2 < 3; d2++) {
+      ctx.fillStyle = fluffCol[d2]; ctx.fill(fluff[d2]);
+      ctx.fillStyle = bladeCol[d2]; ctx.fill(blade[d2]);
+      ctx.strokeStyle = stemCol[d2]; ctx.lineWidth = wStem[d2]; ctx.stroke(stem[d2]);
+      ctx.strokeStyle = plumeCol[d2]; ctx.lineWidth = wStem[d2] * 1.25; ctx.stroke(plume[d2]);
+      ctx.strokeStyle = silkCol[d2]; ctx.lineWidth = .55 + d2 * .15; ctx.stroke(silk[d2]);
+      ctx.strokeStyle = nodeCol[d2]; ctx.lineWidth = .6; ctx.stroke(node[d2]);
+    }
+  }
+  /* =========================================================
+     5b. 江南人物：书生与佳人（一对情人）在屋前、石岸、桥上与桥下漫游，
+         与乌篷船相遇时缓舟登船、并坐同渡、择岸而别；仅桌面与 Web 端呈现
+     ========================================================= */
+  var couple = null;
+  function figureScale() { return clamp(lh / 900 * .72 + .12, .62, 1.05); }
+  /* 可行走地面：屋前与石岸青石堤、桥面二次贝塞尔弧线，两端 26px 缓坡衔接，绝不悬空或跳变 */
+  function quayFootY(x, onDeck) {
+    var shore = bankY - 1; /* 立于青石堤上沿，避免水面层覆盖鞋履 */
+    if (onDeck && bridge) {
+      if (x >= bridge.bx && x <= bridge.bx + bridge.bw) return bridgeDeckY((x - bridge.bx) / bridge.bw) - 1;
+      if (x > bridge.bx - 26 && x < bridge.bx) return lerp(shore, bridge.footY, ss(bridge.bx - 26, bridge.bx, x));
+      if (x > bridge.bx + bridge.bw && x < bridge.bx + bridge.bw + 26)
+        return lerp(bridge.footY, shore, ss(bridge.bx + bridge.bw, bridge.bx + bridge.bw + 26, x));
+    }
+    return shore;
+  }
+  function pickFigureDest() {
+    var bx = bridge.bx, bw = bridge.bw, cx = bridge.cx, ar = bridge.archR, r = Math.random();
+    if (r < .26) return { x: tw * (.12 + Math.random() * .26), onDeck: false, linger: true };    /* 屋前 */
+    if (r < .46) return { x: cx + (Math.random() - .5) * ar * 1.05, onDeck: false, linger: false }; /* 桥下穿拱 */
+    if (r < .72) return { x: bx + bw * (.12 + Math.random() * .76), onDeck: true, linger: true }; /* 桥上 */
+    if (r < .86) return { x: tw * (.54 + Math.random() * .14), onDeck: false, linger: true };    /* 临水岸 */
+    return { x: tw * (.88 + Math.random() * .08), onDeck: false, linger: false };                /* 右岸 */
+  }
+  function makeActor(role, x, dest) {
+    return { role: role, x: x, onDeck: false, face: 1, state: 'walk',
+             phase: 0, timer: 0, boatT: 0, look: 0,
+             dest: dest || { x: x, onDeck: false, linger: true },
+             boat: null, boardFrom: 0, alightX: 0 };
+  }
+  function pairSep(mode, crouch) {
+    var base = mode === 'ride' ? 9.2 : mode === 'linger' ? 11.2 : 13.6;
+    return lerp(base, 9.2, crouch || 0) * figureScale();
+  }
+  function buildCouple() {
+    var x = tw * .50, gap = pairSep('walk');
+    couple = {
+      mode: 'together', timer: 8 + Math.random() * 9,
+      meet: { x: tw * (.34 + Math.random() * .32), onDeck: false },
+      a: makeActor('m', x, { x: tw * .64, onDeck: false, linger: true }),
+      b: makeActor('f', x + gap, { x: tw * .64 + gap, onDeck: false, linger: true })
+    };
+  }
+  /* 船中并坐位置的世界坐标（与 drawBoat 的平移、摇摆、朝向变换完全一致） */
+  function boatAnchor(B, t) {
+    var S = B.scale * (ww / 1440 + .45), L = 152 * S, H = 20 * S;
+    var bob = Math.sin(t * 1.45 + B.ph) * 1.8 * S + Math.abs(B.rock) * 14 * S;
+    var tilt = Math.sin(t * .92 + B.ph) * .015 + B.rock;
+    var sx = -L * .175, u = (sx + L * .50) / (L * 1.02);
+    var ly = (1 - u) * (1 - u) * (-H * .30) + 2 * u * (1 - u) * (H * .06) + u * u * (-H * .34) + 4.2 * S;
+    var rx = sx * B.dir * Math.cos(tilt) - ly * Math.sin(tilt);
+    var ry = sx * B.dir * Math.sin(tilt) + ly * Math.cos(tilt);
+    return { x: -(ptx * 3 * ww * .006) + B.x + rx, y: -sp * wh * .18 + B.y + bob + ry };
+  }
+  /* 单人状态机：屋前 / 桥上 / 桥下 / 岸边漫步、驻足观景、遇舟登船与择岸而别 */
+  function updateActor(A, dt, t, paired) {
+    var speed = 27 * figureScale() * (paired ? 1 : (A.role === 'm' ? 1.03 : .93));
+    A.phase += dt * (A.state === 'walk' || A.state === 'board' || A.state === 'alight' ? speed * .085 : 1.05);
+    if (A.state === 'walk') {
+      A.look = lerp(A.look, 0, Math.min(1, dt * 4));
+      var bx = bridge.bx, bw = bridge.bw, cx = bridge.cx;
+      /* 桥上与桥下切换前先走出桥身范围，避免地面高度突变 */
+      if (A.dest.onDeck !== A.onDeck && A.x > bx - 34 && A.x < bx + bw + 34) {
+        var exitX = A.x < cx ? bx - 38 : bx + bw + 38;
+        A.face = exitX > A.x ? 1 : -1;
+        A.x += A.face * Math.min(Math.abs(exitX - A.x), speed * dt);
+      } else {
+        A.onDeck = A.dest.onDeck;
+        var dx = A.dest.x - A.x;
+        if (Math.abs(dx) <= speed * dt + 1.2) {
+          A.x = A.dest.x;
+          if (A.dest.linger) { A.state = 'linger'; A.timer = paired ? 2.0 + Math.random() * 3.4 : 3.0 + Math.random() * 5.0; }
+          else A.dest = couple.mode === 'meet' ? couple.meet : pickFigureDest();
+        } else {
+          A.face = dx > 0 ? 1 : -1;
+          A.x += A.face * speed * dt;
+        }
+      }
+      /* 岸前遇渔船：靠近且船未载客时缓舟、登船，并非瞬移 */
+      if (A.state === 'walk' && !A.onDeck && A.x < bx - 26) {
+        for (var bi = 0; bi < boats.length; bi++) {
+          var B = boats[bi];
+          if (B.boarding || Math.abs(B.x - A.x) > (paired ? 42 : 32)) continue;
+          if (Math.random() < dt * (paired ? .85 : .55)) {
+            A.state = 'board'; A.boat = B; A.boatT = 0;
+            A.boardFrom = A.x; A.face = B.dir; B.boarding = true;
+            B.oarBoost = Math.min(2.4, B.oarBoost + .8);
+            addRipple(B.x, B.y + 8, .38);
+            break;
+          }
+        }
+      }
+    } else if (A.state === 'linger') {
+      A.timer -= dt;
+      /* 驻足临水：转身望水、轻摇团扇，姿态随呼吸缓动 */
+      A.look = Math.sin(t * .75 + A.phase) * .65;
+      if (A.timer <= 0) {
+        A.dest = couple.mode === 'meet' ? couple.meet : pickFigureDest();
+        A.state = 'walk';
+      }
+    } else if (A.state === 'board') {
+      A.boatT = Math.min(1, A.boatT + dt * .70);
+      if (A.boatT >= 1) {
+        A.state = 'ride'; A.timer = 6 + Math.random() * 8;
+        A.alightX = Math.random() < .55 ? tw * (.13 + Math.random() * .18) : tw * (.57 + Math.random() * .12);
+      }
+    } else if (A.state === 'ride') {
+      A.timer -= dt;
+      if (A.timer <= 0 && (Math.abs(A.boat.x - A.alightX) < 130 || A.timer < -8)) {
+        A.state = 'alight'; A.boatT = 0;
+        A.boardFrom = clamp(A.boat.x, tw * .08, tw * .88);
+        A.boat.boarding = false;
+        addRipple(A.boat.x, A.boat.y + 8, .42);
+      }
+    } else if (A.state === 'alight') {
+      A.boatT = Math.min(1, A.boatT + dt * .72);
+      if (A.boatT >= 1) {
+        A.state = 'walk'; A.onDeck = false;
+        A.x = A.boardFrom; A.boat = null;
+        A.dest = couple.mode === 'meet' ? couple.meet : pickFigureDest();
+      }
+    }
+  }
+  /* 同步同行二人：保持并肩间距、共享乘船状态；mode 在同行 / 分开 / 相遇之间随机轮换 */
+  function syncTogether() {
+    var C = couple, A = C.a, B = C.b, sep = pairSep(A.state);
+    B.state = A.state; B.boat = A.boat; B.boatT = A.boatT; B.onDeck = A.onDeck;
+    B.face = A.face; B.timer = A.timer; B.alightX = A.alightX; B.look = A.look;
+    B.dest = A.dest; B.boardFrom = A.boardFrom + A.face * sep;
+    B.x = A.x + A.face * sep;
+  }
+  function updateCouple(dt, t) {
+    if (!showFigures || !couple || !bridge || !boats.length) return;
+    var C = couple, A = C.a, B = C.b, sep = pairSep(A.state);
+    C.timer -= dt;
+    if (C.timer <= 0) {
+      if (C.mode === 'together') {
+        C.mode = 'apart'; C.timer = 9 + Math.random() * 9;
+        A.dest = pickFigureDest(); B.dest = pickFigureDest();
+        /* 各自寻一处不同景致，分开更明显 */
+        if (Math.abs(A.dest.x - B.dest.x) < tw * .18) B.dest = pickFigureDest();
+      } else if (C.mode === 'apart') {
+        C.mode = 'meet'; C.timer = 28 + Math.random() * 10;
+        C.meet = { x: tw * (.30 + Math.random() * .40), onDeck: false, linger: true };
+        if (A.state === 'walk' || A.state === 'linger') { A.dest = C.meet; A.state = 'walk'; }
+        if (B.state === 'walk' || B.state === 'linger') { B.dest = C.meet; B.state = 'walk'; }
+      } else {
+        /* 相遇超时：改约两人中点，继续自然走近，绝不瞬移合一 */
+        C.meet = { x: clamp((A.x + B.x) * .5, tw * .18, tw * .82), onDeck: false, linger: true };
+        if (A.state === 'walk' || A.state === 'linger') { A.dest = C.meet; A.state = 'walk'; }
+        if (B.state === 'walk' || B.state === 'linger') { B.dest = C.meet; B.state = 'walk'; }
+        C.timer += 14;
+      }
+    }
+    if (C.mode === 'together') {
+      updateActor(A, dt, t, true);
+      syncTogether();
+    } else {
+      updateActor(A, dt, t, false);
+      updateActor(B, dt, t, false);
+      if (C.mode === 'meet'
+        && Math.abs(A.x - B.x) < sep * 1.7 && A.onDeck === B.onDeck
+        && A.state === 'walk' && B.state === 'walk' && !A.boat && !B.boat) {
+        C.mode = 'together'; C.timer = 10 + Math.random() * 9;
+        C.a.dest = { x: clamp((A.x + B.x) * .5 + (Math.random() - .5) * tw * .22, tw * .16, tw * .86),
+                     onDeck: false, linger: true };
+        syncTogether();
+      }
+    }
+  }
+  /* 单一人物绘制：儒衫书生 / 襦裙佳人，衣褶、广袖、发饰、步态与披帛随阵风联动 */
+  function drawPerson(ctx, p) {
+    var sc = p.sc, f = p.face, ph = p.phase, isM = p.role === 'm';
+    var cr = p.crouch || 0;
+    var H = lerp(isM ? 50 : 45, isM ? 34 : 31, cr) * sc;
+    var stride = p.seated ? 0 : Math.sin(ph) * 3.6 * sc * (1 - cr);
+    var bob = p.seated ? Math.sin(p.t * 1.2 + (isM ? 0 : 1.3)) * .5 * sc
+                       : Math.abs(Math.sin(ph)) * 1.2 * sc;
+    var sway = Math.sin(ph - .7) * 1.4 * sc + gust * 1.8 * sc;
+    var footY = p.y - bob, headY = footY - H;
+    var shY = headY + lerp(isM ? 8.4 : 7.6, 6.8, cr) * sc;
+    var waistY = footY - lerp(isM ? 25 : 24, 15, cr) * sc;
+    ctx.save();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    /* 落地淡影：仅陆上与登岸时绘制，船中并坐者沉入舱内不留浮影 */
+    if (!p.seated) {
+      ctx.fillStyle = 'rgba(40,56,52,.20)';
+      ctx.beginPath(); ctx.ellipse(p.x, p.y + .7, lerp(6.5, 5, cr) * sc, 1.7 * sc, 0, 0, 6.283); ctx.fill();
+    }
+    var shW = (isM ? 4.4 : 3.4) * sc;
+    if (!p.seated && cr < .8) {
+      /* 鞋履与露出的一截裤脚 / 绣鞋，登舟屈膝时自然收于袍下 */
+      ctx.strokeStyle = isM ? 'rgba(38,48,50,.92)' : 'rgba(126,146,140,.86)'; ctx.lineWidth = 1.7 * sc * (1 - cr * .5);
+      ctx.beginPath();
+      ctx.moveTo(p.x - f * 1.2 * sc, waistY + 4 * sc); ctx.lineTo(p.x + stride, footY - 1.0 * sc);
+      ctx.moveTo(p.x + f * 1.2 * sc, waistY + 4 * sc); ctx.lineTo(p.x - stride, footY - 1.0 * sc);
+      ctx.stroke();
+      ctx.fillStyle = isM ? 'rgba(36,40,42,.94)' : 'rgba(164,102,104,.90)';
+      ctx.beginPath(); ctx.ellipse(p.x + stride + f * .9 * sc, footY, 2.4 * sc, 1.0 * sc, 0, 0, 6.283); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(p.x - stride + f * .9 * sc, footY, 2.4 * sc, 1.0 * sc, 0, 0, 6.283); ctx.fill();
+    }
+    if (isM) {
+      /* 书生：深青直裰，窄肩直身、交领、腰带玉佩、衣摆墨线勾边 */
+      var fold = p.seated ? 1 : cr;
+      var hemW = lerp(6.8, 8.0, fold) * sc, hemY = footY - lerp(4.0, 1.6, fold) * sc;
+      ctx.fillStyle = 'rgba(56,78,86,.96)';
+      ctx.strokeStyle = 'rgba(32,46,50,.58)'; ctx.lineWidth = .75 * sc;
+      ctx.beginPath();
+      ctx.moveTo(p.x - shW, shY);
+      ctx.quadraticCurveTo(p.x - shW - .5 * sc, waistY, p.x - hemW + sway * .35, hemY);
+      ctx.quadraticCurveTo(p.x, hemY + 1.8 * sc, p.x + hemW + sway * .35, hemY);
+      ctx.quadraticCurveTo(p.x + shW + .5 * sc, waistY, p.x + shW, shY);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      /* 素白交领与襟线 */
+      ctx.fillStyle = 'rgba(238,234,222,.96)';
+      ctx.beginPath();
+      ctx.moveTo(p.x - f * 1.8 * sc, shY);
+      ctx.lineTo(p.x + f * 1.2 * sc, shY + 5.0 * sc);
+      ctx.lineTo(p.x + f * .2 * sc, shY + 6.2 * sc);
+      ctx.lineTo(p.x - f * 2.6 * sc, shY + .6 * sc);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(218,216,202,.68)'; ctx.lineWidth = .75 * sc;
+      ctx.beginPath(); ctx.moveTo(p.x + f * .5 * sc, shY + 5 * sc); ctx.lineTo(p.x + f * 1.3 * sc, waistY - 2 * sc); ctx.stroke();
+      /* 腰带与垂玉 */
+      ctx.strokeStyle = 'rgba(158,144,116,.96)'; ctx.lineWidth = 2.0 * sc;
+      ctx.beginPath(); ctx.moveTo(p.x - 4.2 * sc, waistY); ctx.lineTo(p.x + 4.2 * sc, waistY); ctx.stroke();
+      ctx.strokeStyle = 'rgba(196,208,196,.86)'; ctx.lineWidth = .7 * sc;
+      ctx.beginPath(); ctx.moveTo(p.x + f * 1.8 * sc, waistY + 1 * sc); ctx.lineTo(p.x + f * 2.0 * sc, waistY + 6.5 * sc); ctx.stroke();
+      ctx.fillStyle = 'rgba(224,230,216,.92)';
+      ctx.beginPath(); ctx.arc(p.x + f * 2.0 * sc, waistY + 7 * sc, 1.0 * sc, 0, 6.283); ctx.fill();
+    } else {
+      /* 佳人：素白交领短襦 + 高腰淡青马面长裙，裙摆明显外张，与书生廓形一眼可辨 */
+      var fold = p.seated ? 1 : cr;
+      var skirtW = lerp(10.6, 11.0, fold) * sc, hemY2 = footY - lerp(2.6, 1.2, fold) * sc;
+      ctx.fillStyle = 'rgba(238,232,220,.98)';
+      ctx.strokeStyle = 'rgba(72,74,70,.44)'; ctx.lineWidth = .7 * sc;
+      ctx.beginPath();
+      ctx.moveTo(p.x - shW, shY);
+      ctx.lineTo(p.x - shW * .92, waistY + 1 * sc);
+      ctx.lineTo(p.x + shW * .92, waistY + 1 * sc);
+      ctx.lineTo(p.x + shW, shY);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      /* 长裙：高腰束起、A 字铺开、裙褶随步履轻摆 */
+      ctx.fillStyle = 'rgba(142,174,166,.95)';
+      ctx.beginPath();
+      ctx.moveTo(p.x - shW * .92, waistY + 1 * sc);
+      ctx.quadraticCurveTo(p.x - skirtW * .72, waistY + 12 * sc, p.x - skirtW + sway * .55, hemY2);
+      ctx.quadraticCurveTo(p.x, hemY2 + 2.2 * sc, p.x + skirtW + sway * .55, hemY2);
+      ctx.quadraticCurveTo(p.x + skirtW * .72, waistY + 12 * sc, p.x + shW * .92, waistY + 1 * sc);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      /* 裙褶与素白裙边 */
+      ctx.strokeStyle = 'rgba(94,126,120,.48)'; ctx.lineWidth = .6 * sc;
+      for (var pl = -2; pl <= 2; pl++) {
+        ctx.beginPath();
+        ctx.moveTo(p.x + pl * 1.1 * sc, waistY + 2 * sc);
+        ctx.lineTo(p.x + pl * skirtW * .34 + sway * .4, hemY2 + .5 * sc);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(244,240,228,.80)'; ctx.lineWidth = 1.0 * sc;
+      ctx.beginPath(); ctx.moveTo(p.x - skirtW + sway * .55, hemY2 - .5 * sc);
+      ctx.quadraticCurveTo(p.x, hemY2 + 1.6 * sc, p.x + skirtW + sway * .55, hemY2 - .5 * sc); ctx.stroke();
+      /* 藕荷色披帛：绕肩后长长飘垂，是最鲜明的女性轮廓特征 */
+      ctx.strokeStyle = 'rgba(218,178,172,.90)'; ctx.lineWidth = 2.1 * sc;
+      ctx.beginPath();
+      ctx.moveTo(p.x - f * 2.0 * sc, shY + 1.5 * sc);
+      ctx.quadraticCurveTo(p.x - f * 7.0 * sc + sway, shY + 10 * sc,
+                           p.x - f * (10 + gust * 6) * sc + sway * 1.4, waistY + 10 * sc);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(244,228,222,.72)'; ctx.lineWidth = .8 * sc;
+      ctx.beginPath(); ctx.moveTo(p.x + f * 2.4 * sc, shY + 1.5 * sc);
+      ctx.quadraticCurveTo(p.x + f * 5 * sc, shY + 8 * sc, p.x + f * 4.4 * sc, waistY + 2 * sc); ctx.stroke();
+    }
+    /* 广袖：与步态反向轻摆 */
+    var armSwing = p.seated ? 0 : Math.sin(ph + Math.PI) * 2.4 * sc * (1 - cr);
+    ctx.fillStyle = isM ? 'rgba(66,90,98,.97)' : 'rgba(244,238,226,.98)';
+    ctx.strokeStyle = isM ? 'rgba(32,46,50,.50)' : 'rgba(80,78,72,.40)'; ctx.lineWidth = .65 * sc;
+    ctx.beginPath();
+    ctx.moveTo(p.x + f * shW, shY + 1 * sc);
+    ctx.quadraticCurveTo(p.x + f * (shW + 3.6) * sc, shY + 5 * sc + armSwing,
+                         p.x + f * (shW + 2.6) * sc, waistY + 2 * sc + armSwing);
+    ctx.lineTo(p.x + f * (shW - .5) * sc, waistY + 1 * sc);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    /* 头面与发饰：并坐时微微侧首相依，驻足观景时随视线轻转 */
+    var hx = p.x + f * (.4 + (p.lean || 0) * 1.1 + (p.look || 0) * .8) * sc, hy = headY + 3.6 * sc;
+    ctx.fillStyle = 'rgba(234,212,190,.98)';
+    ctx.beginPath(); ctx.ellipse(hx, hy, (isM ? 2.9 : 2.7) * sc, (isM ? 3.3 : 3.1) * sc, 0, 0, 6.283); ctx.fill();
+    ctx.fillStyle = 'rgba(38,38,38,.98)';
+    if (isM) {
+      /* 儒巾方帽 + 帽带飘曳 */
+      ctx.beginPath(); ctx.ellipse(hx - f * .3 * sc, hy - 2.6 * sc, 3.1 * sc, 1.9 * sc, 0, 0, 6.283); ctx.fill();
+      ctx.fillRect(hx - 2.9 * sc, hy - 5.4 * sc, 5.8 * sc, 2.8 * sc);
+      ctx.strokeStyle = 'rgba(38,38,38,.78)'; ctx.lineWidth = .85 * sc;
+      ctx.beginPath(); ctx.moveTo(hx - f * 2.4 * sc, hy - 3.4 * sc);
+      ctx.quadraticCurveTo(hx - f * (4.6 + gust * 3) * sc, hy + 1.5 * sc,
+                           hx - f * (5.6 + gust * 4) * sc + sway * .4, hy + 7 * sc); ctx.stroke();
+    } else {
+      /* 高髻、鬓发、玉簪簪花与双垂发带 */
+      ctx.beginPath(); ctx.arc(hx - f * .2 * sc, hy - 2.6 * sc, 2.9 * sc, Math.PI, 0); ctx.fill();
+      ctx.beginPath(); ctx.arc(hx - f * 1.3 * sc, hy - 5.0 * sc, 2.2 * sc, 0, 6.283); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(hx - f * 2.4 * sc, hy - 2 * sc);
+      ctx.quadraticCurveTo(hx - f * 3.0 * sc, hy + 2 * sc, hx - f * 2.0 * sc, hy + 4.5 * sc);
+      ctx.lineTo(hx - f * 1.4 * sc, hy + 4 * sc);
+      ctx.quadraticCurveTo(hx - f * 2.0 * sc, hy + 1 * sc, hx - f * 1.6 * sc, hy - 2 * sc);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(226,224,208,.92)'; ctx.lineWidth = .7 * sc;
+      ctx.beginPath(); ctx.moveTo(hx - f * 3.4 * sc, hy - 4.8 * sc); ctx.lineTo(hx + f * 1.8 * sc, hy - 5.6 * sc); ctx.stroke();
+      ctx.fillStyle = 'rgba(206,104,118,.95)';
+      ctx.beginPath(); ctx.arc(hx + f * 2.0 * sc, hy - 5.2 * sc, 1.2 * sc, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = 'rgba(48,44,44,.72)'; ctx.lineWidth = .7 * sc;
+      ctx.beginPath(); ctx.moveTo(hx - f * 2.2 * sc, hy - 4.2 * sc);
+      ctx.quadraticCurveTo(hx - f * (4.0 + gust * 2.5) * sc, hy + 3 * sc,
+                           hx - f * (4.6 + gust * 3) * sc + sway * .3, hy + 9 * sc); ctx.stroke();
+    }
+    /* 眉眼与女子浅颊红 */
+    ctx.fillStyle = 'rgba(46,42,40,.86)';
+    ctx.beginPath(); ctx.arc(hx + f * 1.2 * sc, hy + .1 * sc, .5 * sc, 0, 6.283); ctx.fill();
+    if (!isM) {
+      ctx.fillStyle = 'rgba(214,142,138,.44)';
+      ctx.beginPath(); ctx.ellipse(hx + f * .2 * sc, hy + 1.3 * sc, 1.0 * sc, .6 * sc, 0, 0, 6.283); ctx.fill();
+    }
+    /* 手中雅物：书生折扇轻点，佳人团扇微摇 */
+    if (p.fan) {
+      var fx = p.x + f * (shW + 2.8) * sc, fy = waistY - 1 * sc + armSwing;
+      var fanAng = Math.sin(p.t * 1.4 + (isM ? .5 : 2.1)) * .24;
+      ctx.save(); ctx.translate(fx, fy); ctx.rotate(fanAng);
+      if (isM) {
+        ctx.fillStyle = 'rgba(234,224,202,.95)'; ctx.strokeStyle = 'rgba(92,78,60,.55)'; ctx.lineWidth = .5 * sc;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 5.2 * sc, -.95, -.22); ctx.closePath(); ctx.fill(); ctx.stroke();
+      } else {
+        ctx.strokeStyle = 'rgba(116,96,74,.86)'; ctx.lineWidth = .7 * sc;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(f * 1.4 * sc, -5.2 * sc); ctx.stroke();
+        ctx.fillStyle = 'rgba(246,238,222,.96)'; ctx.strokeStyle = 'rgba(170,144,124,.60)'; ctx.lineWidth = .5 * sc;
+        ctx.beginPath(); ctx.arc(f * 1.4 * sc, -6.4 * sc, 3.1 * sc, 0, 6.283); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = 'rgba(206,116,126,.70)';
+        ctx.beginPath(); ctx.arc(f * 1.4 * sc, -6.4 * sc, .9 * sc, 0, 6.283); ctx.fill();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+  /* 两人成双：牵手同行、驻足相对、舟中并坐，细雨中共举一柄小伞 */
+  function drawCouplePair(ctx, x, y, face, mode, phase, t, gust, sc, crouch) {
+    var seated = mode === 'ride', linger = mode === 'linger', cr = crouch || 0;
+    var sep = lerp(seated ? 9.2 : linger ? 11.2 : 13.6, 9.2, cr) * sc;
+    var mx = x - face * sep * .5, wx = x + face * sep * .5;
+    var my = y + (seated ? 0 : .8 * sc), wy = y - (seated ? 0 : .8 * sc);
+    var lean = seated ? .55 + .22 * Math.sin(t * .75) : 0;
+    drawPerson(ctx, { x: mx, y: my, face: face, sc: sc, role: 'm', crouch: cr, lean: lean,
+                      phase: phase, t: t, gust: gust, seated: seated, fan: linger });
+    drawPerson(ctx, { x: wx, y: wy, face: linger ? -face : face, sc: sc * .92, role: 'f', crouch: cr, lean: lean,
+                      phase: phase + .35, t: t, gust: gust, seated: seated, fan: true });
+    ctx.lineCap = 'round';
+    if (seated || cr > .5) {
+      /* 并坐时书生手臂轻拢佳人肩后，登舟落座过程渐显 */
+      ctx.save();
+      ctx.globalAlpha = seated ? 1 : (cr - .5) * 2;
+      ctx.strokeStyle = 'rgba(56,78,86,.86)'; ctx.lineWidth = 1.8 * sc;
+      ctx.beginPath(); ctx.moveTo(mx + face * 2.6 * sc, y - 27 * sc);
+      ctx.quadraticCurveTo(x, y - 24 * sc, wx - face * 1.8 * sc, y - 25 * sc); ctx.stroke();
+      ctx.restore();
+    }
+    if (!seated) {
+      /* 牵手：两人内侧广袖相握，登舟落座时自然松开 */
+      if (cr < .7) {
+        ctx.save(); ctx.globalAlpha = 1 - cr / .7;
+        var handY = y - 19.5 * sc;
+        ctx.strokeStyle = 'rgba(196,178,158,.94)'; ctx.lineWidth = 1.3 * sc;
+        ctx.beginPath(); ctx.moveTo(mx + face * 4.2 * sc, handY); ctx.lineTo(wx - face * 3.8 * sc, handY); ctx.stroke();
+        ctx.fillStyle = 'rgba(234,212,190,.98)';
+        ctx.beginPath(); ctx.arc((mx + wx) * .5, handY, 1.25 * sc, 0, 6.283); ctx.fill();
+        ctx.restore();
+      }
+      if (rainAmt > .52 && cr < .85) {
+        /* 烟雨中共撑一柄朱砂小油纸伞，随步履与阵风微倾，入篷时渐收 */
+        var uy = y - 54 * sc, ur = 17 * sc, tilt = gust * .10 + Math.sin(t * .9) * .03;
+        ctx.save(); ctx.globalAlpha = 1 - cr / .85;
+        ctx.translate(x + face * 2 * sc, uy); ctx.rotate(tilt);
+        ctx.strokeStyle = 'rgba(96,74,56,.88)'; ctx.lineWidth = 1.0 * sc;
+        ctx.beginPath(); ctx.moveTo(-face * 2 * sc, 0); ctx.lineTo(-face * 3 * sc, 31 * sc); ctx.stroke();
+        ctx.fillStyle = 'rgba(178,70,54,.94)';
+        ctx.beginPath(); ctx.moveTo(-ur, 0); ctx.quadraticCurveTo(0, -ur * .54, ur, 0); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = 'rgba(104,44,36,.52)'; ctx.lineWidth = .6 * sc;
+        for (var rb = -2; rb <= 2; rb++) {
+          ctx.beginPath(); ctx.moveTo(0, -ur * .22); ctx.lineTo(rb * ur * .45, 0); ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+  }
+  /* 岸线随滚动的视差：桥身与桥洞保持建筑层 -.12，临水青石堤对齐水面上沿 -.18，两端平滑过渡 */
+  function bridgeBlend(x, onDeck) {
+    var b = bridge;
+    if (x >= b.bx && x <= b.bx + b.bw) return 1;
+    if (!onDeck) return 0;
+    if (x > b.bx - 26 && x < b.bx) return ss(b.bx - 26, b.bx, x);
+    if (x > b.bx + b.bw && x < b.bx + b.bw + 26) return ss(b.bx + b.bw + 26, b.bx + b.bw, x);
+    return 0;
+  }
+  function landShiftY(x, onDeck) { return -sp * th * (.18 - .06 * bridgeBlend(x, onDeck)); }
+  /* 单人陆上绘制：桥下拱洞裁剪与桥上近侧栏遮挡均与同行态一致 */
+  function drawActorLand(ctx, A, t, gust, tx, ty, sc) {
+    if (A.state !== 'walk' && A.state !== 'linger') return;
+    ctx.save();
+    ctx.translate(tx, ty);
+    if (!A.onDeck && A.x > bridge.bx && A.x < bridge.bx + bridge.bw) {
+      ctx.beginPath();
+      ctx.moveTo(bridge.cx - bridge.archR, bridge.archCy);
+      ctx.arc(bridge.cx, bridge.archCy, bridge.archR - 2, Math.PI, 0);
+      ctx.closePath(); ctx.clip();
+    }
+    drawPerson(ctx, { x: A.x, y: quayFootY(A.x, A.onDeck), face: A.face, sc: sc,
+                      role: A.role, phase: A.phase, t: t, gust: gust,
+                      look: A.look, fan: A.state === 'linger' });
+    if (A.onDeck) {
+      var deckY = quayFootY(A.x, true);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(A.x - 26 * sc, deckY - bridge.railH - 18, 52 * sc, 42); ctx.clip();
+      drawBridgeParapet(ctx, 0, 0);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+  /* 岸上与桥上人物：同行时牵手共伞，分开时各自漫步观景；均在水面与渔船之后 */
+  function drawCoupleLand(ctx, t, gust, ptx) {
+    var C = couple; if (!C || !bridge) return;
+    var A = C.a, B = C.b, sc = figureScale(), tx = -(ptx * 2 * tw * .004);
+    if (C.mode === 'together' && A.state === B.state && A.onDeck === B.onDeck
+      && (A.state === 'walk' || A.state === 'linger')) {
+      var cx = (A.x + B.x) * .5, ty = landShiftY(cx, A.onDeck);
+      ctx.save(); ctx.translate(tx, ty);
+      if (!A.onDeck && cx > bridge.bx && cx < bridge.bx + bridge.bw) {
+        ctx.beginPath();
+        ctx.moveTo(bridge.cx - bridge.archR, bridge.archCy);
+        ctx.arc(bridge.cx, bridge.archCy, bridge.archR - 2, Math.PI, 0);
+        ctx.closePath(); ctx.clip();
+      }
+      drawCouplePair(ctx, cx, quayFootY(cx, A.onDeck), A.face, A.state, A.phase, t, gust, sc);
+      if (A.onDeck) {
+        var deckY = quayFootY(cx, true);
+        ctx.save(); ctx.beginPath(); ctx.rect(cx - 36 * sc, deckY - bridge.railH - 18, 72 * sc, 42); ctx.clip();
+        drawBridgeParapet(ctx, 0, 0); ctx.restore();
+      }
+      ctx.restore();
+    } else {
+      drawActorLand(ctx, A, t, gust, tx, landShiftY(A.x, A.onDeck), sc);
+      drawActorLand(ctx, B, t, gust, tx, landShiftY(B.x, B.onDeck), sc);
+    }
+  }
+  /* 登舟 / 离舟位置：沿青石堤至船中锚点平滑过渡，缩放同步贴合船体 */
+  function transferPos(A, t, tx, sc) {
+    var ease = A.boatT * A.boatT * (3 - 2 * A.boatT);
+    var onBoard = A.state === 'board' ? ease : 1 - ease;
+    var landX = tx + A.x, landY = quayFootY(A.x, false) + landShiftY(A.x, false), sea = boatAnchor(A.boat, t);
+    return {
+      x: A.state === 'board' ? lerp(landX, sea.x, ease) : lerp(sea.x, landX, ease),
+      y: A.state === 'board' ? lerp(landY, sea.y, ease) : lerp(sea.y, landY, ease),
+      sc: lerp(sc, sc * A.boat.scale * (ww / 1440 + .45) * .92, onBoard),
+      onBoard: onBoard
+    };
+  }
+  function drawActorTransfer(ctx, A, t, gust, tx, sc) {
+    if (!A.boat || (A.state !== 'board' && A.state !== 'alight')) return;
+    var P = transferPos(A, t, tx, sc);
+    drawPerson(ctx, { x: P.x, y: P.y, face: A.face, sc: P.sc, role: A.role,
+                      phase: A.phase, t: t, gust: gust, crouch: P.onBoard });
+  }
+  /* 登舟 / 离舟过渡：在水面之上、船体之下，自然没入舱内 */
+  function drawCoupleTransfer(ctx, t, gust, ptx) {
+    var C = couple; if (!C || !bridge) return;
+    var A = C.a, B = C.b, sc = figureScale(), tx = -(ptx * 2 * tw * .004);
+    if (C.mode === 'together' && A.boat && A.boat === B.boat && A.state === B.state
+      && (A.state === 'board' || A.state === 'alight')) {
+      var P = transferPos(A, t, tx, sc);
+      drawCouplePair(ctx, P.x, P.y, A.face, 'board', A.phase, t, gust, P.sc, P.onBoard);
+    } else {
+      drawActorTransfer(ctx, A, t, gust, tx, sc);
+      drawActorTransfer(ctx, B, t, gust, tx, sc);
+    }
+  }
+
   function drawFlora(t, dt, gust, sp) {
     lctx.clearRect(0, 0, lw, lh);
     var py = -sp * lh * .05, px = -(ptx * 3 * lw * .006);
     /* 荷叶荷花：先铺于水面，处于近景垂柳下方，被柳丝枝干自然遮掩 */
     for (var o = 0; o < lotus.length; o++) drawLotus(lctx, lotus[o], t, gust, sp);
-    /* 岸边芦苇：同处垂柳下层，被柳丝自然遮掩 */
-    lctx.save(); lctx.translate(px, py);
-    for (var rd = 0; rd < reeds.length; rd++) {
-      var D = reeds[rd];
-      var bend = Math.sin(t * D.freq + D.phase) * (.08 + gust * .18) + gust * .16 + D.lean;
-      var rtx = D.x + Math.sin(bend) * D.h, rty = D.y - Math.cos(bend) * D.h;
-      lctx.strokeStyle = 'rgba(104,140,106,.72)'; lctx.lineWidth = 1.3; lctx.lineCap = 'round';
-      lctx.beginPath(); lctx.moveTo(D.x, D.y);
-      lctx.quadraticCurveTo(D.x + Math.sin(bend) * D.h * .4, D.y - D.h * .56, rtx, rty);
-      lctx.stroke();
-      lctx.fillStyle = 'rgba(196,178,142,.76)';
-      lctx.beginPath(); lctx.ellipse(rtx, rty - 3, 2.2, 7, bend * .6, 0, 6.283); lctx.fill();
-    }
-    lctx.restore();
+    /* 芦苇荡：同处垂柳下层，被柳丝自然遮掩 */
+    drawReedMarsh(lctx, t, gust, sp, ptx);
     /* 垂柳：粗壮主干 + 树瘤苔痕 + 层级分枝 + 成簇阻尼柳丝 + 叶尖坠珠 */
     for (var tr = 0; tr < willows.length; tr++) {
       var W = willows[tr], T = W.tree;
       lctx.save(); lctx.translate(px, py);
-      var barkCol = ['rgba(66,60,48,.90)', 'rgba(116,108,86,.82)', 'rgba(78,74,58,.90)'];
-      /* 由粗到细绘制层级枝干（主干 depth0、大枝 depth1、细枝 depth2） */
-      var order = [0, 1, 2];
-      for (var od = 0; od < order.length; od++) {
-        for (var sg = 0; sg < W.segs.length; sg++) {
-          var G = W.segs[sg];
-          if (G.depth === order[od]) drawTaperedBranch(lctx, G, barkCol, tr * 30 + sg + 3);
-        }
-      }
-      /* 树瘤：暗心 + 亮边，凸出树皮质感 */
-      for (var kn = 0; kn < W.knots.length; kn++) {
-        var K = W.knots[kn];
-        var kp = bez3(W.segs[0].p0, W.segs[0].c1, W.segs[0].c2, W.segs[0].p1, K.t);
-        var kx = kp.x + T.side * K.side * W.segs[0].w0 * .26;
-        lctx.fillStyle = 'rgba(46,40,32,.72)';
-        lctx.beginPath(); lctx.ellipse(kx, kp.y, K.r * .8, K.r * 1.25, T.side * .2, 0, 6.283); lctx.fill();
-        lctx.strokeStyle = 'rgba(178,170,144,.34)'; lctx.lineWidth = .9;
-        lctx.beginPath(); lctx.ellipse(kx - T.side * .8, kp.y - .5, K.r * .8, K.r * 1.25, T.side * .2, 0, 6.283); lctx.stroke();
-      }
-      /* 苔斑：主干阴面淡青绿点簇 */
-      for (var mc = 0; mc < W.moss.length; mc++) {
-        var M = W.moss[mc];
-        lctx.fillStyle = 'rgba(104,132,96,' + M.a.toFixed(2) + ')';
-        lctx.beginPath();
-        lctx.ellipse(M.x, M.y, M.r * .9, M.r * 1.5, .35, 0, 6.283);
-        lctx.fill();
-        lctx.beginPath();
-        lctx.ellipse(M.x + T.side * M.r * .7, M.y + M.r * .8, M.r * .65, M.r, .2, 0, 6.283);
-        lctx.fill();
-      }
-      /* 批量绘制：柳丝一次 stroke、柳叶按深浅两段各一次 fill，避免上千次 draw call */
+      /* 静态树皮 / 分叉木领 / 树瘤苔痕 / 叶冠底晕已在离屏缓存，逐帧仅一次贴图 */
+      lctx.drawImage(W.cache, W.box.x, W.box.y, W.box.w, W.box.h);
+      /* 批量绘制：柳丝、芽鞘、柳叶按明暗与远近分桶，整株仅数次 draw call */
       var strandPath = new Path2D();
+      var rootPath = new Path2D();
       var leafDarkNear = new Path2D(), leafDarkFar = new Path2D();
       var leafLitNear = new Path2D(), leafLitFar = new Path2D();
       var dripPath = new Path2D();
@@ -1546,25 +2523,37 @@ export function createJiangnanStage(options) {
         S.vel += sAcc * dt;
         S.bend = clamp(S.bend + S.vel * dt, -.75, .75);
         var tx = S.x + Math.sin(S.bend) * S.len, ty = S.y + Math.cos(S.bend) * S.len;
-        var midX = S.x + Math.sin(S.bend) * S.len * .32;
+        var midX = S.x + Math.sin(S.bend) * S.len * .32 + S.xDrift;
         var midY = S.y + S.len * .50;
         strandPath.moveTo(S.x, S.y);
         strandPath.quadraticCurveTo(midX, midY, tx, ty);
-        /* 细长柳叶：手算旋转、按明暗与远近分桶，沿丝错落、角度随摆幅变化 */
+        /* 芽鞘：自枝腹生出的一小段加粗根蒂，与枝干自然衔接（隔丝绘制即可形成连续附着感） */
+        if (i % 2 === 0) {
+          rootPath.moveTo(S.x, S.y);
+          rootPath.lineTo(S.x + (midX - S.x) * .16, S.y + S.len * .07);
+        }
+        /* 细长柳叶：每丝仅算一次三角函数，按叶向单位向量旋转并做小角微扰，
+           明暗与远近分四桶批量填充，沿丝错落、角度随摆幅变化 */
+        var angBase = .48 + Math.sin(S.bend) * .5 + S.bend * .35;
+        var caB = Math.cos(angBase), saB = Math.sin(angBase);
         for (var lf = 1; lf <= S.leafN; lf++) {
           var u = (lf + (lf % 3) * .12) / (S.leafN + 1.1);
           var lx = S.x * (1 - u) * (1 - u) + 2 * midX * (1 - u) * u + tx * u * u;
           var ly = S.y * (1 - u) * (1 - u) + 2 * midY * (1 - u) * u + ty * u * u;
           var side = lf % 2 ? 1 : -1;
-          var lLen = (7.0 + (lf % 3) * 1.2) * (1 - u * .24);
-          var ang = side * (.48 + Math.sin(S.bend) * .5) + S.bend * .35;
-          var ca = Math.cos(ang), sa = Math.sin(ang);
-          var lp = (lf % 3 === 0) ? (u < .5 ? leafLitNear : leafLitFar)
-                                  : (u < .5 ? leafDarkNear : leafDarkFar);
+          var lLen = (7.0 + (lf % 3) * 1.2) * S.leafSize * (1 - u * .22);
+          var wob = (lf % 3 - 1) * .07;
+          var ux = side * (caB - saB * wob), uy = side * (saB + caB * wob);
+          var px2 = -uy, py2 = ux;
+          var lp = (S.tone || lf % 3 === 0) ? (u < .5 ? leafLitNear : leafLitFar)
+                                            : (u < .5 ? leafDarkNear : leafDarkFar);
           lp.moveTo(lx, ly);
-          lp.quadraticCurveTo(lx + side * 2.1 * ca - lLen * .45 * sa, ly + side * 2.1 * sa + lLen * .45 * ca,
-                              lx + side * .5 * ca - lLen * sa, ly + side * .5 * sa + lLen * ca);
-          lp.quadraticCurveTo(lx - side * 1.5 * ca - lLen * .45 * sa, ly - side * 1.5 * sa + lLen * .45 * ca,
+          lp.quadraticCurveTo(lx + ux * 2.0 + px2 * lLen * .36,
+                              ly + uy * 2.0 + py2 * lLen * .36,
+                              lx + ux * .5 + px2 * lLen,
+                              ly + uy * .5 + py2 * lLen);
+          lp.quadraticCurveTo(lx - ux * 1.4 + px2 * lLen * .36,
+                              ly - uy * 1.4 + py2 * lLen * .36,
                               lx, ly);
         }
         /* 叶尖坠珠：累积到单一路径 */
@@ -1579,6 +2568,8 @@ export function createJiangnanStage(options) {
       }
       lctx.strokeStyle = 'rgba(116,136,104,.52)'; lctx.lineWidth = .85;
       lctx.stroke(strandPath);
+      lctx.strokeStyle = 'rgba(96,118,88,.50)'; lctx.lineWidth = 1.35;
+      lctx.stroke(rootPath);
       lctx.fillStyle = 'rgba(74,126,90,.70)'; lctx.fill(leafDarkNear);
       lctx.fillStyle = 'rgba(74,126,90,.56)'; lctx.fill(leafDarkFar);
       lctx.fillStyle = 'rgba(134,172,124,.64)'; lctx.fill(leafLitNear);
@@ -1816,7 +2807,7 @@ export function createJiangnanStage(options) {
       var segs = willows[t].segs, side = willows[t].tree.side;
       for (var s = 0; s < segs.length; s++) {
         var G = segs[s];
-        if (G.depth === 0) continue;
+        if (G.depth === 0 || G.depth > 2) continue;
         for (var k = 0; k < 2; k++) {
           var u = .32 + k * .34 + (Math.random() - .5) * .10;
           var p = bez3(G.p0, G.c1, G.c2, G.p1, u);
@@ -1974,12 +2965,56 @@ export function createJiangnanStage(options) {
   }
   /* 三端统一的随机停栖时长：每次落定独立随机 6~18 秒，避免齐进齐出 */
   function randomPerchHold() { return 6 + Math.random() * 12; }
+  /* 桌面端首页 / 非首页路由切换：非首页适度减员，回首页让原燕群自然飞回，不重建舞台 */
+  var swallowHomeTarget = 0, swallowTarget = 0, desktopHomeRoute = true;
+  function isDesktopHomeRoute() {
+    var h = window.location.hash || '';
+    return !h || h === '#' || h === '#/' || h.indexOf('#/?') === 0;
+  }
+  function syncSwallowPopulation() {
+    if (!desktop || !swallows.length) return;
+    desktopHomeRoute = isDesktopHomeRoute();
+    swallowTarget = desktopHomeRoute ? swallowHomeTarget : Math.max(3, Math.round(swallowHomeTarget * .42));
+    var active = 0, i;
+    for (i = 0; i < swallows.length; i++) {
+      var S0 = swallows[i].state;
+      if (S0 !== 'retiring' && S0 !== 'dormant') active++;
+    }
+    /* 减员：候场中的直接休眠，已在画面中的错峰向画外飞离，自然退场 */
+    for (i = swallows.length - 1; i >= 0 && active > swallowTarget; i--) {
+      var A = swallows[i];
+      if (A.state === 'retiring' || A.state === 'dormant') continue;
+      if (A.state === 'away') { A.state = 'dormant'; active--; continue; }
+      var side = A.x < bw * .5 ? -1 : 1;
+      A.state = 'retiring'; A.u = 0; A.t = 0; A.dur = 1.2 + Math.random() * .7;
+      A.sx = A.x; A.sy = A.y;
+      A.ex = side > 0 ? bw + 90 : -90;
+      A.ey = Math.max(30, A.y - bh * (.08 + Math.random() * .15));
+      A.cx = (A.sx + A.ex) * .5;
+      A.cy = Math.min(A.sy, A.ey) - bh * (.05 + Math.random() * .10);
+      A.face = side; A.playT = 0;
+      active--;
+    }
+    /* 回归：休眠的燕子错峰从画外飞回，形成「自然飞回增加」 */
+    if (desktopHomeRoute) {
+      var back = 0;
+      for (i = 0; i < swallows.length && active < swallowTarget; i++) {
+        var B = swallows[i];
+        if (B.state !== 'dormant' && B.state !== 'retiring') continue;
+        B.state = 'away'; B.timer = .15 + back * .45 + Math.random() * .8;
+        active++; back++;
+      }
+    }
+  }
   function buildPerchedSwallows() {
     swallows = [];
     /* 桌面首页按 0.6 密度渲染背景，停栖燕群独立维持 8~15 只，
        避免受 lowDensity 的 3~6 只上限影响而显得稀疏；Web / 手机端数量不变 */
     var n = desktop ? 8 + Math.floor(Math.random() * 8)
       : lowDensity ? 3 + Math.floor(Math.random() * 4) : 6 + Math.floor(Math.random() * 7);
+    swallowHomeTarget = n;
+    desktopHomeRoute = !desktop || isDesktopHomeRoute();
+    swallowTarget = desktop ? (desktopHomeRoute ? n : Math.max(3, Math.round(n * .42))) : n;
     var gl = heroGlyph();
     /* 桌面端先为首页卡片 / 搜索框预留 65% 停栖配额，其余与柳枝加权混排 */
     var uiQuota = desktop ? Math.ceil(n * .65) : 0;
@@ -1999,6 +3034,7 @@ export function createJiangnanStage(options) {
         playCd: 3 + Math.random() * 8, playDir: 0, playPhase: 0, playRole: 0
       });
     }
+    syncSwallowPopulation();
   }
   /* 飞行家燕：以身体中心为原点，face 朝向、ang 沿航迹微倾，镰刀翼 + 剪刀尾 */
   function drawFlyingSwallow(ctx, S, wing, alpha, ang, face) {
@@ -2166,7 +3202,24 @@ export function createJiangnanStage(options) {
     if (!swallows.length) return;
     var gl = heroGlyph();
     for (var i = 0; i < swallows.length; i++) {
-      var A = swallows[i], P = A.perch, dest = perchXY(P, gl);
+      var A = swallows[i];
+      if (A.state === 'dormant') continue;
+      if (A.state === 'retiring') {
+        A.t += dt; A.u = clamp(A.t / A.dur, 0, 1);
+        var re = A.u * A.u;
+        var rdx = 2 * (1 - A.u) * (A.cx - A.sx) + 2 * A.u * (A.ex - A.cx);
+        var rdy = 2 * (1 - A.u) * (A.cy - A.sy) + 2 * A.u * (A.ey - A.cy);
+        A.x = (1 - re) * (1 - re) * A.sx + 2 * (1 - re) * re * A.cx + re * re * A.ex;
+        A.y = (1 - re) * (1 - re) * A.sy + 2 * (1 - re) * re * A.cy + re * re * A.ey;
+        A.ang = clamp(Math.atan2(rdy, Math.abs(rdx) + 1) * .55, -.5, .5);
+        A.face = rdx >= 0 ? 1 : -1;
+        if (A.u >= 1) { A.state = 'dormant'; continue; }
+        bctx.save(); bctx.translate(A.x, A.y);
+        drawFlyingSwallow(bctx, A.S, .5 + .5 * Math.sin(t * A.flap + A.ph), 1, A.ang, A.face);
+        bctx.restore();
+        continue;
+      }
+      var P = A.perch, dest = perchXY(P, gl);
       /* 栖点失效（标题滚出视口 / 桌面卡片移出或移除）：惊飞直择新栖处 */
       if (!reduced && P.kind !== 'willow' && (A.state === 'perched' || A.state === 'arriving')
         && ((P.kind === 'ui' && !dest) || (P.kind !== 'ui' && gl && !gl.visible))) {
@@ -2354,6 +3407,7 @@ export function createJiangnanStage(options) {
                  + .14 * Math.sin(ts * .27 + 1.7)
                  + .07 * Math.sin(ts * 1.07 + .6)) * (.40 + rainAmt * .6);
     gust = Math.max(0, gust);
+    updateCouple(dt, ts);
     drawFar(ts, sp);
     drawTown(ts, dt, sp);
     drawWater(ts, dt, sp);
@@ -2407,6 +3461,7 @@ export function createJiangnanStage(options) {
     if (disposed) return;
     measureHeroGlyph();
     sizeFar(); sizeTown(); sizeWater(); sizeFlora(); sizeBirds(); sizeMist();
+    if (showFigures) buildCouple();
     update();
   }
   var rzTimer = 0;
@@ -2419,6 +3474,12 @@ export function createJiangnanStage(options) {
       if (loopId) { window.cancelAnimationFrame(loopId); loopId = 0; }
       drawStatic();
     } else startLoop();
+  };
+  var onHashChange = function () {
+    if (!desktop || disposed) return;
+    measureDesktopAnchors();
+    syncSwallowPopulation();
+    if (reduced) drawStatic();
   };
 
 
@@ -2444,6 +3505,7 @@ export function createJiangnanStage(options) {
   window.addEventListener('pointermove', onPointerMove, { passive: true });
   window.addEventListener('pointerleave', onPointerLeave);
   window.addEventListener('resize', onResize);
+  window.addEventListener('hashchange', onHashChange);
   document.addEventListener('visibilitychange', onVisibility);
   reducedMQ.addEventListener('change', onReducedChange);
   /* 桌面端首页卡片增删 / 重排时刷新 UI 栖点缓存 */
@@ -2480,6 +3542,7 @@ export function createJiangnanStage(options) {
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerleave', onPointerLeave);
     window.removeEventListener('resize', onResize);
+    window.removeEventListener('hashchange', onHashChange);
     document.removeEventListener('visibilitychange', onVisibility);
     reducedMQ.removeEventListener('change', onReducedChange);
     if (cardObserver) cardObserver.disconnect();

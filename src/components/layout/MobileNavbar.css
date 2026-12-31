@@ -2,8 +2,6 @@
 
 .mobile-shell .mobile-navbar__header {
   background: var(--ms-surface-strong);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  backdrop-filter: blur(16px) saturate(140%);
   border-bottom: 1px solid var(--ms-border);
   box-shadow: 0 8px 30px -22px color-mix(in srgb, #000 55%, transparent);
 }
@@ -16,8 +14,6 @@
   z-index: 50;
   height: var(--mobile-bottom-nav-height);
   background: var(--ms-surface-strong);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  backdrop-filter: blur(16px) saturate(140%);
   border-top: 1px solid var(--ms-border);
   box-shadow: 0 -12px 34px -24px color-mix(in srgb, #000 60%, transparent);
 }
@@ -25,8 +21,9 @@
   display: flex;
   align-items: center;
   justify-content: space-around;
-  height: 56px;
+  min-height: 56px;
   padding-top: var(--space-1);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 .mobile-shell .mobile-navbar__tab {
   position: relative;
@@ -85,8 +82,6 @@
   width: var(--space-32);
   padding: var(--space-1);
   background: var(--ms-surface-strong);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  backdrop-filter: blur(16px) saturate(140%);
   border-radius: var(--radius-md);
   box-shadow: var(--ms-shadow);
   border: 1px solid var(--ms-border);

@@ -15,10 +15,9 @@
         <defs>
           <path id="petBodyShape" d="M33,21 C45,21 54.6,29.4 57.2,40 C59,47.6 58.2,56.4 53.2,62.8 C48.6,68.6 40.8,71 33,71 C25.2,71 17.4,68.6 12.8,62.8 C7.8,56.4 7,47.6 8.8,40 C11.4,29.4 21,21 33,21Z"/>
           <clipPath id="petBodyClip"><use href="#petBodyShape"/></clipPath>
+          <clipPath id="clipEyeL"><circle cx="25" cy="42" r="5.4"/></clipPath>
+          <clipPath id="clipEyeR"><circle cx="41" cy="42" r="5.4"/></clipPath>
         </defs>
-
-        <!-- 地面投影：唯一悬浮提示，不参与呼吸缩放 -->
-        <ellipse class="pet-shadow" cx="33" cy="82" rx="15" ry="2.6"/>
 
         <g class="pet-body-scale">
           <!-- 尾部槽位（z=1）：与身体同组呼吸；绘于主体之下，尾巴从轮廓后方长出 -->
@@ -32,10 +31,7 @@
           </g>
           <use class="pet-rim" href="#petBodyShape"/>
 
-          <!-- 躯干槽位（z=2） -->
-          <g id="slot-body" data-slot="body"></g>
-
-          <!-- 双脚：露出球体下沿 -->
+          <!-- 双脚：置于躯干装扮之下，露出球体下沿且不压衣摆 -->
           <g class="pet-leg pet-leg-l">
             <ellipse class="pet-fill-shade" cx="23" cy="71" rx="6.6" ry="4"/>
             <ellipse class="pet-fill-cream" cx="23" cy="69.6" rx="2.2" ry="1.1" opacity=".3"/>
@@ -44,6 +40,9 @@
             <ellipse class="pet-fill-shade" cx="43" cy="71" rx="6.6" ry="4"/>
             <ellipse class="pet-fill-cream" cx="43" cy="69.6" rx="2.2" ry="1.1" opacity=".3"/>
           </g>
+
+          <!-- 躯干槽位（z=2） -->
+          <g id="slot-body" data-slot="body"></g>
 
           <!-- 双手：拖拽时上举 -->
           <g class="pet-arm pet-arm-l">
@@ -63,14 +62,14 @@
           <g id="eyes">
             <g class="pet-eye">
               <circle class="pet-fill-ink" cx="25" cy="42" r="5.4"/>
-              <g class="pupil">
+              <g class="pupil" clip-path="url(#clipEyeL)">
                 <circle class="pet-fill-cream" cx="25" cy="42" r="2.4"/>
                 <circle class="pet-fill-cream" cx="26.2" cy="40.4" r=".95"/>
               </g>
             </g>
             <g class="pet-eye">
               <circle class="pet-fill-ink" cx="41" cy="42" r="5.4"/>
-              <g class="pupil">
+              <g class="pupil" clip-path="url(#clipEyeR)">
                 <circle class="pet-fill-cream" cx="41" cy="42" r="2.4"/>
                 <circle class="pet-fill-cream" cx="42.2" cy="40.4" r=".95"/>
               </g>

@@ -58,7 +58,7 @@ export function getScroller(origin: Element | null): HTMLElement | null {
 
 /** 场景主题根容器：Web 首页 .web-home、桌面背景层与手机端 .mobile-shell 共用同一套 --lf-* 令牌 */
 export function getSceneRoot(origin: Element | null): HTMLElement | null {
-  return (origin?.closest('.web-home, .mobile-shell, .desktop-scene-backdrop') as HTMLElement | null) ?? null;
+  return (origin?.closest('.mobile-scene-backdrop, .web-home, .mobile-shell, .desktop-scene-backdrop') as HTMLElement | null) ?? null;
 }
 
 export interface ChapterMetrics {
@@ -289,6 +289,7 @@ export function attachPointerParallax(stage: HTMLElement | null): () => void {
     if (!raf && !reduced.matches && !document.hidden) raf = window.requestAnimationFrame(frame);
   };
   const onPointerMove = (e: PointerEvent) => {
+    if (e.pointerType === 'touch') return;
     tx = -((e.clientX / window.innerWidth - .5) * 2) * window.innerWidth * .018;
     ty = -((e.clientY / window.innerHeight - .5) * 2) * window.innerHeight * .012;
     start();

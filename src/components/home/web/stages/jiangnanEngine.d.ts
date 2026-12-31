@@ -6,6 +6,8 @@ export interface JiangnanStageOptions {
   densityScale?: number;
   /** 桌面端背景层模式：飞燕可停落在首页卡片 / 搜索框顶沿 */
   ambient?: boolean;
+  /** 手机端隔离宿主：为 true 时不绘制江南人物叙事 */
+  mobile?: boolean;
 }
 
 export function createJiangnanStage(options: JiangnanStageOptions): () => void;

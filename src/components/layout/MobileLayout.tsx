@@ -2,7 +2,7 @@ import React from 'react';
 import { useLocation } from 'react-router-dom';
 import MobileNavbar from './MobileNavbar';
 import OfflineBanner from './OfflineBanner';
-import SceneStage from '../home/web/SceneStage';
+import MobileSceneBackdrop from '../home/mobile/MobileSceneBackdrop';
 import ThemeToggleButton from '../home/web/ThemeToggleButton';
 import { useSceneTheme } from '../home/web/webHomeTheme';
 
@@ -17,8 +17,8 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
   const isHome = location.pathname === '/';
 
   return (
-    <div className="mobile-shell h-screen flex flex-col overflow-hidden" data-scene-theme={sceneTheme}>
-      {isHome && <SceneStage theme={sceneTheme} densityScale={0.5} />}
+    <div className="mobile-shell h-screen w-full max-w-full flex flex-col overflow-hidden overflow-x-clip" data-scene-theme={sceneTheme}>
+      {isHome && <MobileSceneBackdrop theme={sceneTheme} densityScale={0.5} />}
       <OfflineBanner />
       <MobileNavbar />
       <main

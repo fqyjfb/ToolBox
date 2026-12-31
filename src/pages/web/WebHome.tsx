@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import SceneStage from '../../components/home/web/SceneStage';
+import LanternCanopy from '../../components/home/web/LanternCanopy';
 import ThemeToggleButton, { SnowflakeGlyph, SunspotGlyph, TideGlyph, VoyageGlyph, StormGlyph, BloomGlyph, JiangnanGlyph, ThemeGlyph } from '../../components/home/web/ThemeToggleButton';
 import { useSceneTheme, type WebHomeTheme } from '../../components/home/web/webHomeTheme';
 import { HERO_COPY, CHAPTER_COPY, SEARCH_ENGINES } from '../../constants/sceneCopy';
@@ -157,11 +158,9 @@ const WebHome: React.FC = () => {
     <div className={`web-home${isOverlayOpen ? ' lf-home--overlay-open' : ''}`} data-scene-theme={sceneTheme}>
       <SceneStage theme={sceneTheme} onActiveChapterChange={handleActiveChapter} />
 
-      {/* 隐藏式导航 A：挂在前景树枝上的萤火灯 */}
+      {/* 隐藏式导航 A：主题化背景图案下的灵光导航 */}
       <nav className="lf-lanterns" aria-label="章节与功能导航">
-        <svg className="lf-lanterns__branch" viewBox="0 0 400 42" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 0 L400 0 L400 10 C330 16 280 6 220 14 C150 24 90 8 0 20 Z" fill="#050f0e" />
-        </svg>
+        <LanternCanopy theme={sceneTheme} />
         {lanternNodes.map((node) => (
           <button
             key={node.id}

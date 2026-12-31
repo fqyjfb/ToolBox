@@ -355,7 +355,7 @@
   transition: opacity var(--lf-dur-2) var(--lf-ease-out), visibility var(--lf-dur-2);
 }
 
-.lf-lanterns__branch { position: absolute; top: 0; left: -3rem; width: calc(100% + 3rem); height: 2.6rem; pointer-events: none; }
+.lf-lanterns__canopy { position: absolute; top: 0; left: -5rem; width: calc(100% + 5rem); height: 2.75rem; pointer-events: none; overflow: visible; }
 
 .lf-lantern {
   position: relative;
@@ -444,14 +444,14 @@
   z-index: 6;
   left: clamp(.75rem, 3.5vw, 3rem);
   top: clamp(.75rem, 3vh, 2rem);
-  width: clamp(3.75rem, 6vw, 5.25rem);
-  aspect-ratio: 1;
+  width: 4rem;
+  height: 4rem;
   border: 0;
   padding: 0;
   border-radius: 50%;
   cursor: pointer;
   background: radial-gradient(circle at 34% 32%, rgba(255, 255, 255, .95), rgba(255, 240, 205, .9) 38%, rgba(226, 200, 150, .82) 72%, rgba(190, 160, 110, .7) 100%);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, .12), 0 0 2.5rem rgba(255, 232, 170, .45), 0 0 7rem rgba(255, 232, 170, .22);
+  box-shadow: 0 0 2.5rem rgba(255, 232, 170, .45), 0 0 7rem rgba(255, 232, 170, .22);
   transform: translate3d(var(--lf-moon-x), var(--lf-moon-y), 0);
   transition: transform var(--lf-dur-2) var(--lf-ease-out), box-shadow var(--lf-dur-2) var(--lf-ease-out), opacity var(--lf-dur-2);
 }
@@ -469,7 +469,7 @@
 
 .lf-moon:hover,
 .lf-moon:focus-visible {
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, .2), 0 0 3.5rem rgba(255, 232, 170, .65), 0 0 9rem rgba(255, 232, 170, .3);
+  box-shadow: 0 0 3.5rem rgba(255, 232, 170, .65), 0 0 9rem rgba(255, 232, 170, .3);
 }
 
 .lf-moon__hint {
@@ -1022,7 +1022,7 @@
 }
 :is(.web-home, .mobile-shell)[data-scene-theme="snowmirror"] .lf-moon {
   background: radial-gradient(circle at 34% 32%, rgba(255, 255, 255, .96), rgba(232, 244, 255, .9) 38%, rgba(196, 220, 246, .82) 72%, rgba(160, 192, 228, .7) 100%);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, .12), 0 0 2.5rem rgba(210, 236, 255, .45), 0 0 7rem rgba(180, 218, 255, .22);
+  box-shadow: 0 0 2.5rem rgba(210, 236, 255, .45), 0 0 7rem rgba(180, 218, 255, .22);
 }
 :is(.web-home, .mobile-shell)[data-scene-theme="snowmirror"] .lf-moon::after {
   background:
@@ -1032,7 +1032,7 @@
 }
 :is(.web-home, .mobile-shell)[data-scene-theme="snowmirror"] .lf-moon:hover,
 :is(.web-home, .mobile-shell)[data-scene-theme="snowmirror"] .lf-moon:focus-visible {
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, .2), 0 0 3.5rem rgba(210, 236, 255, .65), 0 0 9rem rgba(180, 218, 255, .3);
+  box-shadow: 0 0 3.5rem rgba(210, 236, 255, .65), 0 0 9rem rgba(180, 218, 255, .3);
 }
 :is(.web-home, .mobile-shell)[data-scene-theme="snowmirror"] .lf-starmap::backdrop {
   background: rgba(3, 8, 18, .72);
@@ -1064,13 +1064,12 @@
 /* 星图开关在晨曦下呈日晷质感 */
 :is(.web-home, .mobile-shell)[data-scene-theme="daybreak"] .lf-moon {
   background: radial-gradient(circle at 34% 32%, rgba(255, 250, 232, .98), rgba(255, 224, 166, .92) 38%, rgba(244, 170, 120, .82) 72%, rgba(206, 124, 102, .72) 100%);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, .14), 0 0 2.5rem rgba(255, 202, 136, .45), 0 0 7rem rgba(244, 150, 112, .22);
+  box-shadow: 0 0 2.5rem rgba(255, 202, 136, .45), 0 0 7rem rgba(244, 150, 112, .22);
 }
 :is(.web-home, .mobile-shell)[data-scene-theme="daybreak"] .lf-moon:hover,
 :is(.web-home, .mobile-shell)[data-scene-theme="daybreak"] .lf-moon:focus-visible {
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, .22), 0 0 3.5rem rgba(255, 202, 136, .68), 0 0 9rem rgba(244, 150, 112, .30);
+  box-shadow: 0 0 3.5rem rgba(255, 202, 136, .68), 0 0 9rem rgba(244, 150, 112, .30);
 }
-:is(.web-home, .mobile-shell)[data-scene-theme="daybreak"] .lf-lanterns__branch { fill: #1a1220; }
 :is(.web-home, .mobile-shell)[data-scene-theme="daybreak"] .lf-starmap::backdrop { background: rgba(8, 6, 16, .72); }
 :is(.web-home, .mobile-shell)[data-scene-theme="daybreak"] .lf-scroll-hint i {
   background: linear-gradient(180deg, var(--lf-glow), transparent);
@@ -1096,22 +1095,18 @@
 :is(.web-home, .mobile-shell)[data-scene-theme="seawatch"] .lf-btn--primary:focus-visible {
   box-shadow: 0 .7rem 2.2rem rgba(242, 171, 108, .42);
 }
-/* 星图开关在听海下呈罗盘质感 */
+/* 星图开关在听海下呈观潮罗盘：落日、层浪与海鸥 */
 :is(.web-home, .mobile-shell)[data-scene-theme="seawatch"] .lf-moon {
   background: radial-gradient(circle at 38% 34%, rgba(236, 248, 248, .95), rgba(168, 206, 212, .80) 42%, rgba(90, 140, 158, .78) 78%, rgba(44, 86, 106, .82) 100%);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, .16), 0 0 2.5rem rgba(140, 206, 214, .42), 0 0 7rem rgba(90, 160, 180, .20);
+  box-shadow: 0 0 2.5rem rgba(140, 206, 214, .42), 0 0 7rem rgba(90, 160, 180, .20);
 }
 :is(.web-home, .mobile-shell)[data-scene-theme="seawatch"] .lf-moon::after {
-  background:
-    linear-gradient(0deg, transparent 48%, rgba(30, 60, 74, .55) 48% 52%, transparent 52%),
-    linear-gradient(90deg, transparent 48%, rgba(30, 60, 74, .35) 48% 52%, transparent 52%),
-    radial-gradient(circle at 50% 50%, rgba(32, 64, 78, .9) 0 6%, transparent 7%);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='27' r='8' fill='%23ffd08a' opacity='.92'/%3E%3Cpath d='M16 18q3-2.5 6 0q3-2.5 6 0' fill='none' stroke='%23f4f8f8' stroke-width='1.3' stroke-linecap='round' opacity='.72'/%3E%3Cpath d='M12 35c5-4 9-4 14 0s9 4 14 0 9-4 12-1' fill='none' stroke='%23e8f6f4' stroke-width='2.2' stroke-linecap='round' opacity='.92'/%3E%3Cpath d='M10 43c5-4 10-4 15 0s10 4 15 0 9-4 14-1' fill='none' stroke='%239fe0e0' stroke-width='2.2' stroke-linecap='round' opacity='.84'/%3E%3Cpath d='M14 50c5-3 9-3 14 0s9 3 14 0 8-3 11-1' fill='none' stroke='%23d4efec' stroke-width='1.6' stroke-linecap='round' opacity='.62'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 :is(.web-home, .mobile-shell)[data-scene-theme="seawatch"] .lf-moon:hover,
 :is(.web-home, .mobile-shell)[data-scene-theme="seawatch"] .lf-moon:focus-visible {
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, .24), 0 0 3.5rem rgba(159, 224, 224, .62);
+  box-shadow: 0 0 3.5rem rgba(159, 224, 224, .62);
 }
-:is(.web-home, .mobile-shell)[data-scene-theme="seawatch"] .lf-lanterns__branch { fill: #0b1622; }
 :is(.web-home, .mobile-shell)[data-scene-theme="seawatch"] .lf-starmap::backdrop { background: rgba(4, 12, 22, .74); }
 :is(.web-home, .mobile-shell)[data-scene-theme="seawatch"] .lf-scroll-hint i {
   background: linear-gradient(180deg, var(--lf-spirit), transparent);
@@ -1137,22 +1132,18 @@
 :is(.web-home, .mobile-shell)[data-scene-theme="voyage"] .lf-btn--primary:focus-visible {
   box-shadow: 0 .7rem 2.2rem rgba(242, 178, 108, .42);
 }
-/* 星图开关在遨游下呈星盘质感 */
+/* 星图开关在遨游下呈星盘：行星与星点 */
 :is(.web-home, .mobile-shell)[data-scene-theme="voyage"] .lf-moon {
   background: radial-gradient(circle at 38% 34%, rgba(232, 242, 255, .92), rgba(122, 168, 224, .72) 44%, rgba(52, 84, 138, .72) 80%, rgba(20, 38, 74, .84) 100%);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, .16), 0 0 2.5rem rgba(122, 184, 255, .38), 0 0 7rem rgba(96, 132, 224, .20);
+  box-shadow: 0 0 2.5rem rgba(122, 184, 255, .38), 0 0 7rem rgba(96, 132, 224, .20);
 }
 :is(.web-home, .mobile-shell)[data-scene-theme="voyage"] .lf-moon::after {
-  background:
-    linear-gradient(0deg, transparent 48%, rgba(18, 36, 68, .55) 48% 52%, transparent 52%),
-    linear-gradient(90deg, transparent 48%, rgba(18, 36, 68, .35) 48% 52%, transparent 52%),
-    radial-gradient(circle at 50% 50%, rgba(20, 42, 80, .9) 0 6%, transparent 7%);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='9.5' fill='%23c8dcf8' opacity='.92'/%3E%3Ccircle cx='29' cy='29' r='3' fill='%23fff2d8' opacity='.55'/%3E%3Cpath d='M32 10l1.2 3.6 3.6 1.2-3.6 1.2-1.2 3.6-1.2-3.6-3.6-1.2 3.6-1.2Z' fill='%23fff2d8' opacity='.9'/%3E%3Ccircle cx='16' cy='19' r='1.3' fill='%23dbeaff'/%3E%3Ccircle cx='49' cy='17' r='1.1' fill='%23fff2d8'/%3E%3Ccircle cx='50' cy='46' r='1.3' fill='%23dbeaff'/%3E%3Ccircle cx='16' cy='47' r='1' fill='%23fff2d8'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 :is(.web-home, .mobile-shell)[data-scene-theme="voyage"] .lf-moon:hover,
 :is(.web-home, .mobile-shell)[data-scene-theme="voyage"] .lf-moon:focus-visible {
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, .24), 0 0 3.5rem rgba(122, 184, 255, .62);
+  box-shadow: 0 0 3.5rem rgba(122, 184, 255, .62);
 }
-:is(.web-home, .mobile-shell)[data-scene-theme="voyage"] .lf-lanterns__branch { fill: #050813; }
 :is(.web-home, .mobile-shell)[data-scene-theme="voyage"] .lf-starmap::backdrop { background: rgba(3, 6, 18, .76); }
 :is(.web-home, .mobile-shell)[data-scene-theme="voyage"] .lf-scroll-hint i {
   background: linear-gradient(180deg, var(--lf-spirit), transparent);
@@ -1178,22 +1169,18 @@
 :is(.web-home, .mobile-shell)[data-scene-theme="storm"] .lf-btn--primary:focus-visible {
   box-shadow: 0 .7rem 2.2rem rgba(143, 203, 232, .40);
 }
-/* 星图开关在风暴下呈风信罗盘质感 */
+/* 星图开关在风暴下呈风信罗盘：回旋风带与闪电 */
 :is(.web-home, .mobile-shell)[data-scene-theme="storm"] .lf-moon {
   background: radial-gradient(circle at 38% 34%, rgba(226, 240, 250, .90), rgba(130, 176, 210, .72) 44%, rgba(48, 78, 104, .74) 80%, rgba(18, 34, 50, .86) 100%);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, .16), 0 0 2.5rem rgba(143, 196, 232, .34), 0 0 7rem rgba(96, 142, 180, .18);
+  box-shadow: 0 0 2.5rem rgba(143, 196, 232, .34), 0 0 7rem rgba(96, 142, 180, .18);
 }
 :is(.web-home, .mobile-shell)[data-scene-theme="storm"] .lf-moon::after {
-  background:
-    linear-gradient(0deg, transparent 48%, rgba(16, 34, 50, .55) 48% 52%, transparent 52%),
-    linear-gradient(90deg, transparent 48%, rgba(16, 34, 50, .35) 48% 52%, transparent 52%),
-    radial-gradient(circle at 50% 50%, rgba(18, 40, 58, .9) 0 6%, transparent 7%);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M12 27c4-6 11-8 17-5' fill='none' stroke='%23a8e4ff' stroke-width='1.8' stroke-linecap='round' opacity='.78'/%3E%3Cpath d='M52 37c-4 6-11 8-17 5' fill='none' stroke='%23a8e4ff' stroke-width='1.8' stroke-linecap='round' opacity='.78'/%3E%3Cpath d='M16 45c3-2 6-2 9 0' fill='none' stroke='%238fc4e8' stroke-width='1.4' stroke-linecap='round' opacity='.62'/%3E%3Cpath d='M39 18c3-2 6-2 9 0' fill='none' stroke='%238fc4e8' stroke-width='1.4' stroke-linecap='round' opacity='.62'/%3E%3Cpath d='M35 14L24 33h7l-4 17 13-21h-7l6-15Z' fill='%23e2f5ff' opacity='.95'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 :is(.web-home, .mobile-shell)[data-scene-theme="storm"] .lf-moon:hover,
 :is(.web-home, .mobile-shell)[data-scene-theme="storm"] .lf-moon:focus-visible {
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, .24), 0 0 3.5rem rgba(143, 196, 232, .56);
+  box-shadow: 0 0 3.5rem rgba(143, 196, 232, .56);
 }
-:is(.web-home, .mobile-shell)[data-scene-theme="storm"] .lf-lanterns__branch { fill: #070d15; }
 :is(.web-home, .mobile-shell)[data-scene-theme="storm"] .lf-starmap::backdrop { background: rgba(3, 8, 16, .76); }
 :is(.web-home, .mobile-shell)[data-scene-theme="storm"] .lf-scroll-hint i {
   background: linear-gradient(180deg, var(--lf-spirit), transparent);
@@ -1239,37 +1226,26 @@
   color: #fff;
   background: linear-gradient(135deg, #e85c96, #c93d78);
 }
-/* 星图开关在繁花下呈花信罗盘质感 */
+/* 星图开关在繁花下呈花信罗盘：五瓣花徽 */
 :is(.web-home, .mobile-shell)[data-scene-theme="bloom"] .lf-moon {
   background: radial-gradient(circle at 38% 34%, rgba(255, 250, 252, .96), rgba(255, 204, 224, .92) 44%, rgba(233, 118, 166, .86) 80%, rgba(190, 62, 118, .90) 100%);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, .72), 0 0 2.5rem rgba(233, 118, 166, .32), 0 0 7rem rgba(244, 168, 200, .22);
+  box-shadow: 0 0 2.5rem rgba(233, 118, 166, .32), 0 0 7rem rgba(244, 168, 200, .22);
 }
 :is(.web-home, .mobile-shell)[data-scene-theme="bloom"] .lf-moon::after {
-  background:
-    radial-gradient(circle at 50% 50%, rgba(168, 74, 120, .9) 0 7%, rgba(255, 236, 166, .95) 7% 12%, transparent 14%),
-    repeating-conic-gradient(from 0deg, rgba(255, 255, 255, .34) 0 22deg, rgba(140, 58, 102, .22) 22deg 72deg);
-  -webkit-mask: radial-gradient(circle, transparent 0 13%, #000 14% 82%, transparent 83%);
-  mask: radial-gradient(circle, transparent 0 13%, #000 14% 82%, transparent 83%);
-  opacity: .82;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg transform='translate(8 2)'%3E%3Cpath d='M20.5 25.1Q19.6 17.2 24.0 15.0Q28.4 17.2 27.5 25.1Q34.8 21.9 38.3 25.4Q37.5 30.2 29.7 31.9Q35.1 37.7 32.8 42.1Q27.9 42.9 24.0 36.0Q20.1 42.9 15.2 42.1Q12.9 37.7 18.3 31.9Q10.5 30.2 9.7 25.4Q13.2 21.9 20.5 25.1Z' fill='%23fff7fa' opacity='.94'/%3E%3Ccircle cx='24' cy='30' r='3.6' fill='%23c93d78'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+  -webkit-mask: none;
+  mask: none;
+  opacity: 1;
 }
 :is(.web-home, .mobile-shell)[data-scene-theme="bloom"] .lf-moon:hover,
 :is(.web-home, .mobile-shell)[data-scene-theme="bloom"] .lf-moon:focus-visible {
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, .9), 0 0 3.5rem rgba(233, 118, 166, .50);
+  box-shadow: 0 0 3.5rem rgba(233, 118, 166, .50);
 }
 /* 繁花隐藏式导航 A 无树枝，花信星标自右上角轻摆（±.5deg / 12s），与文档 §3 一致 */
 :is(.web-home, .mobile-shell)[data-scene-theme="bloom"] .lf-lanterns {
   animation: bf-waypoints-sway 12s ease-in-out infinite alternate;
 }
 @keyframes bf-waypoints-sway { from { rotate: -.5deg; } to { rotate: .5deg; } }
-:is(.web-home, .mobile-shell)[data-scene-theme="bloom"] .lf-lanterns__branch { display: none; }
-/* 花信罗盘内圈细环，与文档 §4 .starmap::before 一致 */
-:is(.web-home, .mobile-shell)[data-scene-theme="bloom"] .lf-moon::before {
-  content: "";
-  position: absolute;
-  inset: 14%;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, .30);
-}
 :is(.web-home, .mobile-shell)[data-scene-theme="bloom"] .lf-starmap::backdrop { background: rgba(226, 210, 222, .58); }
 :is(.web-home, .mobile-shell)[data-scene-theme="bloom"] .lf-starmap__panel { box-shadow: 0 40px 100px -30px rgba(90, 40, 70, .28); }
 :is(.web-home, .mobile-shell)[data-scene-theme="bloom"] .lf-rune:hover,
@@ -1331,7 +1307,7 @@
 /* 星图开关在江南下呈油纸伞罗盘质感 */
 :is(.web-home, .mobile-shell)[data-scene-theme="jiangnan"] .lf-moon {
   background: radial-gradient(circle at 40% 34%, rgba(253, 249, 240, .96), rgba(226, 214, 196, .92) 44%, rgba(166, 58, 46, .84) 80%, rgba(122, 42, 34, .90) 100%);
-  box-shadow: 0 0 0 1px rgba(255, 252, 244, .72), 0 0 2.5rem rgba(166, 58, 46, .26), 0 0 7rem rgba(78, 122, 118, .18);
+  box-shadow: 0 0 2.5rem rgba(166, 58, 46, .26), 0 0 7rem rgba(78, 122, 118, .18);
 }
 :is(.web-home, .mobile-shell)[data-scene-theme="jiangnan"] .lf-moon::after {
   background: repeating-conic-gradient(from 0deg, rgba(255, 248, 236, .34) 0 18deg, rgba(122, 42, 34, .20) 18deg 36deg);
@@ -1341,9 +1317,8 @@
 }
 :is(.web-home, .mobile-shell)[data-scene-theme="jiangnan"] .lf-moon:hover,
 :is(.web-home, .mobile-shell)[data-scene-theme="jiangnan"] .lf-moon:focus-visible {
-  box-shadow: 0 0 0 1px rgba(255, 252, 244, .9), 0 0 3.5rem rgba(166, 58, 46, .44);
+  box-shadow: 0 0 3.5rem rgba(166, 58, 46, .44);
 }
-:is(.web-home, .mobile-shell)[data-scene-theme="jiangnan"] .lf-lanterns__branch { fill: #b8c8c6; }
 :is(.web-home, .mobile-shell)[data-scene-theme="jiangnan"] .lf-starmap::backdrop { background: rgba(178, 196, 194, .58); }
 :is(.web-home, .mobile-shell)[data-scene-theme="jiangnan"] .lf-starmap__panel { box-shadow: 0 40px 100px -30px rgba(40, 64, 66, .28); }
 :is(.web-home, .mobile-shell)[data-scene-theme="jiangnan"] .lf-rune:hover,
