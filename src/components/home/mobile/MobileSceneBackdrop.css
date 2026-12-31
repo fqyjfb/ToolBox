@@ -5,9 +5,17 @@
   inset: 0;
   z-index: 0;
   overflow: hidden;
-  /* transform 已提供 fixed 后代包含块与独立堆叠上下文，不再叠加 contain: paint 的兼容面 */
-  transform: translateZ(0);
   pointer-events: none;
+}
+
+/* 宿主不建立合成层 / fixed 包含块：舞台根、粒子画布与固定前景层统一收为宿主内绝对定位，
+   避免部分 Android 内核的 fixed 嵌套合成树影响同级 sticky / fixed 导航与悬浮球 */
+.mobile-shell .mobile-scene-backdrop :is(
+  .lf-stage, .ls-stage, .ld-stage, .sw-stage, .vy-stage, .st-stage, .bf-stage, .jn-stage,
+  .lf-ff-layer, .ld-hero-fog, .ls-vignette, .ld-vignette, .sw-vignette, .bf-flutter, .jn-birds,
+  canvas
+) {
+  position: absolute !important;
 }
 
 /* 移动端关闭舞台内高成本滤镜与混合模式，保留渐变、SVG 与画布意象及轻量位移动画 */
@@ -19,13 +27,9 @@
 }
 
 /* 前景层收拢在舞台内部（低于内容层 z3），不越出隔离宿主 */
-.mobile-shell .mobile-scene-backdrop .ld-hero-fog,
-.mobile-shell .mobile-scene-backdrop .ls-vignette,
-.mobile-shell .mobile-scene-backdrop .ld-vignette,
-.mobile-shell .mobile-scene-backdrop .sw-vignette,
-.mobile-shell .mobile-scene-backdrop .bf-flutter,
-.mobile-shell .mobile-scene-backdrop .jn-birds {
-  position: absolute;
+.mobile-shell .mobile-scene-backdrop :is(
+  .ld-hero-fog, .ls-vignette, .ld-vignette, .sw-vignette, .bf-flutter, .jn-birds
+) {
   z-index: 1;
 }
 
