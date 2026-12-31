@@ -115,6 +115,9 @@ function observeChapterCache(chapterRoot: HTMLElement, cache: ChapterCache): voi
 
 /* 桌面端背景层无 Web 章节节点：雪境 / 晨曦 / 听海固定呈现终章氛围，Web / 手机端不受影响 */
 const DESKTOP_FINAL_CHAPTER_THEMES = new Set(['snowmirror', 'daybreak', 'seawatch']);
+/* 手机端 4 套滚动变色主题同样采用固定终章天幕，避免逐帧全屏渐变重绘引发部分内核合成层闪烁 */
+const MOBILE_FIXED_SKY_THEMES = new Set(['lumina', 'snowmirror', 'daybreak', 'seawatch']);
+const mobileFixedSkyThemes = new WeakMap<HTMLElement, string>();
 
 /** 缓存章节节点与几何：RO 监听章节/滚动容器尺寸变化，MO 兜底手机端懒加载与资讯展开 */
 export function getChapterMetrics(root: HTMLElement): ChapterMetrics {
@@ -209,6 +212,15 @@ export function setSkyVars(
   lastKey: string,
   options: SkyVarOptions = {},
 ): string {
+  /* 手机端固定终章天幕：每套主题只写一次，滚动时不再逐帧重绘全屏天幕 / 雾色渐变 */
+  if (root.classList.contains('mobile-scene-backdrop')) {
+    const theme = root.dataset.sceneTheme ?? '';
+    if (MOBILE_FIXED_SKY_THEMES.has(theme)) {
+      if (mobileFixedSkyThemes.get(root) === theme && lastKey !== '') return lastKey;
+      c = sky.length - 2;
+      mobileFixedSkyThemes.set(root, theme);
+    }
+  }
   const i = Math.min(Math.floor(c), sky.length - 2);
   const t = clamp(c - i, 0, 1);
   const out: string[] = [];

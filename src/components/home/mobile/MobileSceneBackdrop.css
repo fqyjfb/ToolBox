@@ -62,6 +62,12 @@
   animation: none;
 }
 
+/* 萤森 / 雪境移动端：关闭舞台内全部无限 CSS 动画，保留静态渐变、SVG、画布粒子与逐帧滚动视差 */
+.mobile-shell .mobile-scene-backdrop[data-scene-theme="lumina"] *,
+.mobile-shell .mobile-scene-backdrop[data-scene-theme="snowmirror"] * {
+  animation: none;
+}
+
 /* 序章标题入场去掉 blur(22px) 逐帧滤镜，保留上浮淡入与主题色 */
 .mobile-shell .lf-hero__inner.is-in .lf-hero__title {
   animation: lf-rise-in .9s var(--lf-ease-out) .28s both;

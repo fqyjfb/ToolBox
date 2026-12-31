@@ -62,7 +62,7 @@ const SceneStage: React.FC<SceneStageProps> = React.memo(({
       <>
         <SnowStage onActiveChapterChange={onActiveChapterChange} densityScale={densityScale} />
         <SnowfallController densityScale={densityScale} ambient={ambient} container={container} mobile={mobile} />
-        {!ambient && !mobile && <SnowHeroLetters densityScale={densityScale} />}
+        {!ambient && <SnowHeroLetters densityScale={densityScale} />}
       </>
     ) : theme === 'daybreak' ? (
       <DaybreakStage onActiveChapterChange={onActiveChapterChange} densityScale={densityScale} />

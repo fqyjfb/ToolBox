@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { clamp, smoothstep, mulberry32, chapterFloat, getChapterMetrics, getScroller, getSceneRoot, setSkyVars, clearStageVars, type SkyStops, type HazeStops } from '../stageUtils';
+import { clamp, smoothstep, mulberry32, chapterFloat, getChapterMetrics, getScroller, getSceneRoot, isCoarsePointer, setSkyVars, clearStageVars, type SkyStops, type HazeStops } from '../stageUtils';
 import './SnowStage.css';
 
 interface SnowStageProps {
@@ -283,8 +283,11 @@ const SnowStage: React.FC<SnowStageProps> = ({ onActiveChapterChange, densitySca
           o.el.style.transform = `translate3d(0,${(-p * L.travel).toFixed(2)}vh,0) scale(${(1 + p * L.zoom).toFixed(4)})`;
         }
         if (snowground) snowground.style.transform = `translate3d(0,${(-p * 18).toFixed(2)}vh,0)`;
-        root.style.setProperty('--lf-moon-x', `${(-p * 2.5).toFixed(2)}vw`);
-        root.style.setProperty('--lf-moon-y', `${(-p * 3).toFixed(2)}vh`);
+        /* --lf-moon-* 仅 Web 导航月亮按钮使用，触屏端跳过逐帧宿主写入 */
+        if (!isCoarsePointer()) {
+          root.style.setProperty('--lf-moon-x', `${(-p * 2.5).toFixed(2)}vw`);
+          root.style.setProperty('--lf-moon-y', `${(-p * 3).toFixed(2)}vh`);
+        }
       }
 
       lastSky = setSkyVars(root, c, SKY, HAZE, 0.42, lastSky);

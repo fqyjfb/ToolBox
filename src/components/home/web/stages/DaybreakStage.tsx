@@ -846,8 +846,13 @@ const DaybreakStage: React.FC<DaybreakStageProps> = ({ onActiveChapterChange, de
       if (loopId) window.cancelAnimationFrame(loopId);
       loopId = 0;
     };
+    const minFrameGap = isCoarsePointer() ? 1000 / 30 : 0;
     const loop = (t: number) => {
       if (reduced || document.hidden) { loopId = 0; return; }
+      if (minFrameGap && lastT && t - lastT < minFrameGap) {
+        loopId = window.requestAnimationFrame(loop);
+        return;
+      }
       const dt = lastT ? Math.min((t - lastT) / 1000, .05) : .016;
       lastT = t;
       drawMotes(t, dt);
