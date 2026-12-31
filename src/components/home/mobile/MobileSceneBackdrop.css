@@ -8,14 +8,20 @@
   pointer-events: none;
 }
 
-/* 宿主不建立合成层 / fixed 包含块：舞台根、粒子画布与固定前景层统一收为宿主内绝对定位，
+/* 宿主不建立合成层 / fixed 包含块：舞台根与粒子画布收为宿主内绝对定位，
    避免部分 Android 内核的 fixed 嵌套合成树影响同级 sticky / fixed 导航与悬浮球 */
 .mobile-shell .mobile-scene-backdrop :is(
   .lf-stage, .ls-stage, .ld-stage, .sw-stage, .vy-stage, .st-stage, .bf-stage, .jn-stage,
-  .lf-ff-layer, .ld-hero-fog, .ls-vignette, .ld-vignette, .sw-vignette, .bf-flutter, .jn-birds,
-  canvas
+  .lf-ff-layer, canvas
 ) {
   position: absolute !important;
+}
+/* 前景层同样收拢在宿主内部（低于内容层 z3），不越出隔离宿主 */
+.mobile-shell .mobile-scene-backdrop :is(
+  .ld-hero-fog, .ls-vignette, .ld-vignette, .sw-vignette, .bf-flutter, .jn-birds
+) {
+  position: absolute !important;
+  z-index: 1;
 }
 
 /* 移动端关闭舞台内高成本滤镜与混合模式，保留渐变、SVG 与画布意象及轻量位移动画 */
@@ -26,43 +32,14 @@
   mix-blend-mode: normal !important;
 }
 
-/* 前景层收拢在舞台内部（低于内容层 z3），不越出隔离宿主 */
-.mobile-shell .mobile-scene-backdrop :is(
-  .ld-hero-fog, .ls-vignette, .ld-vignette, .sw-vignette, .bf-flutter, .jn-birds
-) {
-  z-index: 1;
-}
-
-/* 移动端撤掉 4 套 CSS 驱动舞台的常驻合成层提升，保留全部 transform / opacity 动画与滚动视差 */
-.mobile-shell .mobile-scene-backdrop :is(
-  .lf-layer, .lf-prop, .lf-scene,
-  .ls-layer, .ls-prop, .ls-scene, .ls-snowground, .ls-cabin-scene, .ls-cabin-layer,
-  .ld-sun-wrap, .ld-layer, .ld-scene, .ld-summit,
-  .sw-sun-wrap, .sw-layer, .sw-scene
-) {
-  will-change: auto;
-}
-
-/* 移动端把超视口动画层收回视口，压低顶栏左上区域的合成层纹理面积（渐变与动画曲线不变） */
-.mobile-shell .mobile-scene-backdrop :is(.lf-aurora, .ls-aurora, .ls-curtain) { left: 0; right: 0; }
-.mobile-shell .mobile-scene-backdrop :is(.lf-rays, .ls-rays) { inset: 0; }
-.mobile-shell .mobile-scene-backdrop :is(.lf-mist, .ls-mist, .ld-mist) { left: 0; width: 100%; }
-.mobile-shell .mobile-scene-backdrop :is(.ld-sun-rays, .sw-sun-rays) { inset: 0; width: 100%; height: 100%; }
-.mobile-shell .mobile-scene-backdrop :is(
-  .lf-fogband, .lf-haze, .lf-groundglow,
-  .ls-fogband, .ls-haze, .ls-groundglow,
-  .ld-fogband, .ld-haze, .sw-fogband, .sw-haze
-) { left: 0; right: 0; }
-.mobile-shell .mobile-scene-backdrop .ld-summit { left: 0; right: 0; width: 100vw; }
-
-/* 晨曦移动端：关闭带遮罩的大面积旋转 / 位移光晕动画，保留静态光束、天空插值、滚动视差与画布粒子 */
+/* 晨曦移动端：关闭带遮罩的大面积旋转 / 位移光晕动画，保留静态光束、滚动视差与画布粒子 */
 .mobile-shell .mobile-scene-backdrop :is(
   .ld-sun-halo, .ld-sun-rays, .ld-god-rays, .ld-fogband, .ld-mist, .ld-scene
 ) {
   animation: none;
 }
 
-/* 萤森 / 雪境移动端：关闭舞台内全部无限 CSS 动画，保留静态渐变、SVG、画布粒子与逐帧滚动视差 */
+/* 萤森 / 雪境移动端：关闭舞台内全部无限 CSS 动画，保留静态渐变、SVG、画布粒子与滚动视差 */
 .mobile-shell .mobile-scene-backdrop[data-scene-theme="lumina"] *,
 .mobile-shell .mobile-scene-backdrop[data-scene-theme="snowmirror"] * {
   animation: none;

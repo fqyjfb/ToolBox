@@ -14,7 +14,7 @@ import { useHomeFavorites } from '../../hooks/useHomeFavorites';
 import { DISPLAY_LIMITS } from '../../constants/timers';
 import { HERO_COPY, CHAPTER_COPY, SEARCH_ENGINES } from '../../constants/sceneCopy';
 import { useSceneTheme } from '../../components/home/web/webHomeTheme';
-import { HeroTitleButterflies } from '../../components/home/web/FireflyIcons';
+import { HeroTitleFireflies, HeroTitleButterflies } from '../../components/home/web/FireflyIcons';
 import './MobileHome.css';
 
 /** kubai-icons 引擎仅接受 #RRGGBB，从当前场景主题的 --lf-spirit 读取，避免复制 8 份色值 */
@@ -135,6 +135,7 @@ const MobileHome: React.FC = () => {
           <button type="button" className="lf-scroll-hint" onClick={() => scrollToChapter(1)} aria-label="向下滚动到热点资讯">
             <i aria-hidden="true" />向下滚动
           </button>
+          {sceneTheme === 'lumina' && <HeroTitleFireflies />}
           {sceneTheme === 'bloom' && <HeroTitleButterflies />}
         </RevealSection>
       </section>
