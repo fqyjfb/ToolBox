@@ -55,6 +55,13 @@
 ) { left: 0; right: 0; }
 .mobile-shell .mobile-scene-backdrop .ld-summit { left: 0; right: 0; width: 100vw; }
 
+/* 晨曦移动端：关闭带遮罩的大面积旋转 / 位移光晕动画，保留静态光束、天空插值、滚动视差与画布粒子 */
+.mobile-shell .mobile-scene-backdrop :is(
+  .ld-sun-halo, .ld-sun-rays, .ld-god-rays, .ld-fogband, .ld-mist, .ld-scene
+) {
+  animation: none;
+}
+
 /* 序章标题入场去掉 blur(22px) 逐帧滤镜，保留上浮淡入与主题色 */
 .mobile-shell .lf-hero__inner.is-in .lf-hero__title {
   animation: lf-rise-in .9s var(--lf-ease-out) .28s both;
